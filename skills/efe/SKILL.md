@@ -43,6 +43,9 @@ python3 tools/efe_plan.py --root <项目根> --out efe-output [--json]
 python3 tools/efe_run.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--require-acceptance] [--json]
 python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <JSON> --expected-head <sha> --json
 python3 tools/fence_gate.py --root . --decision <JSON> --expected-head <sha> --json
+
+# 上游回馈（O10，按需）：脱敏包与待人工清单；默认不 push/开 PR/合并/改 main
+python3 tools/efe_feedback.py --root <项目根> --json
 ```
 
 ## 子技能（按需调用）
@@ -54,6 +57,7 @@ python3 tools/fence_gate.py --root . --decision <JSON> --expected-head <sha> --j
 | 接口与性能 | 方案优先 > 逐接口授权 > 3s 兜底；原始样本与逐接口报告 | `$efe-api-performance` |
 | 交付闸门 | S0–S8、D1–D15、质量门、O01–O10、上游回馈 | `$efe-delivery` |
 | 审核与 RSI | 8 条清单+视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 | `$efe-review-rsi` |
+| 上游回馈 | O10 脱敏 RSI 回馈包、私有内容/越界拒绝、`no_upstream_change`、待人工与授权公开 PR（direct/fork） | `$efe-feedback` |
 | PC 并行 | 独立 worktree/端口/缓存/浏览器会话，共享文件单写端，汇合交叉回归 | `$efe-pc-parallel` |
 | 小程序并行 | 多 agent 隔离、并行构建/自测、汇合交叉回归、PoC 复跑 | `$efe-miniapp-parallel` |
 | 工具/执行层 | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/webhook、飞书、模型路由 | `$efe-tools` |

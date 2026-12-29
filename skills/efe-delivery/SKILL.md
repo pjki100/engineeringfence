@@ -37,6 +37,7 @@ description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与�
 - `delivery-outputs.json` 状态只能是 `pass / fail / blocked / not_run / simulated / not_applicable`；未测、模拟、不适用、失败与通过**分列**，不得宣称验收通过。
 - 顶层 `review_status=approved` 才可 pass；`reviewer != owner`；`report_stage=stage` 是阶段报告（`actual_conclusion=stage_only`），不是验收通过。
 - O10 未授权公开只制本地 patch 并如实标待提交；PR 发出可记 `open`（已提≠已合并）；私有实现/报告/原始数据/内部路径/凭据绝不进公开 PR。
+- O10 可用 `$efe-feedback` / `tools/efe_feedback.py` 生成脱敏回馈包（`feedback.md`、`feedback.json`、可选 patch 摘要与待人工清单，含 `o10_patch`）；默认停在待人工，只有人类确认并授权才调用已登录 `gh` 发公开 PR（无权限走 fork），不自动合并/改 main；无改动输出 `no_upstream_change` + rationale。
 - 模板：`templates/delivery-outputs.json`、`templates/delivery-outputs.md`、`templates/quality-gate-report.md`、`templates/quality-gate-decision.json`、`templates/acceptance-contract.md`、`templates/lessons-ledger.tsv`、`templates/ownership.tsv`。
 
 ## 必须运行脚本与人工审批
@@ -48,6 +49,9 @@ python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --requir
 
 # $efe 默认流水线：汇总检查并生成 efe-output/ 草稿（不执行目标项目命令；草稿恒 pass=false）
 python3 tools/efe_run.py --root . --out efe-output [--require-acceptance] --json
+
+# O10 上游回馈（按需）：脱敏包与待人工清单；默认不 push/开 PR/合并/改 main
+python3 tools/efe_feedback.py --root <项目根> --json
 ```
 
 - UI 对比（O03）可用 `profiles/ui_compare/check.py`，流程验证（O04）可用 `profiles/flow_verify/check.py`；O02 用 `profiles/api_latency/check.py` 与 `profiles/performance/check.py`。

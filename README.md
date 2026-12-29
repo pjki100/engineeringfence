@@ -25,6 +25,25 @@
 
 > 边界：skills 是流程指引，不能自动强制门禁；真正拦截靠 `tools/fence_gate.py`、`tools/fence_profiles.py`、CI 与人工审批。`skills/workbuddy/` 是第三方技能原文（不在 MIT 范围），不是本插件技能。
 
+### 2.1 按场景快速上手
+
+**安装**：Capy 插件 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>（安装后输入 `$efe`），或 `npx skills add pjki100/engineeringfence`。
+
+| 场景 | 可复制用法 | 边界 / 你要做什么 |
+| --- | --- | --- |
+| **A. 新系统，只有需求没有技术方案** | `$efe 按 requirements.md / business-flows.md / environment.md 执行：先做 preflight，再起草 technical-solution.draft.md 并做 solution-review；我确认 human_approved 后再生成 worker-plan 并继续开发交付。` | 先出 **AI 草案**（明确标记“需人类审核”）；你审核确认 `human_approved=true` 前不生成 worker-plan、不开始开发。 |
+| **B. 已有技术方案** | `$efe 读取 technical-solution.md 做 solution-review 审核；通过且我确认 human_approved 后生成 worker-plan 并继续交付。` | **直接审核、不重写**人类方案；门禁未通过或未确认停在待人工。 |
+| **C. 已有项目接入 / 交付前检查** | `$efe 检查当前项目：先做工具 preflight 表格，再跑适用 profiles 与交付检查，列出缺测与待人工。` | 先出 preflight 表格；缺必需/按栈需要工具记 `BLOCKED_TOOL`/降级建议，**不伪造 PASS**；不自动合并/发布。 |
+| **D. 把项目经验做 RSI 上游回馈** | 调用 `$efe-feedback`，或 `python3 tools/efe_feedback.py --root <项目根> --json`（输入模板 `templates/feedback-input.json`）。 | 默认停在待人工；自动拒绝私有路径/内部代号/人员/凭据/原始数据；无改动输出 `no_upstream_change`；你确认脱敏并授权 `--authorized-submit --human-confirmed` 才发公开 PR，不自动合并/不改 main。 |
+
+**需要你确认的三件事**
+
+1. **方案确认**：人类技术方案或 AI 草案须 `human_approved=true`（`solution-approval.json` / `efe-input.json` 或 `--human-approved`）后才生成 worker-plan、进入开发。
+2. **缺工具处理**：preflight 发现缺必需/按栈需要工具时，由你决定安装、替代或降级回退；工具缺失不判业务失败，但记 `BLOCKED_TOOL`，不伪造 PASS。
+3. **合并/发布审批**：PR 合并、发布、生产写入、凭据/TLS、真实外部对接/设备与信任升级必须由人类审批；工具不自动合并/发布/改 main。
+
+**`efe-output/` 主要产物**：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`；O10 回馈在 `efe-output/feedback/`（`feedback.md`、`feedback.json`、可选 patch 与 `pending-human.md`）。通过门禁后的自动 worker 调度由 `$efe-swarm` 承接，随版本接入。
+
 ## 3. 3 分钟上手
 
 ### 3.1 一键默认用法：`$efe`
@@ -93,6 +112,21 @@ efe-output/
 
 退出码：`0` pass（仅表示材料/所跑检查通过，可进入人工审核）；`1` fail；`2` error/配置/路径/缺包；`3` not_applicable（**不是通过**）。
 
+### 3.3 上游回馈：`$efe-feedback`（O10）
+
+把本项目发现的通用围栏改进脱敏回馈公开仓 `pjki100/engineeringfence`：
+
+```bash
+# 生成脱敏回馈包并停在待人工（默认；不调用 gh、不 push、不开 PR、不合并、不改 main）
+python3 tools/efe_feedback.py --root <项目根> --json
+```
+
+- **输入**：项目根 `feedback-input.json`（模板 [`templates/feedback-input.json`](./templates/feedback-input.json)）或 `lessons-ledger.tsv`；字段覆盖发现、根因、最小复现/回归用例、通用规则/模板/检查器改动、复验结果与可选 `patch_path`/`change_files`。
+- **输出**（`efe-output/feedback/`）：`feedback.md`、`feedback.json`（含可直接填入 O10 `details.patch` 的 `o10_patch`）、`minimal-repro.md`、`regression-case.md`、`patch-summary.md`、可选 `patch.diff`、`pr-body.md`、`pending-human.md`。
+- **脱敏/越界检查**：拒绝私有/绝对路径与路径穿越、内网地址、内部编号/代号、真实项目/客户/人员数据、凭据、原始业务数据、越界 patch 路径、二进制/无效 patch；无法确认脱敏时只写 `rejected.json`，不生成可提交内容。
+- **无改动可回馈**：`no_upstream_change=true` + `rationale` → `status=no_upstream_change`（退出码 `3`），不伪造 patch/PR。
+- **授权提交**：默认停在待人工；只有人类复核并显式传入 `--authorized-submit --human-confirmed`，才调用已登录 `gh` 向 `pjki100/engineeringfence` 发公开 PR；无主仓写权限走 fork；失败保留本地 patch 并标待提交；PR 已提记 `open`（已提≠已合并），不自动合并/不改 main；可先 `--dry-run` 演练。详见 [`docs/09-delivery-outputs.md`](./docs/09-delivery-outputs.md) §4.3 与 [`$efe-feedback`](./skills/efe-feedback/SKILL.md)。
+
 ## 4. 工程围栏图示
 
 ### 4.1 精简流程
@@ -152,6 +186,7 @@ flowchart LR
 | 技术方案审核 / AI 草案 | `python3 tools/efe_solution_review.py --root <根> --out efe-output [--human-approved --approved-by <确认人>] [--json]` | `solution-review.md/json`；按需 `technical-solution.draft.md`；退出码 `0` 通过且 human_approved、`1` 待补/不通过、`2` 参数错误 | 不重写人类方案；只有需求时自动起草“AI 草案，需人类审核”；缺方案/不完整/冲突/未确认停在待人工，不生成 worker-plan、不开始开发；不替代人类技术决策 |
 | worker 分工调度 | `python3 tools/efe_plan.py --root <根> --out efe-output [--json]` | `worker-plan.md/json`（lanes/所有权/波次/证据/审批/风险/并行上限）；退出码 `0` 已生成、`2` 参数错误 | 自动生成，用户无需手写；不执行目标代码；一个文件一个 owner、实现与审核分离；默认不自动创建线程/不消耗额度，需权限+用户确认 |
 | `$efe` 默认流水线 | `python3 tools/efe_run.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--require-acceptance]` | `efe-output/` 汇总/结果/草稿；退出码同统一入口；技术方案门禁未通过/未确认时退出 `1`（空项目无 profile 时仍为 `3`） | 只跑可信工具脚本；不执行项目命令；preflight → solution-review →（通过且人工确认后）worker-plan → profiles；草稿恒 `pass=false`；不自动审批/合并；工具缺失不伪造 PASS |
+| 上游回馈（O10） | `python3 tools/efe_feedback.py --root <项目根> --json`（提交需 `--authorized-submit --human-confirmed`；可 `--dry-run`） | `efe-output/feedback/feedback.md`、`feedback.json`、可选 patch/待人工；退出码 `0/1/2/3` | 默认不 push/开 PR/合并/改 main；自动扫描后仍需人工复核；无权限走 fork；待提交不得写成已提交 |
 | 浏览器/桌面取证 | Ego Lite、computer use、Orca CLI、OpenSkyDrive（macOS 实验性） | 截图/断言/布局 JSON/日志 | 工具失败记 `BLOCKED_TOOL`；截图脱敏；同页动作串行；Ego 仅浏览器工具，Space ≠ 登录隔离 |
 | 自动化与人机通道 | automation / incoming webhook / 飞书 / 应用内消息 / 模型路由 | 巡检记录、脱敏摘要、决策留痕 | 不得绕过门闸自动合并；只传脱敏摘要；模型路由不改变红线 |
 | CI | `.github/workflows/fence-ci.yml` | 统一测试 + 8 profile 自测 + `all-profiles` 正式验收正例 | 只用公开合成示例；不联网业务/私有数据、不部署、不付费 |
@@ -169,6 +204,7 @@ flowchart LR
 | 小程序并行 | `$efe-miniapp-parallel` | 并行隔离/汇合交叉回归、uni-app 静态门禁、合成 PoC 复跑 |
 | 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书、模型路由及 `BLOCKED_TOOL` 约束 |
 | 审核与 RSI | `$efe-review-rsi` | 8 条清单 + 视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 |
+| 上游回馈 | `$efe-feedback` | O10 脱敏 RSI 回馈包、私有内容/越界拒绝、`no_upstream_change`、待人工与授权公开 PR（direct/fork） |
 
 ## 7. 参考来源
 
@@ -198,14 +234,15 @@ flowchart LR
 │   ├── efe_preflight.py          # 工具前置检查表（Markdown + JSON；离线只读、不安装、不打印凭据）
 │   ├── efe_solution_review.py    # 技术方案审核门禁 + 仅需求时生成 AI 草案（需人类审核确认）
 │   ├── efe_plan.py               # 自动多 worker 分工调度方案（lanes/所有权/波次/证据/审批）
-│   └── efe_run.py                # $efe 默认流水线辅助脚本（preflight → solution-review → worker-plan → profiles；不执行项目命令）
+│   ├── efe_run.py                # $efe 默认流水线辅助脚本（preflight → solution-review → worker-plan → profiles；不执行项目命令）
+│   └── efe_feedback.py           # O10 脱敏上游回馈包（默认停在待人工，不自动发 PR）
 ├── profiles/                     # backend / pc / miniapp / performance / api_latency / delivery / ui_compare / flow_verify
-├── skills/                       # efe 及 8 个 efe-* 技能 + 第三方 workbuddy（不在 MIT）
-├── templates/                    # 验收合同、质量门、O01–O10、manifest、台账等模板
+├── skills/                       # efe 及 9 个 efe-* 技能 + 第三方 workbuddy（不在 MIT）
+├── templates/                    # 验收合同、质量门、O01–O10、manifest、台账、feedback-input 等模板
 ├── examples/
 │   ├── all-profiles/             # 8 profile 合成正例（复制到工具仓外运行）
 │   └── miniapp-parallel-poc/     # 合成双 worker 并行 PoC 源码（产物本地复跑生成）
-├── tests/                        # 统一测试、profile 集成测试、efe_run / preflight / solution_review / plan 测试
+├── tests/                        # 统一测试、profile 集成测试、efe_run / preflight / solution_review / plan / feedback 测试
 └── .github/workflows/fence-ci.yml
 ```
 
@@ -213,7 +250,7 @@ flowchart LR
 
 [`.github/workflows/fence-ci.yml`](./.github/workflows/fence-ci.yml)：`pull_request`、`push`（`main`）与 `workflow_dispatch` 触发；`permissions: contents: read`；Python 3.12；`concurrency` 取消同分支旧运行。执行：
 
-1. 统一测试：`python -m unittest discover -s tests -v`（覆盖 `fence_gate` / `fence_profiles` / `efe_run` / `efe_preflight` / `efe_solution_review` / `efe_plan`）
+1. 统一测试：`python -m unittest discover -s tests -v`（覆盖 `fence_gate` / `fence_profiles` / `efe_run` / `efe_preflight` / `efe_solution_review` / `efe_plan` / `efe_feedback`：脱敏回馈包、拒绝场景、`no_upstream_change`、`--dry-run` 与模拟 `gh` 的 direct/fork 提交，不真实发 PR）
 2. 八个 profile 各自测试：`profiles/{backend,pc,miniapp,performance,api_latency,delivery,ui_compare,flow_verify}` 的 `test_check.py`
 3. `examples/all-profiles` 正式验收正例（复制到工具仓外运行 `--require-acceptance`）
 
@@ -227,6 +264,7 @@ flowchart LR
 - **工具前置检查边界**：`efe_preflight.py` 只检测当前环境可见命令/标准路径/本地包，不执行目标项目代码、不联网、不安装、不打印凭据；缺失必需/按栈需要工具记 `BLOCKED_TOOL`/降级说明并提醒安装或回退，不把工具缺失当业务失败，不伪造 PASS；`computer use`/`automation` 标需平台/人工确认，OpenSkyDrive 标 macOS 实验性。
 - **技术方案门禁边界**：`efe_solution_review.py` 不替代人类技术决策；人类方案不重写；只有需求时自动生成的 `technical-solution.draft.md` 是“AI 草案，需人类审核”，未通过门禁或未 `human_approved=true` 不生成 worker-plan、不开始实现。
 - **worker 调度边界**：`efe_plan.py` 自动生成多 worker 分工调度方案（lanes/所有权/波次/证据/审批/风险/并行上限），默认不自动创建线程/不消耗平台额度；创建 worker 需具备 Capy crew/thread 权限且用户明确确认；一个文件一个 owner、实现与审核分离。
+- **上游回馈（`$efe-feedback`）边界**：默认停在待人工；自动脱敏扫描通过仍需人工复核，只有人类确认并授权才调用 `gh` 发公开 PR（无权限走 fork），不自动合并/不改 main；无改动时输出 `no_upstream_change` + rationale，不伪造 patch/PR。
 - **PoC 边界**：`examples/miniapp-parallel-poc/` 只收录可复跑源码与脚本，不含 `node_modules`、`dist`、`workers`、`results` 或预生成截图/证据；为无头合成验证，不代表微信真机/开发者工具验收，本分支仅做语法校验，运行方式见其 `README.md`。
 - **第三方范围**：`skills/workbuddy/` 原文不在 MIT 范围；PoC 依赖的第三方许可见 `THIRD_PARTY_NOTICES.md`。
 - **待人工**：合并/发布审批、真实外部对接/设备签认、凭据/TLS、全局变量与范围变更、信任阶段升级、人类验收。
