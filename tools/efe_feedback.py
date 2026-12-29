@@ -755,7 +755,9 @@ def analyze_patch(text: str, findings: List[Finding]) -> Optional[PatchInfo]:
     if "\x00" in text:
         _add_finding(findings, "binary_patch", "patch", "patch 含二进制内容，已拒绝")
         return None
-    if "GIT binary patch" in text or re.search(r"^Binary files .+ differ$", text, re.MULTILINE):
+    if re.search(r"^GIT binary patch$", text, re.MULTILINE) or re.search(
+        r"^Binary files .+ differ$", text, re.MULTILINE
+    ):
         _add_finding(findings, "binary_patch", "patch", "不接受二进制 patch")
         return None
     if "diff --git " not in text:
