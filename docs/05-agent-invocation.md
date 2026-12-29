@@ -54,6 +54,8 @@ flowchart TD
 | 权限在执行端强制 | 分支保护、凭证、DB 角色等执行端限制写入与越权；`ownership.tsv` / 提示词只是声明，不能替代执行端权限（OWASP Complete mediation） |
 | 禁止 force push / amend 他人提交 / rebase 已合入提交 / 删除他人分支 | 保护历史与可追溯性 |
 
+- 门禁通过且 `human_approved=true` 后，按 `$efe-swarm` 产出的 `swarm-dispatch.md/json` 派发：以其中的波次/批次/`parallelism.max_active_workers` 为并行上限，worker brief 作为 `tools.thread.create` 任务说明并用 `tools.message.agent` 派发；排队/失败重试与证据汇总按 `skills/efe-swarm/SKILL.md` 执行；普通环境不得伪造 worker 或结果。
+
 ## 4. 集成节奏
 
 每次 worker 交付按固定节奏执行，缺一步不得通知验证：

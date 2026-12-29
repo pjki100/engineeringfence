@@ -13,6 +13,7 @@
    - 运行 `tools/efe_solution_review.py` 输出 `efe-output/solution-review.md` + `solution-review.json`（结论：通过/不通过/待补）；清单：范围、非目标、架构与模块边界、数据与接口、测试/验收标准、风险、适用 profiles、依赖和环境要求、迁移/回滚、人工审批点；并检查与现有代码/约束冲突（profiles 覆盖、绕过门禁/人工审批/自动合并等）。
    - 缺方案、方案不完整、与现有代码/约束冲突、未通过门禁或未获得人类确认（`human_approved=true`）时停在 `BLOCKED`/待人工，不生成 worker-plan、不开始开发；门禁通过且 `human_approved=true` 后才继续。
 2. **自动生成 worker 分工调度方案**：技术方案门禁通过并人工确认后运行 `tools/efe_plan.py`，自动产出 `efe-output/worker-plan.md` + `worker-plan.json`：按实际栈裁剪 lane/worker 角色（backend、pc、miniapp、performance/API、测试验证、集成、独立审核）、负责范围与文件所有权（一个文件一个 owner、实现与审核分离）、依赖与可并行波次、分支/worktree 建议、必须运行的 gate/profile/证据、汇合交叉回归 owner、人工审批点、风险与未确定项、建议并行上限。默认不自动批量开线程/不消耗额度；仅当具备 Capy crew/thread 权限且用户明确确认后，才可按方案创建 worker。
+2.5 **`/swarm` 自动分工调度（`$efe-swarm`）**：门禁通过且 `human_approved=true`、`worker-plan.json` 就绪后，运行 `tools/efe_swarm.py` 产出 `efe-output/swarm-dispatch.md/json`（每个 worker 的 brief、独占文件范围、验收命令、报告路径、依赖/波次、并行上限）。缺任一条件停在 `pending_human`/`BLOCKED`，不生成 worker brief；默认只产出调度清单，不自动创建线程/不消耗额度。
 3. 识别项目根、技术栈与适用 profiles（八项：`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`）。
 4. 生成或校验 `fence-profiles.json`（已有则校验、不覆盖；没有则生成到 `efe-output/fence-profiles.json` 待复核）。
 5. 运行可用检查（静态/行为/API-3S/performance/ui_compare/flow_verify/delivery 与材料门）；确定性部分可用：
@@ -21,6 +22,7 @@
    python3 tools/efe_preflight.py --root <项目根> --out efe-output [--stack backend,pc] [--json]
    python3 tools/efe_solution_review.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--json]
    python3 tools/efe_plan.py --root <项目根> --out efe-output [--json]
+   python3 tools/efe_swarm.py --root <项目根> --out efe-output [--json]
    python3 tools/efe_run.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--require-acceptance] [--json]
    # O10 上游回馈（按需）：脱敏包与待人工清单；默认不 push/开 PR/合并/改 main
    python3 tools/efe_feedback.py --root <项目根> --json
@@ -29,9 +31,18 @@
 6. 生成 O01–O10 交付输出与证据索引、质量门报告/决策草稿（恒 `pass=false`）与 `pending-human.md`；O10 上游回馈可用 `$efe-feedback` / `tools/efe_feedback.py` 生成脱敏回馈包（`feedback.md`、`feedback.json`、可选 patch 与待人工清单，默认停在待人工，只有人类确认并授权才发公开 PR，见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) §4.3）。
 7. 在授权范围内运行项目已有、可安全只读/本地的测试命令（typecheck/lint/单测/build/浏览器回归等）；`efe_run.py` 本身**不执行目标项目命令**。
 8. 对可逆静态问题自动修复并重跑；遇到失败/缺测/缺证/缺方案/未人工确认/缺失关键工具/凭据/真实外部系统/不可逆动作/合并发布时停在 `BLOCKED`，输出明确原因、已尝试步骤与需要人做什么。
-9. 汇总输出物到 `efe-output/`：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`、`pending-human.md`。
+9. 汇总输出物到 `efe-output/`：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`swarm-dispatch.md/json`（worker 调度清单；默认不自动开线程）、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`、`pending-human.md`。
 
-边界：自动完成 ≠ 自动审批；不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出分列已通过、失败、未测、模拟、待人工；`production_acceptance` 固定 `not_determined`；AI 草案不得当已批准；未通过 solution-review 门禁或未 `human_approved` 不生成 worker-plan、不开始实现；工具缺失记 `BLOCKED_TOOL`/降级，不是业务失败；worker-plan 默认不自动开线程/不消耗额度。手动步骤见 §4 与 §5。
+边界：自动完成 ≠ 自动审批；不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出分列已通过、失败、未测、模拟、待人工；`production_acceptance` 固定 `not_determined`；AI 草案不得当已批准；未通过 solution-review 门禁或未 `human_approved` 不生成 worker-plan、不开始实现；工具缺失记 `BLOCKED_TOOL`/降级，不是业务失败；worker-plan 默认不自动开线程/不消耗额度；swarm 调度默认只产出 `swarm-dispatch.md/json`，不调用平台 API、不创建线程/不消耗额度，创建 worker 需用户明确确认与 Captain 权限，不自动合并/发布/写生产。手动步骤见 §4 与 §5。
+
+## 0.1 门禁通过后的 `/swarm` 自动分工调度（`$efe-swarm`）
+
+- 调用：`$efe-swarm`，或 `python3 tools/efe_swarm.py --root <项目根> --out efe-output --json`。
+- 严格门禁：`solution-review.json` 通过（`gate_status=pass`）且 `human_approved=true`（确认未过期/方案哈希一致），并且 `worker-plan.json` 已生成（`status=ready`、`solution_gate_satisfied=true`、结构合法）。缺任一条件输出 `pending_human`/`blocked`（退出码 `1`），不生成 worker brief；不自动生成/批准方案。
+- 确认方式：方案确认见 §0 步骤 1 与 Q26；`swarm-dispatch` 为 `ready` 后，**创建 worker 线程还需人类再次明确确认**，Captain 仅在具备 Capy crew/thread 权限且用户确认后，按波次/批次用 `tools.thread.create` 创建 worker、用 `tools.message.agent` 派发 `worker.brief`。
+- 编排：`dev`（实现）、`test`（独立测试，不改实现文件）、`review`（独立审核，不审自己实现）、`integration`（汇合/单写端/交叉回归）；测试必须依赖开发、审核依赖汇合、汇合依赖全部开发/测试；一个文件一个 owner；超过并行上限的 lane 拆批排队；同一 lane 最多重试 2 次，仍失败 `BLOCKED` 上报人类。
+- 证据汇总：dev/test 写 `workers/<lane>/report.md`；集成写 `verification/integration/report.md`；审核写 `verification/review/review-report.md`；integrator 汇合重建同一版本跑交叉回归并汇总 O01–O10；审核零缺陷后提交人类验收。
+- 边界：工具离线只读、不调用平台 API、不创建线程/不消耗额度、不执行目标项目代码、不打印凭据；普通环境不得伪造 worker/结果；不自动合并、不自动发布、不自动写生产/写库；人类负责方案确认、派发确认、合并与发布审批。
 
 ## 1. 给团队负责人 / Captain
 
@@ -273,3 +284,6 @@
 
 **Q26：人类方案/AI 草案的人工确认写在哪里？**
 两种方式任选：① 在项目根 `efe-input.json` 或 `solution-approval.json`（项目根或 `efe-output/`）中显式写 `human_approved: true`（建议同时写 `approved_by` 与 `solution_sha256`，哈希与当前方案/草案不一致时视为过期确认）；② 命令传 `--human-approved --approved-by <确认人>`。`technical-solution.draft.md` 自身始终标记“AI 草案，需人类审核 / human_approved: false”，不会被自动改成已批准；未确认前 `solution-review` 门禁结论为待补/待人工，不生成 worker-plan、不开始开发。
+
+**Q27：`$efe-swarm` 会自动开 worker 线程或合并代码吗？**
+不会。`tools/efe_swarm.py` 离线只读，只生成 `swarm-dispatch.md/json`；缺 solution-review 通过 + `human_approved=true` + worker-plan 就绪任一条件时停在 `pending_human`/`BLOCKED` 且不生成 worker brief。即使 `status=ready`，创建 worker 线程仍需用户明确确认且 Captain 具备 Capy crew/thread 权限，由 Captain 按波次/批次用 `tools.thread.create` 创建、`tools.message.agent` 派发/回收；普通环境只交付清单，不伪造 worker 或执行结果；合并/发布/生产变更仍须人类审批。
