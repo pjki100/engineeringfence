@@ -113,6 +113,7 @@ python -m unittest -v
 - `sanitization.checked=true` + `notes`：确认 PR 只含脱敏通用内容，不含私有实现、报告、原始数据、路径、凭据或人员信息；机器只校验声明与结构，不能证明内容已脱敏，发布前仍需人工/独立审核。
 - `report_stage=acceptance` 时 O10 必须为 `pass` 且 `merge_status` 为 `open`/`merged`/`closed`；`report_stage=stage` 允许 `blocked`/`not_run` 的待提交状态，但整体不通过，不能冒充完成。
 - 不得硬造无意义 PR 或自动对外发送；确实没有可回馈上游的通用改进时，O10 可标 `not_applicable`，但必须 `no_upstream_change=true` + `rationale` + 证据，且不得伪造 PR。
+- 可用 `$efe-feedback` / `tools/efe_feedback.py` 生成脱敏回馈包、可选 `patch.diff` 与 `pending-human.md`，并输出可直接填入 O10 `details.patch` 的 `o10_patch`（`feedback.json`）；工具默认停在待人工，不自动 push/开 PR/合并/改 main，只有人类确认并授权才调用已登录 `gh` 发公开 PR（无权限走 fork）；无改动输出 `no_upstream_change` + rationale，对应 O10 `not_applicable`。
 
 ## 4. 示例
 

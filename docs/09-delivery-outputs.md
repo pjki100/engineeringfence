@@ -11,7 +11,7 @@
 1. **读 README 与约定范围**：从 [`README.md`](../README.md) 找到 profile 入口、`docs/08-profile-entry.md` 与本文；在 `fence-profiles.json` 显式声明适用 profile（`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery`）与可选 `profile_roots`。
 2. **按 O01–O10 实施**：每项都留下项目内证据与索引；不能用“只写说明”“空模板”“漏文件”“自填 pass”代替。确实不存在的对象仍保留该行，写可复核理由与证据，不能随意整组 N/A。
 3. **可复跑验收**：预检运行 `tools/fence_profiles.py --root <项目根> --json`；正式验收必须显式开启：manifest 设 `require_acceptance: true` 或命令行传 `--require-acceptance`（推荐正式验收命令带 `--require-acceptance`，不能靠省略字段降级）。正式验收必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。预检可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但顶层 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied=false`；`backend` 预检会明确警告“非接口验收”。
-4. **脱敏回馈上游**：按 O10 把本项目发现整理为最小反例/回归用例，修改可复用规则/模板/检查器，复验后生成 patch 并向 `pjki100/engineeringfence` 发公开 PR（无主仓写权限时走 fork）；项目内保留原证据与索引，**绝不把私有实现、报告或原始数据放入 PR**。最小可复跑示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md) 与 [`profiles/delivery/examples/`](../profiles/delivery/examples/README.md)，模板见 [`templates/delivery-outputs.json`](../templates/delivery-outputs.json) 与 [`templates/delivery-outputs.md`](../templates/delivery-outputs.md)。
+4. **脱敏回馈上游**：按 O10 把本项目发现整理为最小反例/回归用例，修改可复用规则/模板/检查器，复验后生成 patch 并向 `pjki100/engineeringfence` 发公开 PR（无主仓写权限时走 fork）；项目内保留原证据与索引，**绝不把私有实现、报告或原始数据放入 PR**。可用 `$efe-feedback` / `tools/efe_feedback.py` 生成脱敏回馈包与待人工清单（见 §4.3）。最小可复跑示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md) 与 [`profiles/delivery/examples/`](../profiles/delivery/examples/README.md)，模板见 [`templates/delivery-outputs.json`](../templates/delivery-outputs.json) 与 [`templates/delivery-outputs.md`](../templates/delivery-outputs.md)。
 5. **记录审核状态与吸收**：PR 发出即可记录为 `open`，不需要假装已合并；PR 编号无须预先写进待开 PR 的代码；后续项目按新版本/模板吸收。
 
 最小模板：
@@ -96,6 +96,22 @@
 - **公开 PR 回填避免自指**：无须把 PR 编号预先写进待开 PR 的代码；待开 PR 的提交里可以只写本地 patch 与待提交状态，PR 创建后在 PR 描述/后续记录中回填链接。`report_stage=acceptance` 的最终索引才要求已提交 PR 链接。
 - **不得硬造无意义 PR 或自动对外发送**：确实没有可回馈上游的通用改进时，O10 可标 `not_applicable`，但必须 `no_upstream_change=true` + `rationale` + 证据；不得伪造 PR 或自动发送。
 - **项目证据与公开通用资料严格隔离**：项目内保留原证据与索引；PR 只含脱敏最小反例/回归用例、通用规则/模板/检查器改动与验证说明，绝不放入私有实现、报告、原始数据、内部路径、客户/人员信息或凭据。
+
+### 4.3 脱敏回馈工具：`$efe-feedback` / `tools/efe_feedback.py`
+
+- 离线优先、Python 3.10+ 标准库；默认不联网、不调用 `gh`、不 push/开 PR/合并/改 main。
+- **输入**：项目根 `feedback-input.json`（模板 [`templates/feedback-input.json`](../templates/feedback-input.json)）或 `lessons-ledger.tsv`（可用 `--input`/`--ledger`/`--lesson-id` 指定）。字段覆盖发现、根因、最小复现/回归用例（文本或项目内相对文件路径）、通用规则/模板/检查器改动、复验结果，以及可选 `change_files`、`patch_path`、`patch_summary`、`absorption`、`version`、`sanitization_notes`、`branch`。
+- **输出**（默认 `efe-output/feedback/`）：`feedback.md`、`feedback.json`（含可直接填入 O10 `details.patch` 的 `o10_patch`）、`minimal-repro.md`、`regression-case.md`、`patch-summary.md`、可选 `patch.diff`、`pr-body.md`、`pending-human.md`。
+- **脱敏/越界检查**：拒绝私有/绝对路径与路径穿越、内网地址、内部编号/代号、真实项目/客户/人员数据、凭据/令牌/私钥、原始业务数据、越界 patch 路径（仅允许通用公开仓 `tools/`、`profiles/`、`skills/`、`templates/`、`docs/`、`tests/`、`examples/`、`.github/` 与根清单文件，拒绝 `skills/workbuddy/`）、二进制/无效 patch。被拒绝/阻塞时只写 `rejected.json`（不回显敏感原值），清理旧可提交输出，不生成可提交内容。
+- **无改动可回馈**：`no_upstream_change=true` + `rationale`（或台账无可通用化改动）→ `status=no_upstream_change`，不伪造 patch/PR；O10 可据此标 `not_applicable`。
+- **授权提交**：默认停在 `sanitized_pending_human`；只有人类复核并显式传入 `--authorized-submit --human-confirmed`，才调用已登录 `gh` 向 `pjki100/engineeringfence` 发公开 PR；无主仓写权限自动走 fork；fork/推送/PR 失败保留本地 patch 并标待提交（`pr_submitted=false`、`merge_status=not_submitted`）；PR 已提记 `open`（已提≠已合并），不自动合并/不改 main。可用 `--dry-run` 演练提交而不调用 `gh`。
+- **退出码**：`0` 包/演练/PR 已提（open）；`1` 拒绝/阻塞/提交未完成；`2` 用法/IO/JSON/路径/分支错误；`3` `no_upstream_change`。
+- 命令：
+
+  ```bash
+  python3 tools/efe_feedback.py --root <项目根> --json
+  python3 tools/efe_feedback.py --root <项目根> --authorized-submit --human-confirmed --dry-run --json
+  ```
 
 ## 5. 离线门禁与运行说明
 

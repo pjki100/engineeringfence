@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "discovery": "<脱敏后的本项目缺陷描述>",
+  "root_cause": "<脱敏后的根因>",
+  "minimal_repro": "<脱敏最小复现：文本，或项目根内相对文件路径>",
+  "regression_case": "<脱敏回归用例：文本，或项目根内相对文件路径>",
+  "rule_change": "<通用规则/模板/检查器改动说明>",
+  "change_files": [
+    "tools/<generic-checker>.py"
+  ],
+  "patch_path": "<可选：项目根内相对 patch 文件路径>",
+  "patch_summary": "<可选：patch 摘要；缺省由工具从 patch/rule_change 生成>",
+  "verification": "<复验结果：正例/负例/回归>",
+  "retest": "<可选：与 verification 相同或补充>",
+  "absorption": "<可选：后续项目如何吸收>",
+  "version": "<目标上游版本，例如 1.1.0>",
+  "sanitization_notes": "<可选：人工脱敏核对说明>",
+  "no_upstream_change": false,
+  "rationale": "<no_upstream_change=true 时必填：为何没有可通用化的改动>"
+}

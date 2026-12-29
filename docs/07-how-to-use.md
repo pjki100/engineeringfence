@@ -22,9 +22,11 @@
    python3 tools/efe_solution_review.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--json]
    python3 tools/efe_plan.py --root <项目根> --out efe-output [--json]
    python3 tools/efe_run.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--require-acceptance] [--json]
+   # O10 上游回馈（按需）：脱敏包与待人工清单；默认不 push/开 PR/合并/改 main
+   python3 tools/efe_feedback.py --root <项目根> --json
    ```
 
-6. 生成 O01–O10 交付输出与证据索引、质量门报告/决策草稿（恒 `pass=false`）与 `pending-human.md`。
+6. 生成 O01–O10 交付输出与证据索引、质量门报告/决策草稿（恒 `pass=false`）与 `pending-human.md`；O10 上游回馈可用 `$efe-feedback` / `tools/efe_feedback.py` 生成脱敏回馈包（`feedback.md`、`feedback.json`、可选 patch 与待人工清单，默认停在待人工，只有人类确认并授权才发公开 PR，见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) §4.3）。
 7. 在授权范围内运行项目已有、可安全只读/本地的测试命令（typecheck/lint/单测/build/浏览器回归等）；`efe_run.py` 本身**不执行目标项目命令**。
 8. 对可逆静态问题自动修复并重跑；遇到失败/缺测/缺证/缺方案/未人工确认/缺失关键工具/凭据/真实外部系统/不可逆动作/合并发布时停在 `BLOCKED`，输出明确原因、已尝试步骤与需要人做什么。
 9. 汇总输出物到 `efe-output/`：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`、`pending-human.md`。
