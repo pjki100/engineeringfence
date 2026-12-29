@@ -24,7 +24,7 @@
 
 最小合成示例：
 
-- 六 profile 统一入口：[`examples/all-profiles/`](../examples/all-profiles/README.md)
+- 八 profile 统一入口：[`examples/all-profiles/`](../examples/all-profiles/README.md)
 - delivery 正反例：[`profiles/delivery/examples/`](../profiles/delivery/examples/README.md)
 - api_latency 正反例：[`profiles/api_latency/examples/`](../profiles/api_latency/examples/README.md)
 
@@ -34,8 +34,8 @@
 | --- | --- | --- | --- |
 | O01 | 系统模块功能（系统自身） | 可运行系统模块本身；版本、入口、复现命令、功能范围；不得只交说明 | `details.module.name/version/entry/repro/scope`；证据路径存在；不得 N/A |
 | O02 | 接口测试报告 | 按最新适用性能方案优先、3s 兜底；逐接口结果、缺测/失败/例外/待核实分列 | `details.api_latency.report_path/status/plan_priority/fallback_3s/per_interface`；O02 pass 要求 `api_latency.status=pass` |
-| O03 | UI 原型/设计或旧版界面对比测试报告 | 以确认的原型/设计或约定旧版界面对比同状态实际界面；列图证与差异；未验证项分开 | `details.ui_comparison.baseline/same_state/screenshots/differences/unverified`；pass 时 `same_state=true`、截图非空、`unverified` 为空、无 blocker 差异 |
-| O04 | 流程验证测试报告 | 逐流程前提、关键步骤/分支、预期/实际、结果、证据与未验证环节 | `details.flows[]` 含 `name/preconditions/steps/expected/actual/result/evidence/unverified`；pass 时全部 result=pass 且 `unverified` 为空 |
+| O03 | UI 原型/设计或旧版界面对比测试报告 | 以确认的原型/设计或约定旧版界面对比同状态实际界面；列图证与差异；未验证项分开；配套 `ui_compare` 做真实 PNG 像素差异/显式阈值/签认差异门禁（不替代人工布局与流程审核） | `details.ui_comparison.baseline/same_state/screenshots/differences/unverified`；pass 时 `same_state=true`、截图非空、`unverified` 为空、无 blocker 差异 |
+| O04 | 流程验证测试报告 | 逐流程前提、关键步骤/分支、预期/实际、结果、证据与未验证环节；配套 `flow_verify` 校验计划/结果/证据/hash 与失败缺测模拟分列 | `details.flows[]` 含 `name/preconditions/steps/expected/actual/result/evidence/unverified`；pass 时全部 result=pass 且 `unverified` 为空 |
 | O05 | 系统功能可用性评估报告 | 以用户任务能否完成评估功能可用性、阻塞与限制；不能用 HTTP 200、页面有元素或系统在线替代 | `details.usability.assessment_method` 不能只写 HTTP 200/页面有元素/系统在线；`user_tasks[]` 含 `task/completed/blockers/limits/evidence`；pass 时全部完成且无 blocker |
 | O06 | 风险评估报告 | 风险依据、影响、应对、负责人/复验 | `details.risks[]` 含 `risk/basis/impact/mitigation/owner/retest`；或 `none_declared=true` + `rationale` |
 | O07 | 模型信任曲线成长评估 | 分模型/任务/阶段；给可比较样本量、趋势与信任升级依据；缺数据直说；不捏造分数/增长、不自动升权 | `details.trust_curve.models[]` 含 `model/task/stage/sample_size/data_sufficient/trend/upgrade_basis/human_confirmed/auto_privilege_change=false`；数据不足必须写 `insufficient_data_note` 且不得填 `score/growth/confidence_score`；升级须 `human_confirmed=true` + `confirmed_by` |
@@ -114,4 +114,5 @@ python tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --j
 - `delivery` 模块退出码：`0` 通过；`1` 漏项/顺序/字段/证据/状态/自审/O10 未提交等失败；`2` 参数/路径/JSON 错误；`3` 未发现 `delivery-outputs.json`（不是通过）。
 - 统一入口正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`；选择 `backend` 时还必须同时选择并通过 `api_latency`；否则 `E_DELIVERY_REQUIRED` / `E_API_LATENCY_REQUIRED`，整体非零。
 - 预检（未开启正式验收）时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”，`acceptance_satisfied=false` 且未要求的 `*_satisfied=false`；阶段报告/静态预检/历史示例不等于完整验收。
+- 配套测试模块：`profiles/ui_compare/`（O03 像素对比门禁，读取 `ui-compare/manifest.json`，退出 `0/1/2`）与 `profiles/flow_verify/`（O04 流程证据门禁，读取 `flow-verification/plan.json`+`results.json` 或 `flow-evidence.json`，退出 `0/1/2`）；可在 `fence-profiles.json` 选择，选择后必须通过，但不替代人工 O03/O04 审核。
 - 机器校验只核对材料自洽与证据路径存在性；真实模块运行、接口测试、UI 对比、流程实测、可用性走查、风险评估、模型评估、公开 PR 审核与人工签认仍由项目责任方独立完成。

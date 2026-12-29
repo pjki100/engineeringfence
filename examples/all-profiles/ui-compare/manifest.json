@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "project": "synthetic-ui-demo",
+  "defaults": {
+    "max_diff_ratio": 0.0
+  },
+  "cases": [
+    {
+      "id": "home-default",
+      "title": "首页默认态（使用 defaults 阈值）",
+      "reference": "ui-compare/reference/home.png",
+      "actual": "ui-compare/actual/home.png",
+      "state": "登录后首页 / 默认页签",
+      "viewport": "1440x900"
+    },
+    {
+      "id": "orders-approved-diff",
+      "title": "订单列表已签认差异",
+      "reference": "ui-compare/reference/orders.png",
+      "actual": "ui-compare/actual/orders.png",
+      "state": "订单列表 / 已加载 2 条合成数据",
+      "viewport": "1440x900",
+      "max_diff_ratio": 0.001,
+      "approved_differences": [
+        {
+          "id": "AD-01",
+          "region": [
+            24,
+            16,
+            8,
+            8
+          ],
+          "reason": "合成示例：字体抗锯齿差异，人工核对布局一致",
+          "approved_by": "合成审核人",
+          "approved_at": "2026-12-28",
+          "ticket": "SYN-UI-01",
+          "evidence": "ui-compare/approvals/AD-01.txt"
+        }
+      ]
+    }
+  ]
+}

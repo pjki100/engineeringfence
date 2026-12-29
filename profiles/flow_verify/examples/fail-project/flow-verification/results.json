@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "declared_result": "pass",
+  "flows": [
+    {
+      "id": "checkout",
+      "declared_status": "pass",
+      "steps": [
+        {
+          "id": "cart",
+          "actual": "购物车页打开成功，显示 1 件合成商品",
+          "status": "pass",
+          "evidence": "flow-verification/evidence/cart.txt"
+        },
+        {
+          "id": "submit",
+          "actual": "提交订单失败，接口返回 500",
+          "status": "fail",
+          "evidence": "flow-verification/evidence/submit.txt",
+          "evidence_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "id": "pay",
+          "actual": "支付状态已更新",
+          "status": "pass",
+          "evidence": "flow-verification/evidence/pay.txt"
+        },
+        {
+          "id": "receipt",
+          "actual": "显示支付回执",
+          "status": "pass",
+          "evidence": "flow-verification/evidence/receipt-missing.txt"
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "steps": [
+        {
+          "id": "send-sms",
+          "actual": "模拟短信发送成功（非真实对接）",
+          "status": "pass",
+          "simulated": true,
+          "evidence": "flow-verification/evidence/send-sms.txt"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "steps": [
+        {
+          "id": "query",
+          "actual": "查询被阻塞：测试环境未启动",
+          "status": "blocked",
+          "evidence": "flow-verification/evidence/query.txt"
+        },
+        {
+          "id": "filter",
+          "actual": "未执行：前置步骤阻塞",
+          "status": "skipped",
+          "evidence": null
+        },
+        {
+          "id": "export",
+          "actual": "未执行：测试环境未就绪",
+          "status": "not_run",
+          "evidence": null
+        }
+      ]
+    }
+  ]
+}

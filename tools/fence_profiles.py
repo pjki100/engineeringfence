@@ -12,7 +12,7 @@ Safety boundaries:
 - The tool root and the scanned target root must be separate (neither may
   contain the other).
 - Profile names are a fixed whitelist: backend, pc, miniapp, performance,
-  api_latency, delivery.
+  api_latency, delivery, ui_compare, flow_verify.
 - Each selected profile directory must contain check.py, test_check.py and
   README.md; check.py is invoked as:
       python check.py --root <profile-root> --json
@@ -39,7 +39,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-PROFILE_WHITELIST = ("backend", "pc", "miniapp", "performance", "api_latency", "delivery")
+PROFILE_WHITELIST = ("backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify")
 PROFILE_STATUS_EXIT = {"pass": 0, "fail": 1, "error": 2, "not_applicable": 3}
 EXIT_STATUS = {0: "pass", 1: "fail", 2: "error", 3: "not_applicable"}
 PROFILE_FILES = ("check.py", "test_check.py", "README.md")

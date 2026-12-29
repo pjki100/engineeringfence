@@ -1,0 +1,32 @@
+{
+  "name": "synthetic-uni-app-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Synthetic uni-app Vue 2 minimal project for mp-weixin compile compatibility check (no real appid)",
+  "scripts": {
+    "build:mp-weixin": "cross-env NODE_OPTIONS=\"--openssl-legacy-provider --require ./uni-build-fix.cjs\" NODE_ENV=production UNI_PLATFORM=mp-weixin vue-cli-service uni-build"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "2.0.2-5030920261208001",
+    "@dcloudio/uni-mp-weixin": "2.0.2-5030920261208001",
+    "core-js": "3.38.1",
+    "vue": "2.6.14"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "3.4.8",
+    "@dcloudio/uni-cli-i18n": "2.0.2-5030920261208001",
+    "@dcloudio/uni-cli-shared": "2.0.2-5030920261208001",
+    "@dcloudio/uni-i18n": "2.0.2-5030920261208001",
+    "@dcloudio/uni-template-compiler": "2.0.2-5030920261208001",
+    "@dcloudio/vue-cli-plugin-uni": "2.0.2-5030920261208001",
+    "@dcloudio/webpack-uni-mp-loader": "2.0.2-5030920261208001",
+    "@dcloudio/webpack-uni-pages-loader": "2.0.2-5030920261208001",
+    "@vue/cli-plugin-babel": "4.5.19",
+    "@vue/cli-service": "4.5.19",
+    "babel-plugin-import": "1.13.8",
+    "cross-env": "7.0.3",
+    "postcss-comment": "2.0.0",
+    "regenerator-runtime": "0.14.1",
+    "vue-template-compiler": "2.6.14"
+  }
+}

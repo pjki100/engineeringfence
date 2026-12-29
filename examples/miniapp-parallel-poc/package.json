@@ -1,0 +1,22 @@
+{
+  "name": "synthetic-mp-dual-worker-poc",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic dual-worker isolation PoC for mp-headless-runtime (no real business data)",
+  "scripts": {
+    "poc": "node run-poc.mjs",
+    "poc:happy": "node orchestrator.mjs --scenario happy",
+    "poc:failure": "node orchestrator.mjs --scenario failure",
+    "clean": "node run-poc.mjs --clean",
+    "build:uni": "node build-uni.mjs",
+    "poc:uni": "node verify-uni-app.mjs",
+    "poc:uni:negative:detail": "node verify-uni-app.mjs --negative --break detail",
+    "poc:uni:negative:list": "node verify-uni-app.mjs --negative --break list",
+    "poc:parallel": "node parallel-replay.mjs",
+    "poc:all": "node run-all.mjs"
+  },
+  "dependencies": {
+    "mp-headless-runtime": "1.6.0"
+  }
+}

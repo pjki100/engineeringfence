@@ -84,6 +84,37 @@ python profiles/pc/check.py --root profiles/pc/examples/violating --json   # exi
 - `findings`：按 `(path, line, rule)` 排序并去重；`line` 为 1 起始行号；`message` 为简洁修复建议，不回显源码。
 - 不输出源码片段、绝对路径、环境变量、凭据或患者/客户数据。
 
+### 2.3 并行模式（多 agent 隔离与汇合交叉回归）
+
+多个 agent 并行开发/验证 PC 管理端时：
+
+- **工作区与所有权**：每个 agent 使用独立 `git worktree` 与独立分支，遵守 `ownership.tsv` 与单写端；页面/模块按 owner 划分，同一文件只能有一个 owner。`src/router/**`、API client（`src/utils/request/**`、公共 `src/api/**` 入口）、共享 `types`、公共组件、公共 hooks/utils、样式主题、`package.json` 与依赖锁文件等共享文件必须**单写端/串行协调**，约定修改顺序与集成人，不得各自并发修改后强行合并。
+- **独立服务与构建**：每个 agent 分配独立 dev server 端口并启用严格端口模式（如 Vite `server.strictPort: true` + 固定 `--port`），禁止端口占用时自动漂移；使用独立构建输出目录（`outDir`）与 Vite 缓存目录（`cacheDir` / `node_modules/.vite` 隔离）；不得共用构建目录、缓存或 dev server。
+- **浏览器会话与测试数据**：每个 agent 使用独立浏览器 profile/上下文（独立 `user-data-dir` 或隔离上下文）与独立测试账号或 mock 数据；不得共用登录态、Cookie、Storage 或 mock 状态。Ego 仅作浏览器自动化工具；**不同 Space 不等于登录/Profile 隔离（官方不保证）**，不能据此宣称已隔离；测试账号与数据必须脱敏/合成，不写真实账号或私有地址。
+- **各自检查与证据**：每个 agent 运行 `pc/check.py`、typecheck（如 `vue-tsc --noEmit`）、lint（如 `eslint .`）、单测、构建与浏览器截图/回归，并保存各自日志、输出与截图（可按 agent/runId 区分，互不覆盖）。
+- **汇合与交叉回归**：汇合后必须重建同一版本（同一集成提交与锁文件），再跑全量 `pc/check.py`、typecheck、lint、单测、构建、浏览器回归与 UI 同状态对比（同页签/同状态/同弹窗、正常业务流、实测布局）；任一失败整体不通过，不能以单个 agent 局部通过代替汇合结果；集成期间不并行重启服务或跑写用例。
+- **静态预检边界**：`pc/check.py` 是离线静态预检（14 条硬规则），不替代 typecheck/lint/构建/真实接口联调/浏览器回归/性能验收；`--baseline` 只冻结已识别存量债务，**不得把新增违规写入 baseline 掩盖**；不能把静态 `pass` 当作真实接口、浏览器或性能验收通过。
+- **工具能力边界**：上述为工程规范，不声称 Ego 或任何工具已实测支持多 agent 并发多账号/多会话隔离；具体能力以实际验证为准，未验证项如实标注。
+
+可复跑命令模板（按项目实际脚本替换；`<fence-repo>` 为工具仓检出路径）：
+
+```bash
+# 每个 agent：各自 worktree、固定端口、独立 outDir/cacheDir、独立 browser profile
+python3 <fence-repo>/profiles/pc/check.py --root . --json > evidence/<agent>/pc-check.json
+npx vue-tsc --noEmit > evidence/<agent>/typecheck.log 2>&1
+npx eslint . > evidence/<agent>/eslint.log 2>&1
+npm test > evidence/<agent>/test.log 2>&1
+npm run build > evidence/<agent>/build.log 2>&1
+# 浏览器回归/截图：独立 profile/上下文与固定端口，输出到 evidence/<agent>/shots/
+
+# 汇合后：同一集成提交与锁文件，重建同一版本并跑全量检查
+python3 <fence-repo>/profiles/pc/check.py --root . --json
+npx vue-tsc --noEmit && npx eslint . && npm test && npm run build
+# 全量浏览器回归 + UI 同状态对比；任一失败整体拒绝
+```
+
+配套技能：[`skills/efe-pc-parallel/SKILL.md`](../../skills/efe-pc-parallel/SKILL.md)。
+
 ## 3. 规范摘要（硬门禁 vs 人工/实测）
 
 | 主题 | 有依据的要求 | 本模块处理 |

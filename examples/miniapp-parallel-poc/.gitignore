@@ -1,0 +1,6 @@
+node_modules/
+uni-app/node_modules/
+uni-app/dist/
+workers/
+results/
+*.log

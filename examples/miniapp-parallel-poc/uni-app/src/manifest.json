@@ -1,0 +1,16 @@
+{
+  "name": "合成演示",
+  "appid": "",
+  "description": "合成演示小程序（无真实 appid）",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false
+    },
+    "usingComponents": true
+  },
+  "vueVersion": "2"
+}

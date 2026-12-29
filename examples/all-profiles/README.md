@@ -1,6 +1,6 @@
-# 六 profile 统一入口示例
+# 八 profile 统一入口示例
 
-本目录是脱敏的合成示例，用于演示 `tools/fence_profiles.py` 在一个项目根下同时运行六个可信 profile：
+本目录是脱敏的合成示例，用于演示 `tools/fence_profiles.py` 在一个项目根下同时运行八个可信 profile：
 
 - `backend/`：后端 MVC / Mapper SQL / 数据库设计静态检查；
 - `pc/`：Vue 3 + TypeScript PC 前端静态检查；
@@ -8,7 +8,9 @@
 - `performance/`：性能预算 + 原始样本 + acceptance 结果离线判定（不发流量）；
 - `api_latency/`：API-3S 后端接口性能硬门（适用性能方案优先、3s 兜底、逐接口报告）；
 - `delivery/`：O01–O10 通用工程交付输出清单（含上游回馈 patch/PR 索引）；
-- `fence-profiles.json`：显式声明六个 profile 及各自的 `profile_roots`，并设置 `require_acceptance: true`。
+- `ui_compare/`：UI 对比像素门禁（真实 PNG 差异 + 显式阈值 + 签认差异，对应 O03）；
+- `flow_verify/`：流程验证证据门禁（计划/结果/证据一致性、失败/缺测/模拟分列，对应 O04）；
+- `fence-profiles.json`：显式声明八个 profile 及各自的 `profile_roots`，并设置 `require_acceptance: true`。
 
 ## 运行
 
@@ -26,7 +28,7 @@ Copy-Item -Recurse examples/all-profiles $tmp
 python tools/fence_profiles.py --root $tmp --require-acceptance --json
 ```
 
-预期：退出码 `0`，`selected` 为 `["backend", "pc", "miniapp", "performance", "api_latency", "delivery"]`，六个 profile 均为 `pass`，`acceptance_required=true`、`acceptance_satisfied=true`、`api_latency_required=true`、`api_latency_satisfied=true`、`delivery_required=true`、`delivery_satisfied=true`；`production_acceptance` 仍固定为 `not_determined`。
+预期：退出码 `0`，`selected` 为 `["backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"]`，八个 profile 均为 `pass`，`acceptance_required=true`、`acceptance_satisfied=true`、`api_latency_required=true`、`api_latency_satisfied=true`、`delivery_required=true`、`delivery_satisfied=true`；`production_acceptance` 仍固定为 `not_determined`。
 
 预检（不传 `--require-acceptance` 且 manifest 未开启 `require_acceptance`）可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied` 也为 `false`；正式验收命令必须显式带 `--require-acceptance`（或 manifest `require_acceptance: true`），不能靠省略字段降级。
 
@@ -41,5 +43,7 @@ python tools/fence_profiles.py --root $tmp --require-acceptance --json
 - 将 `performance/` 换成 `profiles/performance/examples/baseline/performance` 的副本并保留 `require_acceptance: true`：`baseline_established` 仅建立基线，整体退出 `1`（`E_ACCEPTANCE_REQUIRED`）。
 - 将 `api_latency/` 换成 `profiles/api_latency/examples/fail-fallback-slow` 的副本：API-3S 失败，整体退出 `1`。
 - 将 `delivery/` 换成 `profiles/delivery/examples/fail-pending-pr` 的副本：O10 仅本地 patch、未提交 PR，整体退出 `1`。
+- 将 `ui-compare/` 换成 `profiles/ui_compare/examples/fail-project/ui-compare` 的副本：像素差异/缺证/伪签认等导致 `ui_compare` fail，整体退出 `1`。
+- 将 `flow-verification/` 换成 `profiles/flow_verify/examples/fail-project/flow-verification` 的副本：失败/缺测/模拟/证据问题导致 `flow_verify` fail，整体退出 `1`。
 
 本目录只用于示例与回归，不是生产证据；`tools/fence_gate.py` 会拒绝把 `examples/` 下的文件当作生产证据。

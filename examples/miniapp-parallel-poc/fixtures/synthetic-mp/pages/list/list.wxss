@@ -1,0 +1,13 @@
+.page { padding: 24rpx; }
+.header { display: flex; flex-direction: column; margin-bottom: 24rpx; }
+.title { font-size: 36rpx; font-weight: 600; margin-bottom: 12rpx; }
+.session { font-size: 26rpx; color: #2563eb; margin-bottom: 8rpx; }
+.cache { font-size: 24rpx; color: #6b7280; }
+.filters { display: flex; flex-direction: row; margin-bottom: 24rpx; }
+.filter { flex: 1; text-align: center; padding: 16rpx 0; margin-right: 12rpx; border-radius: 12rpx; background: #ffffff; color: #374151; border: 2rpx solid #d1d5db; }
+.filter.active { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+.list { display: flex; flex-direction: column; }
+.item { display: flex; flex-direction: row; justify-content: space-between; align-items: center; padding: 24rpx; margin-bottom: 16rpx; background: #ffffff; border-radius: 12rpx; }
+.item-title { font-size: 30rpx; color: #111827; }
+.item-status { font-size: 24rpx; color: #059669; }
+.empty { text-align: center; color: #9ca3af; padding: 40rpx 0; }

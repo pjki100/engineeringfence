@@ -143,7 +143,7 @@ class FenceProfilesTests(unittest.TestCase):
         self.assertEqual(data["production_acceptance"], "not_determined")
 
     def test_all_whitelist_profiles_accepted(self):
-        names = ["backend", "pc", "miniapp", "performance", "api_latency", "delivery"]
+        names = ["backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"]
         for name in names:
             make_profile(self.tool_root, name, status="pass", checked=1)
         write_manifest(self.target_root, {"schema_version": 1, "profiles": names})
@@ -994,11 +994,12 @@ class FenceProfilesTests(unittest.TestCase):
         copy_tree_contents(REPO_ROOT / "examples" / "all-profiles", self.target_root)
         code, data, out, err = run_runner(REPO_ROOT, self.target_root)
         self.assertEqual(code, 0, out + err)
-        names = ["backend", "pc", "miniapp", "performance", "api_latency", "delivery"]
+        names = ["backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"]
         self.assertEqual(data["selected"], names)
         self.assertEqual(data["profile_roots"], {
             "backend": "backend", "pc": "pc", "miniapp": "miniapp",
             "performance": ".", "api_latency": "api_latency", "delivery": "delivery",
+            "ui_compare": ".", "flow_verify": ".",
         })
         self.assertTrue(data["acceptance_required"])
         self.assertTrue(data["acceptance_satisfied"])
@@ -1029,7 +1030,7 @@ class FenceProfilesTests(unittest.TestCase):
         self.assertTrue(data["acceptance_required"])
         self.assertFalse(data["acceptance_satisfied"])
         by_name = {p["profile"]: p for p in data["profiles"]}
-        for name in ["backend", "pc", "miniapp", "api_latency", "delivery"]:
+        for name in ["backend", "pc", "miniapp", "api_latency", "delivery", "ui_compare", "flow_verify"]:
             self.assertEqual(by_name[name]["status"], "pass")
         self.assertEqual(by_name["performance"]["status"], "pass")
         self.assertEqual(by_name["performance"]["acceptance_status"], "baseline_only")
@@ -1096,8 +1097,34 @@ class FenceProfilesTests(unittest.TestCase):
         self.assertEqual(code, 1, out + err)
         self.assertIn("E_DELIVERY_REQUIRED", {e["code"] for e in data["errors"]})
 
+    def test_real_all_profiles_ui_compare_fail_rejected(self):
+        copy_tree_contents(REPO_ROOT / "examples" / "all-profiles", self.target_root)
+        shutil.rmtree(self.target_root / "ui-compare")
+        copy_tree_contents(
+            REPO_ROOT / "profiles" / "ui_compare" / "examples" / "fail-project" / "ui-compare",
+            self.target_root / "ui-compare",
+        )
+        code, data, out, err = run_runner(REPO_ROOT, self.target_root)
+        self.assertEqual(code, 1, out + err)
+        by_name = {p["profile"]: p for p in data["profiles"]}
+        self.assertEqual(by_name["ui_compare"]["status"], "fail")
+        self.assertTrue(by_name["ui_compare"]["findings"])
+
+    def test_real_all_profiles_flow_verify_fail_rejected(self):
+        copy_tree_contents(REPO_ROOT / "examples" / "all-profiles", self.target_root)
+        shutil.rmtree(self.target_root / "flow-verification")
+        copy_tree_contents(
+            REPO_ROOT / "profiles" / "flow_verify" / "examples" / "fail-project" / "flow-verification",
+            self.target_root / "flow-verification",
+        )
+        code, data, out, err = run_runner(REPO_ROOT, self.target_root)
+        self.assertEqual(code, 1, out + err)
+        by_name = {p["profile"]: p for p in data["profiles"]}
+        self.assertEqual(by_name["flow_verify"]["status"], "fail")
+        self.assertTrue(by_name["flow_verify"]["findings"])
+
     def test_real_all_profiles_missing_root_each(self):
-        names = ["backend", "pc", "miniapp", "performance", "api_latency", "delivery"]
+        names = ["backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"]
         for missing in names:
             with self.subTest(profile=missing):
                 target = self.base / ("missing_root_" + missing)
@@ -1116,7 +1143,7 @@ class FenceProfilesTests(unittest.TestCase):
                 self.assertIn("profile %s" % missing, data["errors"][0]["message"])
 
     def test_real_all_profiles_missing_package_each(self):
-        for missing in ["backend", "pc", "miniapp", "performance", "api_latency", "delivery"]:
+        for missing in ["backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"]:
             with self.subTest(profile=missing):
                 tool_root = make_real_tool_root(self.base / ("tool_missing_" + missing))
                 (tool_root / "profiles" / missing / "check.py").unlink()
@@ -1134,11 +1161,11 @@ class FenceProfilesTests(unittest.TestCase):
         self.assertEqual(template["profile_roots"], {})
         example = json.loads((REPO_ROOT / "examples" / "fence-profiles.example.json").read_text(encoding="utf-8"))
         self.assertEqual(example["schema_version"], 1)
-        self.assertTrue(set(example["profiles"]).issubset({"backend", "pc", "miniapp", "performance", "api_latency", "delivery"}))
+        self.assertTrue(set(example["profiles"]).issubset({"backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"}))
         perf = json.loads((REPO_ROOT / "examples" / "fence-profiles.performance.example.json").read_text(encoding="utf-8"))
         self.assertTrue(perf["require_acceptance"])
         all_profiles = json.loads((REPO_ROOT / "examples" / "all-profiles" / "fence-profiles.json").read_text(encoding="utf-8"))
-        self.assertEqual(all_profiles["profiles"], ["backend", "pc", "miniapp", "performance", "api_latency", "delivery"])
+        self.assertEqual(all_profiles["profiles"], ["backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"])
         self.assertEqual(set(all_profiles["profile_roots"]), set(all_profiles["profiles"]))
         self.assertTrue(all_profiles["require_acceptance"])
         app = json.loads((REPO_ROOT / "examples" / "applicability.no-database-frontend.example.json").read_text(encoding="utf-8"))

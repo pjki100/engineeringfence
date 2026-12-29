@@ -6,7 +6,9 @@
     "miniapp",
     "performance",
     "api_latency",
-    "delivery"
+    "delivery",
+    "ui_compare",
+    "flow_verify"
   ],
   "profile_roots": {
     "backend": "backend",
@@ -14,8 +16,10 @@
     "miniapp": "miniapp",
     "performance": ".",
     "api_latency": "api_latency",
-    "delivery": "delivery"
+    "delivery": "delivery",
+    "ui_compare": ".",
+    "flow_verify": "."
   },
   "require_acceptance": true,
-  "notes": "六 profile 合成示例：backend/pc/miniapp 静态检查 + performance acceptance + api_latency API-3S + delivery O01–O10；不是生产证据。"
+  "notes": "八 profile 合成示例：backend/pc/miniapp 静态检查 + performance acceptance + api_latency API-3S + delivery O01–O10 + ui_compare UI 像素对比 + flow_verify 流程验证；不是生产证据。"
 }

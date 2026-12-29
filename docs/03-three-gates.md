@@ -23,7 +23,7 @@ flowchart TD
 | 交付质量门流水线（本方案自建） | 交付前 | `QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json` | `pass=false`，回修复-复审循环 |
 | O01–O10 交付输出清单（非 D16，不改 D1–D15） | 交付前 / 正式验收 | `delivery-outputs.json` + 项目内证据 + `delivery-outputs.md` | 漏项/失败/待核实/未授权 PR 不得宣称验收通过；正式验收（`require_acceptance=true` 或 `--require-acceptance`）必须同时选择并通过 `delivery` |
 
-> 机器校验：交付前运行 `python3 tools/fence_gate.py --root . --decision <path>`（只看材料）；若项目声明了必跑 profile，正式验收再运行 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`（必跑项 + 材料门）。退出码 `0` 仅表示材料/必跑项通过，可进入人工审核，**不代表业务验收/合并批准**。
+> 机器校验：交付前运行 `python3 tools/fence_gate.py --root . --decision <path>`（只看材料）；若项目声明了必跑 profile，正式验收再运行 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`（必跑项 + 材料门）；UI 对比（O03）与流程验证（O04）可分别用 `profiles/ui_compare/`、`profiles/flow_verify/` 做离线证据门禁。`$efe` 默认流水线可用 `python3 tools/efe_run.py --root <项目根> --out efe-output` 汇总检查与草稿（不执行目标项目命令、不伪造 pass）。退出码 `0` 仅表示材料/必跑项通过，可进入人工审核，**不代表业务验收/合并批准**。
 
 ## 1. 第一道闸：开工前 S0–S8
 
@@ -248,7 +248,7 @@ python3 tools/fence_profiles.py --root . \
 
 - `fence_gate.py` 退出码：`0` 材料自洽且声明 `pass=true`（仅表示可进入人工审核，不代表业务验收/合并批准）；`1` 门禁拒绝；`2` 输入 / 用法 / 路径越界；`3` 声明 `pass=false` 且材料自洽。
 - `fence_profiles.py` 退出码：`0` 全部选中 profile 通过且材料门（若配置）通过；`1` profile fail / 空扫 / 声明与结果矛盾 / 无效输出，或材料门拒绝/关闭；`2` 输入/配置/安全错误、缺可信模块、材料门输入错误；`3` 未声明适用 profile，或选中 profile 返回 `not_applicable`。选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零。
-- 项目硬门要求验收时，manifest 设 `require_acceptance: true` 或命令行传 `--require-acceptance`：只接受有明确 acceptance 预算与达标结果的 profile 通过（如 performance 的 `actual_conclusion=pass` 且 `expected_conclusion=pass`）；`baseline_established` 仅建立基线、可运行，不是验收，单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。预检（未开启正式验收）可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied=false`；正式验收不得靠省略字段降级。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积。`backend` 的 SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）。
+- 项目硬门要求验收时，manifest 设 `require_acceptance: true` 或命令行传 `--require-acceptance`：只接受有明确 acceptance 预算与达标结果的 profile 通过（如 performance 的 `actual_conclusion=pass` 且 `expected_conclusion=pass`）；`baseline_established` 仅建立基线、可运行，不是验收，单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。预检（未开启正式验收）可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied=false`；正式验收不得靠省略字段降级。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积。`backend` 的 SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。`ui_compare`（O03）做真实 PNG 像素差异/显式阈值/签认差异门禁（不启动浏览器），`flow_verify`（O04）做流程计划/结果/证据/hash 门禁（不执行目标项目代码）；二者可选，选择后必须通过。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）。
 - 被测 head 与报告提交分离：`head` 填被测代码版本（先提交被测代码得到被测 head，再提交报告 / 证据 / 门控产物）；不要填报告提交自身 SHA，避免循环引用。git 仓库内会校验被测 head 是当前 HEAD 的祖先、其后只有报告/证据改动、且被测 head 不等于当前提交。
 - 完整字段与退出码见 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md)、[`docs/08-profile-entry.md`](./08-profile-entry.md) 与两个工具的 `--help`。
 
@@ -384,6 +384,6 @@ flowchart LR
 
 - 正式工程交付默认要查十项；不能由接入者不写字段、漏文件、自填 pass 或空模板绕过。未测、模拟、不适用（说明理由）、失败与通过必须分开；有缺口可出如实的阶段报告，但不得宣称验收通过。
 - 对确实不存在的对象仍保留该行并写可复核依据，不能以 N/A 随意整组跳过；O01 系统模块不得 N/A；O10 N/A 仅允许 `no_upstream_change=true` + `rationale`。
-- 机器校验：`python profiles/delivery/check.py --root <项目根> --json`；统一入口正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
+- 机器校验：`python profiles/delivery/check.py --root <项目根> --json`；UI 对比（O03）可用 `python profiles/ui_compare/check.py --root <项目根> --json`，流程验证（O04）可用 `python profiles/flow_verify/check.py --root <项目根> --json`；统一入口正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
 - O10 未授权公开时只制本地 patch 并诚实标待提交，不是完成；PR 发出即可记录为 `open`，不需要假装已合并；无须把 PR 编号预先写进待开 PR 的代码；不得硬造无意义 PR 或自动对外发送。
 - 机器校验只核对索引结构、状态分列、证据路径与内部一致性，不等于真实业务验收、UI 人工审核、流程实测、可用性走查、风险评估、模型评估或公开 PR 审核通过。
