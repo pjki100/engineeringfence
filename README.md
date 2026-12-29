@@ -25,6 +25,25 @@
 
 > 边界：skills 是流程指引，不能自动强制门禁；真正拦截靠 `tools/fence_gate.py`、`tools/fence_profiles.py`、CI 与人工审批。`skills/workbuddy/` 是第三方技能原文（不在 MIT 范围），不是本插件技能。
 
+### 2.1 按场景快速上手
+
+**安装**：Capy 插件 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>（安装后输入 `$efe`），或 `npx skills add pjki100/engineeringfence`。
+
+| 场景 | 可复制用法 | 边界 / 你要做什么 |
+| --- | --- | --- |
+| **A. 新系统，只有需求没有技术方案** | `$efe 按 requirements.md / business-flows.md / environment.md 执行：先做 preflight，再起草 technical-solution.draft.md 并做 solution-review；我确认 human_approved 后再生成 worker-plan 并继续开发交付。` | 先出 **AI 草案**（明确标记“需人类审核”）；你审核确认 `human_approved=true` 前不生成 worker-plan、不开始开发。 |
+| **B. 已有技术方案** | `$efe 读取 technical-solution.md 做 solution-review 审核；通过且我确认 human_approved 后生成 worker-plan 并继续交付。` | **直接审核、不重写**人类方案；门禁未通过或未确认停在待人工。 |
+| **C. 已有项目接入 / 交付前检查** | `$efe 检查当前项目：先做工具 preflight 表格，再跑适用 profiles 与交付检查，列出缺测与待人工。` | 先出 preflight 表格；缺必需/按栈需要工具记 `BLOCKED_TOOL`/降级建议，**不伪造 PASS**；不自动合并/发布。 |
+| **D. 把项目经验做 RSI 上游回馈** | 调用 `$efe-feedback`，或 `python3 tools/efe_feedback.py --root <项目根> --json`（输入模板 `templates/feedback-input.json`）。 | 默认停在待人工；自动拒绝私有路径/内部代号/人员/凭据/原始数据；无改动输出 `no_upstream_change`；你确认脱敏并授权 `--authorized-submit --human-confirmed` 才发公开 PR，不自动合并/不改 main。 |
+
+**需要你确认的三件事**
+
+1. **方案确认**：人类技术方案或 AI 草案须 `human_approved=true`（`solution-approval.json` / `efe-input.json` 或 `--human-approved`）后才生成 worker-plan、进入开发。
+2. **缺工具处理**：preflight 发现缺必需/按栈需要工具时，由你决定安装、替代或降级回退；工具缺失不判业务失败，但记 `BLOCKED_TOOL`，不伪造 PASS。
+3. **合并/发布审批**：PR 合并、发布、生产写入、凭据/TLS、真实外部对接/设备与信任升级必须由人类审批；工具不自动合并/发布/改 main。
+
+**`efe-output/` 主要产物**：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`；O10 回馈在 `efe-output/feedback/`（`feedback.md`、`feedback.json`、可选 patch 与 `pending-human.md`）。通过门禁后的自动 worker 调度由 `$efe-swarm` 承接，随版本接入。
+
 ## 3. 3 分钟上手
 
 ### 3.1 一键默认用法：`$efe`
