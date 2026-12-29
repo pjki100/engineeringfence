@@ -1,5 +1,6 @@
 {
   "pass": false,
+  "gate_version": "D1-D15",
   "blocker_count": 0,
   "major_count": 0,
   "minor_count": 0,

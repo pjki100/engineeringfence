@@ -68,8 +68,8 @@
 
 ### 2.3 交付前（D1–D15 + 质量门）
 
-1. 逐条自检 D1–D15（D1–D12 来自 WorkBuddy `delivery-no-pseudoblock`，D13–D15 来自 `delivery-quality-gate` G7/G8 及 G1/G2/G4 豁免边界），写入 `QUALITY_GATE_REPORT.md`。
-2. 跑交付质量门（本方案自建流水线，非 WorkBuddy `delivery-quality-gate`）：验收合同 → 交付物清单（RUN / RESULT / VISUAL / DOC / MODEL / PACKAGE）→ 三路审查 → 问题分级 → 修复-复审 → 门控结论。
+1. 逐条自检 D1–D15，写入 `QUALITY_GATE_REPORT.md`。
+2. 跑交付质量门：验收合同 → 交付物清单（RUN / RESULT / VISUAL / DOC / MODEL / PACKAGE）→ 三路审查 → 问题分级 → 修复-复审 → 门控结论。
 3. 产出 `QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json` + `decision-log.tsv` + `handoff.md`。
 4. 跑 D11 语言后门扫描与硬约束检查；命中项修复或逐条解释。
 5. 任一 BLOCKER 或 MAJOR 超阈值 → `pass=false`，不得提交人类验收。
