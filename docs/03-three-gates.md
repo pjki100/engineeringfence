@@ -200,7 +200,7 @@ grep -rnE "基本一致|大致|应该|大概|允许|低差异|暂不|后续|除�
 ```json
 {
   "pass": false,
-  "gate_version": "D1-D15",
+  "gate_list": "D1-D15",
   "blocker_count": 0,
   "major_count": 0,
   "minor_count": 0,
@@ -227,7 +227,7 @@ grep -rnE "基本一致|大致|应该|大概|允许|低差异|暂不|后续|除�
 | 证据缺失 / 未取证 | 不得判一致 / 通过；判未取证 / BLOCKED，并在报告中列补采负责人 |
 
 - 门控 JSON 的 `pass` 必须与报告结论、计数一致；`evidence_paths` 必须真实存在。
-- `gate_version` 固定为 `D1-D15`，与报告 D1–D15 表一致。
+- `gate_list` 固定为 `D1-D15`，与报告 D1–D15 表一致。
 - 可选扩展字段：`trust_stage`、`hard_constraints_green`、`eval_paths`；涉及 skill / CLI 或信任阶梯升级时必须填写。
 - 不得手工改 `pass=true` 绕过；审核以证据为准。
 
@@ -250,7 +250,7 @@ grep -rnE "基本一致|大致|应该|大概|允许|低差异|暂不|后续|除�
 
 补充审核：
 
-- 门控产物齐全：`QUALITY_GATE_REPORT.md`、`QUALITY_GATE_DECISION.json`、验收合同、决策日志、交接；`pass` 与计数一致，`evidence_paths` 真实存在；`gate_version` 为 `D1-D15`。
+- 门控产物齐全：`QUALITY_GATE_REPORT.md`、`QUALITY_GATE_DECISION.json`、验收合同、决策日志、交接；`pass` 与计数一致，`evidence_paths` 真实存在；`gate_list` 为 `D1-D15`。
 - 闸门快照：D1–D15 逐项有实际核对内容（不是只写「未命中」）；D13–D15 与豁免边界见第 2 节；G↔D 对照见第 2.1 节。
 - 硬约束前置：HC-01～HC-14 必须全绿；任一红直接打回，不进入内容审核。
 - 红线核对：无 DDL、无非白名单 DELETE、无双端写入、无伪造成功、无未标记模拟、无全局变量未确认、无越界改动。

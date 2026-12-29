@@ -184,7 +184,7 @@ WorkBuddy 技能市场提供三个行为级闸门技能。本仓库已收录其�
 3. **并行三路审查**：一致性审查、完整性审查、展示质量审查；建议执行审查 Agent ×1、独立复核 Agent ×1、汇总 Agent ×1。
 4. **问题分级**：`BLOCKER` / `MAJOR` / `MINOR`；任一 BLOCKER → `PASS=false`；MAJOR 超阈值 → `PASS=false`。
 5. **修复-复审闭环**：先修 BLOCKER 再修 MAJOR；修复后重新跑三路审查；对改动文件 + 受影响文件做回归复查；循环直到通过。
-6. **输出门控结论**：`QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json`（`pass`、`blocker_count`、`major_count`、`minor_count`、`blocked_count`、`evidence_paths`、`timestamp`、`head`、`lane`、`slice`、`contract`、`reviewer`、`gate_version` 等）。
+6. **输出门控结论**：`QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json`（`pass`、`blocker_count`、`major_count`、`minor_count`、`blocked_count`、`evidence_paths`、`timestamp`、`head`、`lane`、`slice`、`contract`、`reviewer`、`gate_list` 等）。
 
 模板见 [`templates/acceptance-contract.md`](../templates/acceptance-contract.md)、[`templates/quality-gate-report.md`](../templates/quality-gate-report.md)、[`templates/quality-gate-decision.json`](../templates/quality-gate-decision.json)。
 

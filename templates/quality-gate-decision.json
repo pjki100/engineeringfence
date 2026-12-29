@@ -1,6 +1,6 @@
 {
   "pass": false,
-  "gate_version": "D1-D15",
+  "gate_list": "D1-D15",
   "blocker_count": 0,
   "major_count": 0,
   "minor_count": 0,
@@ -16,7 +16,6 @@
   "slice": "<slice>",
   "contract": "verification/<lane>/<slice>/acceptance-contract.md",
   "reviewer": "<reviewer>",
-  "gate_list": "D1-D15",
   "trust_stage": "Stage 1/2/3/4/5",
   "hard_constraints_green": false,
   "eval_paths": [],
