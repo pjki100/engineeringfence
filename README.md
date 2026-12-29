@@ -33,6 +33,7 @@
 | 六项 profiles | `$efe-profiles` | backend（Java/RuoYi/Mapper XML/DB）、pc（Vue 3+TS）、miniapp（uni-app→mp-weixin）、performance、api_latency、delivery |
 | 交付闸门与 O01–O10 | `$efe-delivery` | S0–S8、D1–D15、质量门、O01–O10 交付输出、上游回馈 |
 | 接口与性能 | `$efe-api-performance` | API-3S（适用方案优先/逐接口授权/3s 兜底）、性能测试与原始样本 |
+| 测试三件套 | `$efe-testing` | UI 对比（O03，ui_compare 模块集成中）、流程验证（O04，flow_verify 模块集成中）、性能（performance + api_latency / O02） |
 | PC 并行 | `$efe-pc-parallel` | 独立 worktree/端口/缓存/浏览器会话、共享组件与锁文件串行协调、汇合交叉回归与 UI 同状态对比 |
 | 小程序并行 | `$efe-miniapp-parallel` | 并行隔离/汇合交叉回归、uni-app 静态门禁、合成 PoC 复跑 |
 | 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书人机通道、模型路由及 BLOCKED_TOOL/脱敏/串行/人工审批约束 |
@@ -103,6 +104,7 @@
     ├── efe-profiles/             # 六项 profile 检查入口
     ├── efe-delivery/             # D1–D15、质量门与 O01–O10
     ├── efe-api-performance/      # API-3S 与性能验收
+    ├── efe-testing/              # 测试三件套：UI 对比 / 流程验证 / 性能
     ├── efe-pc-parallel/          # PC 端并行开发隔离与汇合交叉回归
     ├── efe-miniapp-parallel/     # 小程序并行模式与 PoC 复跑
     ├── efe-tools/                # 工具与执行层：桌面/浏览器取证、自动化、人机通道、模型路由

@@ -1,6 +1,6 @@
 ---
 name: efe
-description: "Engineering Fence（EFE）总入口：为 AI 辅助开发套用全流程工程围栏——开工前 S0–S8、实现、静态 profiles（后端 Java/RuoYi Mapper XML/DB、PC Vue 3+TS、小程序 uni-app→mp-weixin）、性能与 API-3S、交付 D1–D15 与质量门、O01–O10 交付输出、UI 对照/流程验证/可用性/风险/信任曲线/RSI 与人工审批，含 PC 与小程序并行开发隔离规范，以及 computer use/Ego/Orca/OpenSkyDrive/自动化/飞书/模型路由等工具执行层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查、接入工程围栏，或问项目该怎么按围栏做时使用。"
+description: "Engineering Fence（EFE）总入口：为 AI 辅助开发套用全流程工程围栏——开工前 S0–S8、实现、静态 profiles（后端 Java/RuoYi Mapper XML/DB、PC Vue 3+TS、小程序 uni-app→mp-weixin）、UI 对比/流程验证/性能测试三件套与 API-3S、交付 D1–D15 与质量门、O01–O10 交付输出、可用性/风险/信任曲线/RSI 与人工审批，含 PC 与小程序并行开发隔离规范，以及 computer use/Ego/Orca/OpenSkyDrive/自动化/飞书/模型路由等工具执行层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查、接入工程围栏，或问项目该怎么按围栏做时使用。"
 ---
 
 # EFE · Engineering Fence 总入口
@@ -22,6 +22,7 @@ EFE（Engineering Fence，工程围栏）让 AI agent 在多人、多线程、�
 | 开工前 | 读文档/查前提/定产出/写验收合同；贴 S0–S8 快照 | `$efe` + `docs/03-three-gates.md` §1、`templates/acceptance-contract.md` |
 | 实现与静态检查 | backend / pc / miniapp / performance / api_latency / delivery 六项 profile | `$efe-profiles` |
 | 接口与性能 | 适用性能方案优先 > 人类逐接口授权 > 3s 兜底；原始样本与逐接口报告 | `$efe-api-performance` |
+| 测试三件套 | UI 对比（O03，ui_compare 集成中）、流程验证（O04，flow_verify 集成中）、性能（performance + api_latency / O02） | `$efe-testing` |
 | 交付前 | D1–D15 自检、质量门报告/决策 JSON、O01–O10 交付清单 | `$efe-delivery` |
 | 审核与回馈 | 8 条清单+视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 | `$efe-review-rsi` |
 | PC 并行 | 独立 worktree/端口/缓存/浏览器会话，共享组件与锁文件串行协调，汇合交叉回归与 UI 同状态对比 | `$efe-pc-parallel` |
