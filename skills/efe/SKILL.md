@@ -1,33 +1,46 @@
 ---
 name: efe
-description: "Engineering Fence（EFE）总入口与默认全自动流水线：调用 $efe 后自动识别项目根/技术栈与适用 profiles，生成或校验 fence-profiles.json，运行静态/行为/API-3S/performance/UI 对比/流程验证检查，生成 O01–O10 交付输出与证据索引、质量门草稿和 efe-output/ 汇总；覆盖后端 Java/RuoYi、PC Vue3+TS、小程序、性能、UI 对比、流程验证、审核/信任曲线/RSI、PC/小程序并行与工具执行层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查或接入工程围栏时使用。"
+description: "Engineering Fence（EFE）总入口与默认全自动流水线：调用 $efe 后先做工具前置检查（输出可用/不可用表格并提醒缺失工具），再审核人类提供的技术方案或根据需求自动起草 technical-solution.draft.md 并输出 solution-review 门禁结论（须通过门禁且 human_approved 确认后才继续），随后自动生成多 worker 分工调度方案（lanes/文件所有权/波次/验证/集成/人工审批，不自动开线程/不消耗额度），再识别项目根/技术栈与适用 profiles、生成或校验 fence-profiles.json、运行静态/行为/API-3S/performance/UI 对比/流程验证检查，生成 O01–O10 交付输出与证据索引、质量门草稿和 efe-output/ 汇总；覆盖后端 Java/RuoYi、PC Vue3+TS、小程序、性能、UI 对比、流程验证、审核/信任曲线/RSI、PC/小程序并行与工具执行层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查或接入工程围栏时使用。"
 ---
 
 # EFE · Engineering Fence 总入口（默认全自动流水线）
 
-> **默认模式：调用 `$efe` 后自动执行完整流程，无需额外参数。**
+> **默认模式：调用 `$efe` 后自动执行完整流程，无需额外参数。** 用户只需准备需求/业务流程/环境（以及可选的人类技术方案）；worker 分工调度方案由 `$efe` 自动生成。
 
 EFE（Engineering Fence，工程围栏）覆盖后端接口、PC 前端、小程序端、性能/API-3S、UI 对比、流程验证、O01–O10 交付输出、审核/RSI 与人工审批的完整开发测试流程；PC 与小程序并行只是其中两个专题。仓库：https://github.com/pjki100/engineeringfence
 
 ## 默认自动步骤（`$efe` 无参数即执行）
 
-1. **识别项目**：确定项目根、技术栈与适用 profiles（`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`），并记录非目标与边界。
-2. **生成/校验 manifest**：项目已有 `fence-profiles.json` 则校验；没有则按探测结果生成（放 `efe-output/fence-profiles.json`，需复核；不覆盖项目原有文件）。
-3. **运行检查**：运行 `tools/efe_run.py`（只调工具仓可信脚本，不执行目标项目命令）及必要的 `tools/fence_profiles.py` / `tools/fence_gate.py`；覆盖当前可用的静态、行为、API-3S、performance、ui_compare、flow_verify、delivery 检查。
-4. **生成 O01–O10 与证据索引**：在 `efe-output/` 生成 `delivery-outputs.draft.json`（全部 `not_run`，不填 pass）、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`。
-5. **项目测试命令**：仅在项目已有且授权范围内运行可安全只读/本地的测试命令（如 typecheck / lint / 单测 / build / 浏览器回归），保留命令、版本、SHA 与输出；不执行未知脚本、不联网业务、不写生产库。
-6. **自动修复可逆静态问题并重跑**：仅修复静态 findings/格式/配置类可逆问题，重跑相关检查；不得改测试来制造通过。
-7. **汇总最终输出物**：写入 `efe-output/`（或用户指定目录）：
+0. **工具前置检查（preflight）**：先运行 `tools/efe_preflight.py`，输出 `efe-output/preflight.md`（Markdown 表格）与 `preflight.json`：工具/类别/必要性（必需/按栈需要/可选/平台确认）/检测方式/状态（可用/不可用/未检测到/可选或平台限制/需平台/人工确认）/版本/说明/缺失时影响/安装或替代建议。检查离线只读、不执行目标项目代码、不联网、不自动安装、不打印凭据。在 `efe-summary.md` 与控制台提醒缺失工具；必需或按栈需要工具缺失时明确 `BLOCKED_TOOL`/降级说明与回退建议，**不把工具缺失当业务失败，不伪造 PASS**，继续可执行的离线步骤。
+1. **技术方案审核 / AI 草案（solution-review 门禁）**：
+   - 项目已有或用户提供 `technical-solution.md` / `solution/` 目录 / `efe-input.json` 指定方案：直接读取并按可核对清单审核，**不重写人类方案**。
+   - 只有需求（`requirements.md`、`business-flows.md`、`environment.md`、`efe-input.json`）而没有技术方案：自动起草 `efe-output/technical-solution.draft.md`（明确标记“AI 草案，需人类审核”，包含范围/非目标、架构与模块边界、数据与接口、测试/验收标准、风险、适用 profiles、依赖和环境要求、迁移/回滚、人工审批点、待确认问题），不得把草案当已批准。
+   - 运行 `tools/efe_solution_review.py` 输出 `efe-output/solution-review.md` + `solution-review.json`（结论：通过/不通过/待补）。清单：范围、非目标、架构与模块边界、数据与接口、测试/验收标准、风险、适用 profiles、依赖和环境要求、迁移/回滚、人工审批点；并检查与现有代码/约束冲突（profiles 覆盖、绕过门禁/人工审批/自动合并等）。
+   - **缺方案、方案不完整、与现有代码/约束冲突、未通过门禁或未获得人类确认（`human_approved=true`）时停在 `BLOCKED`/待人工，不生成 worker-plan、不开始开发实现。** 只有门禁通过且 `human_approved=true` 后才继续。
+2. **自动生成 worker 分工调度方案（worker-plan）**：技术方案门禁通过并人工确认后，运行 `tools/efe_plan.py` 自动产出 `efe-output/worker-plan.md` + `worker-plan.json`：按实际栈裁剪 lane/worker 角色（backend、pc、miniapp、performance/API、测试验证、集成、独立审核）、负责范围与文件所有权（一个文件一个 owner、实现与审核分离）、依赖与可并行波次、分支/worktree 建议、必须运行的 gate/profile/证据、汇合交叉回归 owner、人工审批点、风险与未确定项、建议并行上限；写入 `efe-summary.md` 与 `pending-human.md`。用户无需提前手写调度方案。**默认不自动批量开线程/不消耗额度**；仅当具备 Capy crew/thread 权限且用户明确确认后，才可按方案创建 worker。
+3. **识别项目**：确定项目根、技术栈与适用 profiles（`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`），并记录非目标与边界。
+4. **生成/校验 manifest**：项目已有 `fence-profiles.json` 则校验；没有则按探测结果生成（放 `efe-output/fence-profiles.json`，需复核；不覆盖项目原有文件）。
+5. **运行检查**：运行 `tools/efe_run.py`（只调工具仓可信脚本，不执行目标项目命令）及必要的 `tools/fence_profiles.py` / `tools/fence_gate.py`；覆盖当前可用的静态、行为、API-3S、performance、ui_compare、flow_verify、delivery 检查。
+6. **生成 O01–O10 与证据索引**：在 `efe-output/` 生成 `delivery-outputs.draft.json`（全部 `not_run`，不填 pass）、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`。
+7. **项目测试命令**：仅在项目已有且授权范围内运行可安全只读/本地的测试命令（如 typecheck / lint / 单测 / build / 浏览器回归），保留命令、版本、SHA 与输出；不执行未知脚本、不联网业务、不写生产库。
+8. **自动修复可逆静态问题并重跑**：仅修复静态 findings/格式/配置类可逆问题，重跑相关检查；不得改测试来制造通过。
+9. **汇总最终输出物**：写入 `efe-output/`（或用户指定目录）：
+   - `preflight.md`、`preflight.json`（工具前置检查表）
+   - `solution-review.md`、`solution-review.json`；按需 `technical-solution.draft.md`（AI 草案，需人类审核）
+   - `worker-plan.md`、`worker-plan.json`（仅在技术方案门禁通过且 `human_approved=true` 后生成）
    - `efe-summary.md`、`efe-results.json`
    - `profiles/<name>.json`（各 profile 原始结果）
    - `delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`
-   - `pending-human.md`（未完成/待人工清单；含 UI/flow 证据、项目测试、凭据、审批）
-8. **停在 BLOCKED**：遇到失败、缺测、缺证、需要凭据、真实外部系统/设备、不可逆动作或合并/发布时停止推进，输出明确原因、已尝试步骤与需要人做什么。
+   - `pending-human.md`（未完成/待人工清单；含缺失工具、技术方案确认、worker 调度待补输入、UI/flow 证据、项目测试、凭据、审批）
+10. **停在 BLOCKED**：遇到失败、缺测、缺证、缺技术方案/未人工确认、缺失关键工具、需要凭据、真实外部系统/设备、不可逆动作或合并/发布时停止推进，输出明确原因、已尝试步骤与需要人做什么。
 
 确定性命令（可复跑）：
 
 ```bash
-python3 tools/efe_run.py --root <项目根> --out efe-output [--require-acceptance] [--json]
+python3 tools/efe_preflight.py --root <项目根> --out efe-output [--stack backend,pc] [--json]
+python3 tools/efe_solution_review.py --root <项目根> --out efe-output [--solution technical-solution.md] [--human-approved --approved-by <确认人>] [--json]
+python3 tools/efe_plan.py --root <项目根> --out efe-output [--json]
+python3 tools/efe_run.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--require-acceptance] [--json]
 python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <JSON> --expected-head <sha> --json
 python3 tools/fence_gate.py --root . --decision <JSON> --expected-head <sha> --json
 ```
@@ -48,7 +61,10 @@ python3 tools/fence_gate.py --root . --decision <JSON> --expected-head <sha> --j
 ## 明确边界
 
 - **自动完成 ≠ 自动审批**：不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出必须分列已通过、失败、未测、模拟、待人工。
+- **技术方案门禁**：不替代人类技术决策；人类方案不重写；只有需求时自动生成的是“AI 草案，需人类审核”，未通过 solution-review 门禁或未 `human_approved` 前不生成 worker-plan、不开始实现。
+- **工具缺失 ≠ 业务失败**：缺失必需/按栈需要工具时明确 `BLOCKED_TOOL`/降级说明并建议安装或回退，不判 PASS/FAIL、不伪造通过。
+- **worker 调度**：`worker-plan` 自动生成；默认不自动创建线程/不消耗平台额度，创建 worker 需具备 Capy crew/thread 权限且用户明确确认；一个文件一个 owner、实现与审核分离。
 - 退出码 `0` 只表示材料/所跑检查通过，可进入人工审核；`production_acceptance` 固定 `not_determined`。
 - 本 skill 是流程指引，**不能自动强制门禁**；门禁由脚本退出码、CI 与人工审批执行。
-- 必须人工审批：凭据/TLS、全局变量、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布、信任阶段升级。
+- 必须人工审批：技术方案/草案确认（human_approved）、凭据/TLS、全局变量、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布、信任阶段升级。
 - 细则：`README.md`、`docs/01`–`docs/09`、`docs/performance-testing.md`、`tools/`、`templates/`、`profiles/`、`examples/all-profiles/`、`examples/miniapp-parallel-poc/`。

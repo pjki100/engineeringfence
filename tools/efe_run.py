@@ -32,9 +32,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 TOOL_NAME = "efe_run"
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = TOOL_ROOT / "tools" / "fence_profiles.py"
+PREFLIGHT_TOOL = TOOL_ROOT / "tools" / "efe_preflight.py"
+SOLUTION_TOOL = TOOL_ROOT / "tools" / "efe_solution_review.py"
+PLAN_TOOL = TOOL_ROOT / "tools" / "efe_plan.py"
 PROFILES_ROOT = TOOL_ROOT / "profiles"
 PROFILE_ORDER = (
     "backend", "pc", "miniapp", "performance",
@@ -249,6 +252,142 @@ def run_runner(
     return proc.returncode, data, stderr
 
 
+def run_helper_tool(script: Path, args: List[str], timeout: int = 180) -> Tuple[int, Dict[str, Any], str]:
+    if not script.is_file():
+        return 2, {"status": "error", "errors": [{"code": "E_TOOL", "message": "缺少可信工具: %s" % script.name}]}, ""
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script)] + args,
+            cwd=str(TOOL_ROOT),
+            env=sanitized_env(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return 2, {"status": "error", "errors": [{"code": "E_TOOL_TIMEOUT", "message": "%s 执行超时" % script.name}]}, ""
+    except OSError as exc:
+        return 2, {"status": "error", "errors": [{"code": "E_TOOL_EXEC", "message": str(exc)}]}, ""
+    stderr = proc.stderr or ""
+    try:
+        data = json.loads(proc.stdout)
+        if not isinstance(data, dict):
+            raise ValueError("顶层不是对象")
+    except Exception as exc:
+        return 2, {"status": "error", "errors": [{"code": "E_TOOL_OUTPUT", "message": "%s stdout 不是有效 JSON: %s" % (script.name, exc)}]}, stderr
+    return proc.returncode, data, stderr
+
+
+def make_preflight_summary(pf_exit: int, pf_data: Dict[str, Any], out_rel: str) -> Dict[str, Any]:
+    outputs = {
+        "markdown": (Path(out_rel) / "preflight.md").as_posix(),
+        "json": (Path(out_rel) / "preflight.json").as_posix(),
+    }
+    if not isinstance(pf_data, dict) or pf_data.get("tool") != "efe_preflight":
+        errs = pf_data.get("errors") if isinstance(pf_data, dict) else None
+        return {
+            "status": "error", "exit_code": pf_exit, "blocked": False, "degraded": False,
+            "business_failure": False, "stack": [], "stack_source": "", "missing_required": [],
+            "missing_optional": [], "platform_manual": [], "warnings": errs or ["preflight 未返回有效结果"],
+            "next_actions": ["检查 tools/efe_preflight.py 是否可运行；工具检查失败不伪造 PASS"],
+            "outputs": outputs,
+        }
+    s = pf_data.get("summary") if isinstance(pf_data.get("summary"), dict) else {}
+    return {
+        "status": pf_data.get("status") or s.get("status"),
+        "exit_code": pf_exit,
+        "blocked": (pf_data.get("status") == "blocked"),
+        "degraded": (pf_data.get("status") == "degraded"),
+        "business_failure": False,
+        "stack": pf_data.get("stack") or [],
+        "stack_source": pf_data.get("stack_source") or "",
+        "missing_required": s.get("missing_required") or [],
+        "missing_optional": s.get("missing_optional") or [],
+        "platform_manual": s.get("platform_manual") or [],
+        "warnings": s.get("warnings") or [],
+        "next_actions": s.get("next_actions") or [],
+        "outputs": outputs,
+    }
+
+
+def make_solution_summary(sol_exit: int, sol_data: Dict[str, Any], out_rel: str) -> Dict[str, Any]:
+    outputs = {
+        "markdown": (Path(out_rel) / "solution-review.md").as_posix(),
+        "json": (Path(out_rel) / "solution-review.json").as_posix(),
+        "draft": "",
+    }
+    if not isinstance(sol_data, dict) or sol_data.get("tool") != "efe_solution_review":
+        errs = sol_data.get("errors") if isinstance(sol_data, dict) else None
+        return {
+            "source": "error", "solution_path": None, "draft_generated": False, "draft_path": "",
+            "gate_status": "error", "conclusion_zh": "待补", "human_approved": False,
+            "approved_by": "", "approval_source": "", "can_proceed_to_plan": False,
+            "detected_profiles": [], "declared_profiles": [], "checklist": [],
+            "findings": [{"code": "E_SOLUTION_TOOL", "severity": "high", "message": "; ".join(str(e) for e in (errs or ["solution review 未返回有效结果"]))}],
+            "conflicts": [], "pending_questions": [], "next_action": "检查 tools/efe_solution_review.py 是否可运行；未通过门禁前不开始开发",
+            "solution_sha256": "", "outputs": outputs,
+        }
+    draft_path = sol_data.get("draft_path") or ""
+    if draft_path:
+        outputs["draft"] = draft_path
+    return {
+        "source": sol_data.get("source"),
+        "solution_path": sol_data.get("solution_path"),
+        "draft_generated": bool(sol_data.get("draft_generated")),
+        "draft_path": draft_path,
+        "gate_status": sol_data.get("gate_status"),
+        "conclusion_zh": sol_data.get("conclusion_zh"),
+        "human_approved": bool(sol_data.get("human_approved")),
+        "approved_by": sol_data.get("approved_by") or "",
+        "approval_source": sol_data.get("approval_source") or "",
+        "can_proceed_to_plan": bool(sol_data.get("can_proceed_to_plan")),
+        "detected_profiles": sol_data.get("detected_profiles") or [],
+        "declared_profiles": sol_data.get("declared_profiles") or [],
+        "checklist": sol_data.get("checklist") or [],
+        "findings": sol_data.get("findings") or [],
+        "conflicts": sol_data.get("conflicts") or [],
+        "pending_questions": sol_data.get("pending_questions") or [],
+        "next_action": sol_data.get("next_action") or "",
+        "solution_sha256": sol_data.get("solution_sha256") or "",
+        "outputs": outputs,
+    }
+
+
+def make_plan_summary(plan_exit: int, plan_data: Dict[str, Any], out_rel: str) -> Dict[str, Any]:
+    outputs = {
+        "markdown": (Path(out_rel) / "worker-plan.md").as_posix(),
+        "json": (Path(out_rel) / "worker-plan.json").as_posix(),
+    }
+    if not isinstance(plan_data, dict) or plan_data.get("tool") != "efe_plan":
+        errs = plan_data.get("errors") if isinstance(plan_data, dict) else None
+        return {
+            "generated": False, "status": "error", "exit_code": plan_exit,
+            "lanes_count": 0, "lanes": [], "waves": [], "suggested_max_parallel": 0,
+            "auto_create_workers": False, "pending_inputs": [],
+            "errors": errs or ["worker-plan 未返回有效结果"], "outputs": outputs,
+        }
+    lanes = plan_data.get("lanes") or []
+    return {
+        "generated": True,
+        "status": plan_data.get("status"),
+        "exit_code": plan_exit,
+        "lanes_count": len(lanes),
+        "lanes": [
+            {"id": l.get("id"), "role": l.get("role"), "wave": l.get("wave"),
+             "owns": l.get("owns") or [], "gates": l.get("gates") or []}
+            for l in lanes if isinstance(l, dict)
+        ],
+        "waves": plan_data.get("waves") or [],
+        "suggested_max_parallel": plan_data.get("suggested_max_parallel", 0),
+        "auto_create_workers": False,
+        "pending_inputs": plan_data.get("pending_inputs") or [],
+        "parallelism": plan_data.get("parallelism") or {},
+        "outputs": outputs,
+    }
+
+
 def run_raw_profile(name: str, profile_root: Path, timeout: int) -> Dict[str, Any]:
     check_py = PROFILES_ROOT / name / "check.py"
     if not check_py.is_file():
@@ -440,6 +579,74 @@ def write_summary(path: Path, results: Dict[str, Any]) -> None:
         str(results["acceptance_satisfied"]).lower(),
         results["production_acceptance"],
     ))
+    lines.append("- 流水线状态（pipeline_status）：`%s`" % results.get("pipeline_status", ""))
+    lines.append("")
+    pf = results.get("preflight") or {}
+    lines.append("## 工具前置检查（preflight）")
+    lines.append("")
+    lines.append("- 状态：`%s`（退出码 `%s`；工具缺失不是业务失败，`business_failure=false`）" % (
+        pf.get("status", ""), pf.get("exit_code", "")))
+    lines.append("- 识别技术栈：%s" % (", ".join("`%s`" % p for p in (pf.get("stack") or [])) or "（未探测到）"))
+    if pf.get("missing_required"):
+        lines.append("- **缺失必需/按栈需要工具（BLOCKED_TOOL / 降级）**：")
+        for item in pf.get("missing_required") or []:
+            lines.append("  - **%s**：%s；建议：%s" % (item.get("name"), item.get("impact", ""), item.get("suggestion", "")))
+    else:
+        lines.append("- 缺失必需/按栈需要工具：无")
+    if pf.get("missing_optional"):
+        lines.append("- 未检测到的可选/平台工具：%s" % "、".join(
+            "%s" % item.get("name") for item in (pf.get("missing_optional") or [])[:12]))
+    for warning in pf.get("warnings") or []:
+        lines.append("- 提醒：%s" % warning)
+    lines.append("- 完整表格：`%s`；JSON：`%s`" % (
+        (pf.get("outputs") or {}).get("markdown", ""), (pf.get("outputs") or {}).get("json", "")))
+    lines.append("")
+    sol = results.get("solution_review") or {}
+    lines.append("## 技术方案审核（solution-review）")
+    lines.append("")
+    lines.append("- 来源：`%s`；方案路径：`%s`" % (sol.get("source", ""), sol.get("solution_path") or "-"))
+    lines.append("- AI 草案：`%s`；草案路径：`%s`" % (
+        str(bool(sol.get("draft_generated"))).lower(), sol.get("draft_path") or "-"))
+    lines.append("- 门禁结论：**%s**（`%s`）；human_approved=`%s`；可进入 worker-plan/开发：`%s`" % (
+        sol.get("conclusion_zh", ""), sol.get("gate_status", ""),
+        str(bool(sol.get("human_approved"))).lower(), str(bool(sol.get("can_proceed_to_plan"))).lower()))
+    if sol.get("approved_by"):
+        lines.append("- 确认人：%s（来源：%s）" % (sol.get("approved_by"), sol.get("approval_source") or "-"))
+    if sol.get("findings") or sol.get("conflicts"):
+        lines.append("- 问题/冲突：")
+        for f in (sol.get("findings") or [])[:10]:
+            lines.append("  - [%s] `%s` %s" % (f.get("severity", "high"), f.get("code", "E_FINDING"), f.get("message", "")))
+        for c in (sol.get("conflicts") or [])[:10]:
+            lines.append("  - [%s] `%s` %s" % (c.get("severity", "high"), c.get("code", "E_CONFLICT"), c.get("message", "")))
+    if sol.get("pending_questions"):
+        lines.append("- 待确认问题：%d 项（详见 solution-review.md）" % len(sol.get("pending_questions") or []))
+    lines.append("- 下一步：%s" % (sol.get("next_action") or "-"))
+    lines.append("- 报告：`%s`；JSON：`%s`" % (
+        (sol.get("outputs") or {}).get("markdown", ""), (sol.get("outputs") or {}).get("json", "")))
+    lines.append("")
+    wp = results.get("worker_plan") or {}
+    lines.append("## Worker 分工调度（worker-plan）")
+    lines.append("")
+    if wp.get("generated"):
+        lines.append("- 状态：`%s`；lanes=%d；建议并行上限=%s；自动创建 worker=`%s`（默认不自动开线程/不消耗额度）" % (
+            wp.get("status"), wp.get("lanes_count", 0), wp.get("suggested_max_parallel", 0),
+            str(bool(wp.get("auto_create_workers"))).lower()))
+        if wp.get("lanes"):
+            lines.append("")
+            lines.append("| lane | 角色 | 波次 | 必须 gate/profile |")
+            lines.append("| --- | --- | --- | --- |")
+            for lane in wp.get("lanes") or []:
+                lines.append("| %s | %s | %s | %s |" % (
+                    lane.get("id"), lane.get("role"), lane.get("wave"), ", ".join(lane.get("gates") or []) or "-"))
+        if wp.get("pending_inputs"):
+            lines.append("")
+            lines.append("- 待补输入：")
+            for item in wp.get("pending_inputs") or []:
+                lines.append("  - **%s**：%s" % (item.get("item"), item.get("reason", "")))
+        lines.append("- 方案：`%s`；JSON：`%s`" % (
+            (wp.get("outputs") or {}).get("markdown", ""), (wp.get("outputs") or {}).get("json", "")))
+    else:
+        lines.append("- 未生成：需技术方案通过 solution-review 门禁且 human_approved=true 后才自动生成 worker-plan 并进入开发交付。")
     lines.append("")
     lines.append("## Profile 结果")
     lines.append("")
@@ -502,6 +709,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--root", default=".", help="target project root (default: .); must be separate from tool root")
     p.add_argument("--out", default="efe-output", help="output directory relative to --root (default: efe-output)")
     p.add_argument("--manifest", default=None, help="manifest path inside --root (default: fence-profiles.json if present, else generated in <out>/fence-profiles.json)")
+    p.add_argument("--solution", default=None, help="human technical solution path inside --root (default: technical-solution.md / solution/ / efe-input.json)")
+    p.add_argument("--input", default=None, help="efe-input.json path relative to --root (default: efe-input.json if present)")
+    p.add_argument("--human-approved", action="store_true", help="explicit human approval for the reviewed technical solution / AI draft (human_approved=true)")
+    p.add_argument("--approved-by", default="", help="approver name for --human-approved")
+    p.add_argument("--stack", default=None, help="comma-separated profiles overriding preflight/plan stack detection (or 'none')")
+    p.add_argument("--trust-stage", default=None, help="trust stage for worker-plan parallelism cap (default: efe-input.json or Stage 1-2)")
     p.add_argument("--require-acceptance", action="store_true", help="run unified entry in formal acceptance mode")
     p.add_argument("--decision", default=None, help="optional material gate decision JSON path (relative to --root)")
     p.add_argument("--expected-head", default=None, help="optional tested head SHA for material gate / draft")
@@ -535,6 +748,31 @@ def run(argv: Optional[List[str]] = None) -> int:
         return 2
 
     try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        # Step 0: tool preflight (never executes target project code; missing tools are NOT business failures)
+        pf_args = ["--root", str(root), "--out", out_rel, "--json"]
+        if args.stack:
+            pf_args += ["--stack", args.stack]
+        preflight_exit, preflight_data, _pf_stderr = run_helper_tool(
+            PREFLIGHT_TOOL, pf_args, timeout=max(args.timeout * 2, 120),
+        )
+        preflight_summary = make_preflight_summary(preflight_exit, preflight_data, out_rel)
+
+        # Step 1: technical solution review gate (human solution or AI draft from requirements)
+        sol_args = ["--root", str(root), "--out", out_rel, "--json"]
+        if args.solution:
+            sol_args += ["--solution", args.solution]
+        if args.input:
+            sol_args += ["--input", args.input]
+        if args.human_approved:
+            sol_args.append("--human-approved")
+        if args.approved_by:
+            sol_args += ["--approved-by", args.approved_by]
+        if args.stack:
+            sol_args += ["--stack", args.stack]
+        sol_exit, sol_data, _sol_stderr = run_helper_tool(SOLUTION_TOOL, sol_args, timeout=120)
+        solution_summary = make_solution_summary(sol_exit, sol_data, out_rel)
+
         roots, signals = detect_project(root)
         generated_manifest = False
         if args.manifest:
@@ -590,6 +828,88 @@ def run(argv: Optional[List[str]] = None) -> int:
         )
         now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
+        if preflight_summary.get("blocked"):
+            names = ", ".join(str(m.get("name", m.get("id", ""))) for m in (preflight_summary.get("missing_required") or []))
+            pending.append({
+                "item": "工具前置检查（BLOCKED_TOOL / 降级）",
+                "reason": "缺失必需/按栈需要工具：%s；相关验证记 BLOCKED_TOOL/降级说明，工具缺失不是业务失败；请安装或使用替代工具（详见 %s）" % (
+                    names or "见 preflight.md", (Path(out_rel) / "preflight.md").as_posix()),
+            })
+        elif preflight_summary.get("degraded"):
+            names = ", ".join(str(m.get("name", m.get("id", ""))) for m in (preflight_summary.get("missing_optional") or [])[:8])
+            pending.append({
+                "item": "工具前置检查（降级说明）",
+                "reason": "部分可选/按栈工具未检测到或平台限制：%s；按需安装或使用替代工具，详见 %s" % (
+                    names or "preflight.md", (Path(out_rel) / "preflight.md").as_posix()),
+            })
+
+        if not solution_summary.get("can_proceed_to_plan"):
+            pending.append({
+                "item": "技术方案门禁 / 人类确认（solution-review）",
+                "reason": "%s；结论=%s（%s）；详见 %s" % (
+                    solution_summary.get("next_action") or "技术方案门禁未通过或未人工确认",
+                    solution_summary.get("conclusion_zh"), solution_summary.get("gate_status"),
+                    (Path(out_rel) / "solution-review.md").as_posix()),
+            })
+
+        plan_summary: Dict[str, Any] = {
+            "generated": False, "status": "not_generated", "exit_code": None,
+            "lanes_count": 0, "lanes": [], "waves": [], "suggested_max_parallel": 0,
+            "auto_create_workers": False, "pending_inputs": [],
+            "outputs": {
+                "markdown": (Path(out_rel) / "worker-plan.md").as_posix(),
+                "json": (Path(out_rel) / "worker-plan.json").as_posix(),
+            },
+        }
+        plan_error = ""
+        if solution_summary.get("can_proceed_to_plan"):
+            plan_args = ["--root", str(root), "--out", out_rel, "--json"]
+            if args.stack:
+                plan_args += ["--stack", args.stack]
+            if args.input:
+                plan_args += ["--input", args.input]
+            if args.trust_stage:
+                plan_args += ["--trust-stage", args.trust_stage]
+            plan_exit, plan_data, _plan_stderr = run_helper_tool(PLAN_TOOL, plan_args, timeout=120)
+            plan_summary = make_plan_summary(plan_exit, plan_data, out_rel)
+            if plan_summary.get("generated"):
+                for item in plan_summary.get("pending_inputs") or []:
+                    pending.append({
+                        "item": "Worker 调度待补输入：%s" % item.get("item"),
+                        "reason": item.get("reason", ""),
+                    })
+                pending.append({
+                    "item": "创建 worker 线程（默认不自动）",
+                    "reason": "worker-plan 已生成（%s）；默认不自动开线程/不消耗额度，需具备 Capy crew/thread 权限且用户明确确认后按方案创建" % (
+                        (Path(out_rel) / "worker-plan.md").as_posix()),
+                })
+            else:
+                plan_error = "; ".join(str(e.get("message", e)) for e in (plan_summary.get("errors") or ["worker-plan 生成失败"]))
+                pending.append({
+                    "item": "Worker 分工调度方案（worker-plan）",
+                    "reason": "生成失败：%s" % plan_error,
+                })
+        else:
+            pending.append({
+                "item": "Worker 分工调度方案（worker-plan）",
+                "reason": "未生成：需技术方案通过 solution-review 门禁且 human_approved=true 后才自动生成并进入开发交付",
+            })
+
+        if not solution_summary.get("can_proceed_to_plan"):
+            pipeline_status = "blocked_pending_human"
+        elif plan_summary.get("generated") and not plan_error:
+            pipeline_status = "ready_for_development"
+        else:
+            pipeline_status = "blocked_pending_human"
+
+        final_exit = exit_code if exit_code in (0, 1, 2, 3) else 2
+        if final_exit == 2:
+            pass
+        elif not solution_summary.get("can_proceed_to_plan"):
+            final_exit = 3 if not selected else 1
+        elif plan_error:
+            final_exit = 2
+
         profiles_summary: List[Dict[str, Any]] = []
         for prof in runner_data.get("profiles") or []:
             name = prof.get("profile")
@@ -620,7 +940,16 @@ def run(argv: Optional[List[str]] = None) -> int:
             "delivery_draft": (out_dir / "delivery-outputs.draft.json").relative_to(root).as_posix(),
             "quality_gate_draft": (out_dir / "QUALITY_GATE_DECISION.draft.json").relative_to(root).as_posix(),
             "quality_gate_report_draft": (out_dir / "QUALITY_GATE_REPORT.draft.md").relative_to(root).as_posix(),
+            "preflight_markdown": (out_dir / "preflight.md").relative_to(root).as_posix(),
+            "preflight_json": (out_dir / "preflight.json").relative_to(root).as_posix(),
+            "solution_review_markdown": (out_dir / "solution-review.md").relative_to(root).as_posix(),
+            "solution_review_json": (out_dir / "solution-review.json").relative_to(root).as_posix(),
         }
+        if solution_summary.get("draft_generated"):
+            outputs["solution_draft"] = (out_dir / "technical-solution.draft.md").relative_to(root).as_posix()
+        if plan_summary.get("generated"):
+            outputs["worker_plan_markdown"] = (out_dir / "worker-plan.md").relative_to(root).as_posix()
+            outputs["worker_plan_json"] = (out_dir / "worker-plan.json").relative_to(root).as_posix()
         if generated_manifest:
             outputs["generated_manifest"] = manifest_rel
 
@@ -638,7 +967,11 @@ def run(argv: Optional[List[str]] = None) -> int:
             "selected": selected,
             "profile_roots": profile_roots,
             "status": status,
-            "exit_code": exit_code,
+            "exit_code": final_exit,
+            "pipeline_status": pipeline_status,
+            "preflight": preflight_summary,
+            "solution_review": solution_summary,
+            "worker_plan": plan_summary,
             "acceptance_required": bool(runner_data.get("acceptance_required", False)),
             "acceptance_satisfied": bool(runner_data.get("acceptance_satisfied", False)),
             "api_latency_required": bool(runner_data.get("api_latency_required", False)),
@@ -680,9 +1013,13 @@ def run(argv: Optional[List[str]] = None) -> int:
             "- 生成时间：%s" % now,
             "- 项目根：`%s`" % root,
             "- manifest：`%s`" % manifest_rel,
-            "- 检查结论：`%s`（退出码 `%s`）；acceptance_satisfied=`%s`" % (
-                status, exit_code, str(results["acceptance_satisfied"]).lower()),
+            "- 检查结论：`%s`（退出码 `%s`）；pipeline_status=`%s`；acceptance_satisfied=`%s`" % (
+                status, final_exit, pipeline_status, str(results["acceptance_satisfied"]).lower()),
             "- 阻塞项：%d；待人工项：%d" % (len(blocked), len(pending)),
+            "- 工具前置检查：`%s`；技术方案门禁：`%s`（human_approved=`%s`）；worker-plan：`%s`" % (
+                preflight_summary.get("status"), solution_summary.get("gate_status"),
+                str(bool(solution_summary.get("human_approved"))).lower(),
+                "已生成" if plan_summary.get("generated") else "未生成"),
             "",
             "## D1–D15 自检",
             "",
@@ -695,14 +1032,40 @@ def run(argv: Optional[List[str]] = None) -> int:
             "- 待人工清单：`%s`" % outputs["pending_human"],
             "- Profile 原始输出：`%s`" % outputs["profiles_dir"],
             "- Delivery 草稿：`%s`" % outputs["delivery_draft"],
-            "",
+            "- 工具前置检查：`%s` / `%s`" % (outputs["preflight_markdown"], outputs["preflight_json"]),
+            "- 技术方案审核：`%s` / `%s`" % (outputs["solution_review_markdown"], outputs["solution_review_json"]),
         ]
+        if solution_summary.get("draft_generated"):
+            report_md.append("- 技术方案 AI 草案：`%s`（需人类审核）" % outputs.get("solution_draft", ""))
+        if plan_summary.get("generated"):
+            report_md.append("- Worker 分工调度：`%s` / `%s`" % (outputs["worker_plan_markdown"], outputs["worker_plan_json"]))
+        report_md.append("")
         (out_dir / "QUALITY_GATE_REPORT.draft.md").write_text("\n".join(report_md), encoding="utf-8")
 
         if args.json:
             print(json.dumps(results, ensure_ascii=False, indent=2))
         else:
-            print("EFE 自动流水线：%s (exit=%s)" % (status, exit_code))
+            print("EFE 自动流水线：%s (exit=%s)；pipeline_status=%s" % (status, final_exit, pipeline_status))
+            print("preflight: %s" % preflight_summary.get("status"))
+            if preflight_summary.get("missing_required"):
+                print("[提醒] 缺失必需/按栈需要工具（BLOCKED_TOOL / 降级，不把工具缺失当业务失败）：")
+                for item in preflight_summary.get("missing_required") or []:
+                    print("  - %s：%s；建议：%s" % (item.get("name"), item.get("impact", ""), item.get("suggestion", "")))
+            elif preflight_summary.get("missing_optional"):
+                print("[提醒] 未检测到的可选/平台工具：%s" % ", ".join(
+                    str(item.get("name")) for item in (preflight_summary.get("missing_optional") or [])[:8]))
+            print("solution-review: %s（%s）；human_approved=%s；can_proceed_to_plan=%s" % (
+                solution_summary.get("conclusion_zh"), solution_summary.get("gate_status"),
+                str(bool(solution_summary.get("human_approved"))).lower(),
+                str(bool(solution_summary.get("can_proceed_to_plan"))).lower()))
+            if solution_summary.get("draft_generated"):
+                print("AI 草案（需人类审核）：%s" % solution_summary.get("draft_path"))
+            if plan_summary.get("generated"):
+                print("worker-plan: status=%s；lanes=%d；建议并行上限=%s；auto_create_workers=false" % (
+                    plan_summary.get("status"), plan_summary.get("lanes_count", 0),
+                    plan_summary.get("suggested_max_parallel", 0)))
+            else:
+                print("worker-plan: 未生成（等待技术方案门禁通过且 human_approved=true）")
             print("selected: %s" % (", ".join(selected) or "(none)"))
             for p in profiles_summary:
                 print("- %s: %s (checked=%s, findings=%s)" % (
@@ -710,7 +1073,7 @@ def run(argv: Optional[List[str]] = None) -> int:
             print("blocked: %d; pending_human: %d" % (len(blocked), len(pending)))
             print("输出目录: %s" % out_dir)
             print("注意：自动完成 ≠ 自动审批；quality-gate draft 恒为 pass=false。")
-        return exit_code if exit_code in (0, 1, 2, 3) else 2
+        return final_exit
     except EfeRunError as exc:
         print("[ERROR] %s: %s" % (exc.code, exc.message), file=sys.stderr)
         return 2
