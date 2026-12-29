@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   test:
-    name: Unified tests, six profiles, all-profiles acceptance
+    name: Unified tests, eight profiles, all-profiles acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
