@@ -18,8 +18,8 @@ profiles/<name>/
 | `backend/` | 已集成 | RuoYi 风格 Java / Mapper XML / 建表迁移静态检查；SQL 只放 Mapper XML 是更严约束；历史表/非 MySQL 方言不强行套新库 DDL 规则（`--db-mode legacy` 或自动跳过并在 `rules_skipped` 说明） |
 | `pc/` | 已集成 | Vue 3 + TypeScript PC 前端静态检查（14 条硬规则）；支持 `--baseline` 冻结识别后的存量债务，但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测 |
 | `miniapp/` | 已集成 | 仅适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积 |
-| `performance/` | 已集成 | 预算 + 结果离线门禁；`baseline_established` 仅建立基线，不是验收；项目硬门 `require_acceptance=true` 时只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass` |
-| `api_latency/` | 已集成 | API-3S 后端接口性能硬门：适用性能方案优先（范围/阈值/比较符/统计口径/条件）、3s 兜底、逐接口人类授权、逐接口中文报告；选择 `backend` 且 `require_acceptance=true` 时必须同时选择并通过 |
-| `delivery/` | 已集成 | O01–O10 通用工程交付输出清单（非 D16，不改 D1–D15）：状态分列、证据路径、独立审核、O10 上游回馈 patch/PR 索引；`require_acceptance=true` 时必须同时选择并通过 |
+| `performance/` | 已集成 | 预算 + 结果离线门禁；`baseline_established` 仅建立基线，不是验收；正式验收（`require_acceptance=true` 或 `--require-acceptance`）时只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass` |
+| `api_latency/` | 已集成 | API-3S 后端接口性能硬门：适用性能方案优先（范围/阈值/比较符/统计口径/条件）、3s 兜底、逐接口人类授权、逐接口中文报告；选择 `backend` 且正式验收时必须同时选择并通过 |
+| `delivery/` | 已集成 | O01–O10 通用工程交付输出清单（非 D16，不改 D1–D15）：状态分列、证据路径、独立审核、O10 上游回馈 patch/PR 索引；正式验收时必须同时选择并通过 |
 
 入口契约、manifest 字段（含 `profile_roots` / `require_acceptance`）、输出与安全边界见 [`docs/08-profile-entry.md`](../docs/08-profile-entry.md)；性能测试实施与验收规范见 [`docs/performance-testing.md`](../docs/performance-testing.md)；O01–O10 交付输出契约见 [`docs/09-delivery-outputs.md`](../docs/09-delivery-outputs.md)；六 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。

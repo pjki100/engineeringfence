@@ -8,7 +8,7 @@
 - `examples/violating/`：可直接复跑的违规对照样例。
 - 本模块只负责**后端与数据库**；PC 端、小程序端、性能测试规范由其他模块负责。
 - 已集成到通用仓 `profiles/backend/`；统一入口 `tools/fence_profiles.py` 与 manifest（含可选 `profile_roots`）见 [`docs/08-profile-entry.md`](../../docs/08-profile-entry.md)。
-- **正式接口验收**：选择 `backend` 且 `require_acceptance=true` 时，必须同时选择并通过 `api_latency`（API-3S 后端接口性能硬门）与 `delivery`（O01–O10 交付输出清单）；本模块的静态检查不能替代接口测试、性能验收或业务验收。`require_acceptance=false` 时 `backend` 仍可独立执行代码静态预检，但统一入口会明确警告“非接口验收”。
+- **正式接口验收**：选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时，必须同时选择并通过 `api_latency`（API-3S 后端接口性能硬门）与 `delivery`（O01–O10 交付输出清单）；本模块的静态检查不能替代接口测试、性能验收或业务验收。预检时 `backend` 仍可独立执行代码静态预检，但统一入口会明确警告“非接口验收”且 `acceptance_satisfied=false`。
 
 ## 1. 快速开始
 
@@ -209,7 +209,7 @@ python -m unittest -v
 - 静态可判：`SELECT *`、`${}` 拼接、Java 内联 SQL/Wrapper 片段、`PageHelper` 线程上下文分页；
 - 需实测/人工：索引命中与 `EXPLAIN`、慢查询、N+1、深分页、`LIKE '%x%'`、函数/JSON 条件、连接池与批量写入、缓存一致性；
 - 性能测试规范（基准、并发、容量、回归阈值、压测环境与数据隔离）由独立性能测试规范负责，本模块不执行压测。
-- 后端接口性能硬门 API-3S 由 `profiles/api_latency/` 负责（适用性能方案优先、3s 兜底、逐接口人类授权、逐接口中文报告）；选择 `backend` 且 `require_acceptance=true` 时必须同时选择并通过 `api_latency` 与 `delivery`，静态检查不能替代接口验收。
+- 后端接口性能硬门 API-3S 由 `profiles/api_latency/` 负责（适用性能方案优先、3s 兜底、逐接口人类授权、逐接口中文报告）；选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `api_latency` 与 `delivery`，静态检查不能替代接口验收。
 
 ## 4. 误报控制与反例
 

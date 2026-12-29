@@ -47,7 +47,7 @@
 | HC-06 | DELETE 白名单 | 列出 `<delete` 语句与调用点 | 非白名单 / 通用删除路由 |
 | HC-07 | 敏感信息扫描 | 扫描凭据、连接串、私有网络地址、敏感个人 / 客户字段 | 命中任一敏感模式 |
 | HC-08 | 文件所有权 | `git diff --name-only --no-renames <baseline>..<被测 head>` 对照 `ownership.tsv`；`python3 tools/fence_gate.py ...` 校验每个改动文件恰好匹配一个 owner 且无多 owner 冲突 | 越界 / 公共文件非 owner / 多人同路径冲突 |
-| HC-09 | 报告 / 门控一致性 | `python3 tools/fence_gate.py --root . --decision <path>`（字段、计数、报告/合同/交接/台账/所有权、证据存在且非空非占位、被测 head、阈值、交接/验收边界、显式适用性 N/A）；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json`（`require_acceptance=true` 时只接受 acceptance 预算 + 达标结果，baseline 不算验收） | 退出码非 0 / 字段缺失 / 计数不一致 / 证据缺失/空/占位/过期 / 必需项 N/A 或被阻断 / 必跑 profile 缺包、空扫、失败、不适用、异常、声明矛盾或 baseline 冒充验收 |
+| HC-09 | 报告 / 门控一致性 | `python3 tools/fence_gate.py --root . --decision <path>`（字段、计数、报告/合同/交接/台账/所有权、证据存在且非空非占位、被测 head、阈值、交接/验收边界、显式适用性 N/A）；项目声明必跑 profile 时正式验收再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`（正式验收只接受 acceptance 预算 + 达标结果，baseline 不算验收；预检 `acceptance_satisfied=false`） | 退出码非 0 / 字段缺失 / 计数不一致 / 证据缺失/空/占位/过期 / 必需项 N/A 或被阻断 / 必跑 profile 缺包、空扫、失败、不适用、异常、声明矛盾或 baseline 冒充验收 |
 | HC-10 | 链接 / 锚点 / JSON / TSV 有效 | 脚本检查相对链接、锚点、JSON 解析、TSV 列数；本仓库自检 `python -m unittest discover -s tests` | 缺失 / 解析失败 / 列数不一致 |
 | HC-11 | 语言后门扫描 | 扫描「基本一致 / 大致 / 应该 / 大概 / 允许 / 低差异 / 暂不 / 后续 / 除了…都 / 忽略 / 无需」等模糊措辞 | 模糊豁免无证据 / 签认 |
 | HC-12 | 模拟标记 | 检查模拟接口 `simulated: true`、UI 标识、SIM 卡、真实对接条件 | 缺任一标记 |

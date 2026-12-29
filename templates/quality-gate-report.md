@@ -1,8 +1,8 @@
 # 交付质量门报告模板
 
 > 保存为 `verification/<lane>/<slice>/QUALITY_GATE_REPORT.md`；与 `QUALITY_GATE_DECISION.json`、`acceptance-contract.md`、`handoff.md`、`decision-log.tsv` 一起提交。
-> 交付前运行 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`；若项目声明了必跑 profile，再运行 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json`。机器校验通过只表示材料/必跑项自洽，不等于业务验收/合并批准。
-> O01–O10 是独立交付输出清单（不是 D16，不修改 D1–D15），见 [`docs/09-delivery-outputs.md`](../docs/09-delivery-outputs.md) 与 [`templates/delivery-outputs.json`](./delivery-outputs.json)；正式验收 `require_acceptance=true` 时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
+> 交付前运行 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`；若项目声明了必跑 profile，正式验收再运行 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json`。机器校验通过只表示材料/必跑项自洽，不等于业务验收/合并批准。
+> O01–O10 是独立交付输出清单（不是 D16，不修改 D1–D15），见 [`docs/09-delivery-outputs.md`](../docs/09-delivery-outputs.md) 与 [`templates/delivery-outputs.json`](./delivery-outputs.json)；正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
 
 ## 1. 基本信息
 
@@ -164,4 +164,4 @@
 | O09 | 需要人类优化建议 |  |  |  |
 | O10 | 工程围栏优化 patch 补丁与公开仓 PR |  |  |  |
 
-> 正式验收 `require_acceptance=true` 时必须同时选择并通过 `delivery`；选择 `backend` 时还必须同时选择并通过 `api_latency`。O10 未授权公开只制本地 patch 并诚实标待提交，不是完成；PR 发出即可记录为 `open`，不需要假装已合并；无须把 PR 编号预先写进待开 PR 的代码。
+> 正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`；选择 `backend` 时还必须同时选择并通过 `api_latency`；预检不声称 `acceptance_satisfied=true`。O10 未授权公开只制本地 patch 并诚实标待提交，不是完成；PR 发出即可记录为 `open`，不需要假装已合并；无须把 PR 编号预先写进待开 PR 的代码。

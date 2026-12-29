@@ -14,7 +14,7 @@
 **边界**：
 
 - `fence_gate.py` 退出 `0` 只表示材料自洽，不代表业务验收、合并批准或真实对接通过；`--json` 固定输出 `business_acceptance: not_determined`。
-- `fence_profiles.py` 退出 `0` 只表示项目显式声明的必跑 profile（以及配置的材料门）通过；同样固定输出 `production_acceptance: not_determined`。
+- `fence_profiles.py` 退出 `0` 只表示项目显式声明的必跑 profile（以及配置的材料门）通过；同样固定输出 `production_acceptance: not_determined`。预检（未开启 `require_acceptance` / `--require-acceptance`）可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但顶层 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied` 也为 `false`；正式验收必须显式开启，不能靠省略字段降级。
 - 没有项目数据 / 没有选中任何 profile 时不能记为生产通过：空 `profiles` 返回 `not_applicable`（退出 `3`）。
 - 不修改真实 CI 配置；下面的 CI 片段只是调用示例，由项目 owner 决定是否接入。
 
@@ -46,7 +46,7 @@
 | `schema_version` | 是 | 固定整数 `1` |
 | `profiles` | 是 | 项目显式声明的适用清单；元素只能是固定白名单 `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery`，不得重复；空数组表示未声明任何适用项（退出 `3`，非通过） |
 | `profile_roots` | 否 | 对象，键必须是已选中的白名单 profile，值为 `--root` 内的相对子目录（默认 `.`）；用于多模块项目把 backend/pc/miniapp/performance/api_latency/delivery 分别指向各自工程根。拒绝绝对路径、盘符、UNC、`..`、NUL/换行与符号链接逃逸；目录不存在或不是目录退出 `2`（`E_PROFILE_ROOT`） |
-| `require_acceptance` | 否 | 布尔，默认 `false`；项目硬门要求验收时设 `true`。此时只接受有明确 acceptance 预算与达标结果的 profile 通过（如 performance 的 `actual_conclusion=pass` 且 `expected_conclusion=pass`）；`baseline_established` 仅可运行、不算验收；没有 profile 报告 acceptance 结论也不能通过。**`require_acceptance=true` 时必须同时选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）**，否则 `E_DELIVERY_REQUIRED` / `E_API_LATENCY_REQUIRED`，整体非零。`require_acceptance=false` 时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收” |
+| `require_acceptance` | 否 | 布尔，默认 `false`；项目硬门要求验收时设 `true`（或在命令行传 `--require-acceptance` 强制开启，覆盖 manifest `false` / 省略）。正式验收时只接受有明确 acceptance 预算与达标结果的 profile 通过（如 performance 的 `actual_conclusion=pass` 且 `expected_conclusion=pass`）；`baseline_established` 仅可运行、不算验收；没有 profile 报告 acceptance 结论也不能通过。**正式验收时必须同时选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）**，否则 `E_DELIVERY_REQUIRED` / `E_API_LATENCY_REQUIRED`，整体非零。预检（`false`/省略且未传 `--require-acceptance`）时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”，且 `acceptance_satisfied=false`、未要求的 `*_satisfied=false` |
 | `decision` | 否 | 材料门 `QUALITY_GATE_DECISION.json` 路径；提供后 `fence_profiles.py` 会同时运行 `fence_gate.py`；`--decision` 可覆盖 |
 | `expected_head` | 否 | 非 git 目标根运行材料门时需要的被测 head SHA；`--expected-head` 可覆盖；提供 `expected_head` 必须同时有 `decision` |
 | `notes` | 否 | 说明文字 |
@@ -130,19 +130,19 @@ stdout 必须是单个 JSON 对象，至少包含：
 python3 tools/fence_gate.py --root /path/to/project \
   --decision verification/lane-a/slice-1/QUALITY_GATE_DECISION.json --json
 
-# 2) 只跑项目显式声明的必跑 profile（不校验材料门）
+# 2) 只跑项目显式声明的必跑 profile（预检；不校验材料门，不声称正式验收）
 python3 tools/fence_profiles.py --root /path/to/project \
   --manifest fence-profiles.json --json
 
-# 3) 必跑 profile + 材料门（一键；manifest 里也写了 decision 时可省略 --decision）
+# 3) 正式验收：必跑 profile + 材料门（显式 --require-acceptance；manifest 里也写了 decision 时可省略 --decision）
 python3 tools/fence_profiles.py --root /path/to/project \
-  --manifest fence-profiles.json \
+  --manifest fence-profiles.json --require-acceptance \
   --decision verification/lane-a/slice-1/QUALITY_GATE_DECISION.json \
   --expected-head <被测 head> --json
 
 # 4) 六 profile 合成示例（先复制到工具仓之外；工具仓与被扫根必须分离）
 cp -R examples/all-profiles /tmp/all-profiles
-python3 tools/fence_profiles.py --root /tmp/all-profiles --json
+python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --json
 ```
 
 CI 调用示例（**不随仓库启用，不改真实 CI**）：
@@ -154,6 +154,7 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
     python3 tools/fence_profiles.py \
       --root . \
       --manifest fence-profiles.json \
+      --require-acceptance \
       --decision verification/lane-a/slice-1/QUALITY_GATE_DECISION.json \
       --expected-head "$TESTED_HEAD" --json
 ```
@@ -183,11 +184,14 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
   "acceptance_required": false,
   "acceptance_satisfied": false,
   "api_latency_required": false,
-  "api_latency_satisfied": true,
+  "api_latency_satisfied": false,
   "delivery_required": false,
-  "delivery_satisfied": true,
+  "delivery_satisfied": false,
   "errors": [],
-  "warnings": ["未配置 decision，仅执行 profile 检查，未校验材料门；不能据此声称材料门通过"]
+  "warnings": [
+    "未配置 decision，仅执行 profile 检查，未校验材料门；不能据此声称材料门通过",
+    "未开启 require_acceptance：仅执行预检，acceptance_satisfied=false；正式验收必须设置 require_acceptance=true 或使用 --require-acceptance，并同时选择并通过 delivery（选择 backend 时还需 api_latency）"
+  ]
 }
 ```
 
@@ -196,9 +200,9 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
 - `scope`：`profiles_only`（未配置 decision）或 `profiles_and_material_gate`（同时校验材料门）。
 - `production_acceptance` 固定 `not_determined`；任何入口都不能把机器检查结果写成业务验收/生产通过。
 - `declaration_consistent` 为 `false` 时表示 profile 声明与结果矛盾或输出无效。
-- `acceptance_required` 来自 manifest `require_acceptance`；`acceptance_satisfied` 仅在选中 profile 中至少一个报告 `actual_conclusion=pass` 且 `expected_conclusion=pass`、所有报告结论的 profile 都达标，且 `require_acceptance=true` 时必需的 `delivery`（以及选择 `backend` 时的 `api_latency`）也通过时为 `true`。`baseline_established`、`stage_only` 不算验收。
-- `api_latency_required` / `api_latency_satisfied`：`require_acceptance=true` 且选择 `backend` 时，必须同时选择并通过 `api_latency`；否则 `E_API_LATENCY_REQUIRED`。
-- `delivery_required` / `delivery_satisfied`：`require_acceptance=true` 时必须同时选择并通过 `delivery`（O01–O10）；否则 `E_DELIVERY_REQUIRED`。
+- `acceptance_required` 来自 manifest `require_acceptance` 或命令行 `--require-acceptance`（任一为真即正式验收；CLI 可覆盖 manifest `false` / 省略）。`acceptance_satisfied` 仅在 `acceptance_required=true`、选中 profile 中至少一个报告 `actual_conclusion=pass` 且 `expected_conclusion=pass`、所有报告结论的 profile 都达标，且必需的 `delivery`（以及选择 `backend` 时的 `api_latency`）也通过时为 `true`。预检（未开启正式验收）恒为 `false`；`baseline_established`、`stage_only` 不算验收。
+- `api_latency_required` / `api_latency_satisfied`：仅正式验收且选择 `backend` 时 `required=true`，必须同时选择并通过 `api_latency`；否则 `E_API_LATENCY_REQUIRED`。未要求/未跑时 `satisfied=false`，不得把未跑读成满足。
+- `delivery_required` / `delivery_satisfied`：仅正式验收时 `required=true`，必须同时选择并通过 `delivery`（O01–O10）；否则 `E_DELIVERY_REQUIRED`。未要求/未跑时 `satisfied=false`，不得把未跑读成满足。
 - 每个 profile 结果含 `acceptance_ok`（`true`/`false`/`null`）、`acceptance_status`（`accepted`/`baseline_only`/`not_accepted`/`missing`/`not_reported`）与 `acceptance_errors`。
 
 ### 4.2 已集成模块的关键语义
@@ -209,7 +213,7 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
 - **SQL 只放 Mapper XML** 是比上游更严的项目硬约束（`BE-SQL-001` / `BE-SQL-002`）；官方 6.X 允许的复杂 SQL 注解写法仍会被本模块拒绝，接入前需按项目约定处理。
 - 历史表/非 MySQL 方言不强行套新库 DDL 规则：`--db-mode legacy` 跳过 `DB-DDL-*` 设计规则；`auto` 检测到 `ALTER TABLE` 时按 legacy 处理；Oracle/PostgreSQL/SQL Server 方言文件跳过 DDL 规则并在 `rules_skipped["DB-DIALECT"]` 说明。`--exclude` 可排除历史脚本/生成目录。
 - 静态 findings 是待核查线索，不是全部已证实缺陷；不启动应用、不连接数据库、不执行 SQL、不做压测，不替代 `MANUAL-01`～`MANUAL-05` 与人工验收。
-- 选择 `backend` 且 `require_acceptance=true` 时必须同时选择并通过 `api_latency`（API-3S）与 `delivery`（O01–O10）；`require_acceptance=false` 时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”。
+- 选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `api_latency`（API-3S）与 `delivery`（O01–O10）；预检时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”且 `acceptance_satisfied=false`。
 
 #### pc（Vue 3 + TypeScript PC 前端）
 
@@ -222,9 +226,9 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
 - 模块只读取 `performance/` 下的预算、计划、原始样本、结果、基线、复测与报告；不发起负载、不联网、不执行被扫文件中的命令。
 - `--root` 可指向项目根（其下有 `performance/`）或直接指向包含 `plan.json` 的 `performance/` 目录。
 - **`status=pass` / 退出码 `0` 不等于验收**：`baseline` 模式会返回 `status=pass`、`actual_conclusion=baseline_established`，这只是建立基线、可运行，不是验收通过。
-- 项目硬门要求验收（manifest `require_acceptance=true`）时，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（对应 `plan.mode=acceptance`、明确 acceptance 预算/阈值与达标结果）；`baseline_established`、`fail`、`invalid`、`insufficient_evidence` 或缺少结论字段均非零（`E_ACCEPTANCE_REQUIRED`）。
-- `require_acceptance=false` 时，baseline 结果可作为「可运行」通过 profile 检查，但 `acceptance_satisfied=false` 并输出警告，仍不得当作验收；`production_acceptance` 固定 `not_determined`。
-- `require_acceptance=true` 时还必须同时选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）。
+- 项目硬门要求正式验收（`require_acceptance=true` 或 `--require-acceptance`）时，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（对应 `plan.mode=acceptance`、明确 acceptance 预算/阈值与达标结果）；`baseline_established`、`fail`、`invalid`、`insufficient_evidence` 或缺少结论字段均非零（`E_ACCEPTANCE_REQUIRED`）。
+- 预检（未开启正式验收）时，baseline 结果可作为「可运行」通过 profile 检查，但 `acceptance_satisfied=false`、未要求的 `*_satisfied=false` 并输出警告，仍不得当作验收；`production_acceptance` 固定 `not_determined`。
+- 正式验收时还必须同时选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）；不得靠省略字段降级。
 - 性能测试实施与验收规范见 [`docs/performance-testing.md`](./performance-testing.md)。
 
 #### api_latency（API-3S 后端接口性能硬门）
@@ -233,7 +237,7 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
 - **3s 是通用兜底，不是不可覆盖的叠加上限**：先按已生效、可核对且适用于该接口/场景的性能测试方案，严格采用其范围、阈值、比较符、统计口径与条件（更严或更宽均照办，例如明确只按 P95 验收时不再按逐次 3s 否决）；方案未规定响应时间且无人类逐接口授权时，才按单次端到端 `<=3000ms`（原始精度十进制毫秒；恰好 3000 通过）。
 - 放宽只能来自可追溯的人类确认方案或逐接口人类授权；不能由 worker 自填、不能把示例当批准；业务正确性、HTTP 2xx、超时、漏测不能放宽；适用方案无效/无法验证/证据不足/要求冲突列待核实，不退回 3s 判通过。
 - 逐接口中文报告列判定依据、版本/出处、实际结果、超限、失败、漏测、例外、打回理由与同场景复测要求；原始失败保留。
-- 选择 `backend` 且 `require_acceptance=true` 时必须同时选择并通过 `api_latency`；`require_acceptance=false` 时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”。
+- 选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `api_latency`；预检时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”且 `acceptance_satisfied=false`。
 - 细则见 [`profiles/api_latency/README.md`](../profiles/api_latency/README.md) 与 [`docs/performance-testing.md`](./performance-testing.md)。
 
 #### delivery（O01–O10 交付输出清单）
@@ -241,7 +245,7 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
 - 独立交付清单，不是 D16，不修改 D1–D15；核对 `delivery-outputs.json` 的 O01–O10 顺序、状态分列、证据路径、独立审核与 O10 上游回馈字段。
 - 未测、模拟、不适用（说明理由）、失败与通过分列；`fail`/`blocked`/`not_run`/`simulated` 或 `review_status != approved` 时不得宣称验收通过；对确实不存在的对象仍保留该行并写可复核依据，不能以 N/A 随意整组跳过；O01 不得 N/A；O10 N/A 仅允许 `no_upstream_change=true` + `rationale`。
 - `report_stage=stage` 材料自洽时 `actual_conclusion=stage_only`，不是验收通过；`report_stage=acceptance` 要求 O10 已提交公开 PR（`open`/`merged`/`closed`），本地 patch 不是已提 PR，已提交 PR 不等于已合并。
-- `require_acceptance=true` 时必须同时选择并通过 `delivery`；否则 `E_DELIVERY_REQUIRED`。细则、模板与 O10 上游回馈流程见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`profiles/delivery/README.md`](../profiles/delivery/README.md)。
+- 正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`；否则 `E_DELIVERY_REQUIRED`。细则、模板与 O10 上游回馈流程见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`profiles/delivery/README.md`](../profiles/delivery/README.md)。
 
 #### miniapp（仅 uni-app → mp-weixin）
 
@@ -317,6 +321,6 @@ decision JSON 增加可选对象 `applicability`：
 
 - 已集成六个正式模块：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`；性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，交付输出契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
 - 每个模块均带 `check.py`、`test_check.py`、`README.md` 与合成正反例，满足本文第 3 节契约；模块自身回归：backend 51、pc 43、miniapp 50、performance 46、api_latency 85、delivery 42 个用例。
-- 统一入口回归：`python -m unittest discover -s tests -v` 当前 130 个用例（材料门 61 + profile 入口 69；以实际运行输出为准）；六 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md) 覆盖 backend/pc/miniapp/performance/api_latency/delivery 同时通过、各自违规失败、空目录零覆盖不通过、缺包/缺根失败、performance baseline-only 在 `require_acceptance=true` 下拒绝、backend 正式验收缺 api_latency 拒绝、缺 delivery 拒绝、delivery 阶段报告/待提交 PR 拒绝。
+- 统一入口回归：`python -m unittest discover -s tests -v` 当前 135 个用例（材料门 61 + profile 入口 74；以实际运行输出为准）；六 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md) 覆盖 backend/pc/miniapp/performance/api_latency/delivery 同时通过、各自违规失败、空目录零覆盖不通过、缺包/缺根失败、performance baseline-only 在正式验收下拒绝、backend 正式验收缺 api_latency 拒绝、缺 delivery 拒绝、delivery 阶段报告/待提交 PR 拒绝；并覆盖“省略 require_acceptance / 删除 delivery 的 perf-only 与 perf+backend 预检不误报验收”及 `--require-acceptance` 防降级正反例。
 - 选中模块缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；不得把未跑/缺包写成通过。
-- 最小合成正反例见 [`tests/test_fence_profiles.py`](../tests/test_fence_profiles.py)：覆盖 pass/fail/error/not_applicable、空扫、声明矛盾、缺包、未知 profile、路径越界、`profile_roots` 路由/越界/缺目录、工具与目标分离、目标脚本不执行、超时、材料门集成、`require_acceptance`、performance baseline 不算验收、backend 正式验收强制 api_latency、delivery O01–O10 强制、miniapp 适用栈/开发目录估算边界、backend/pc/api_latency/delivery 真实模块集成与六 profile 组合等。
+- 最小合成正反例见 [`tests/test_fence_profiles.py`](../tests/test_fence_profiles.py)：覆盖 pass/fail/error/not_applicable、空扫、声明矛盾、缺包、未知 profile、路径越界、`profile_roots` 路由/越界/缺目录、工具与目标分离、目标脚本不执行、超时、材料门集成、`require_acceptance` / `--require-acceptance`、预检不误报验收与未跑 `*_satisfied=false`、performance baseline 不算验收、backend 正式验收强制 api_latency、delivery O01–O10 强制、miniapp 适用栈/开发目录估算边界、backend/pc/api_latency/delivery 真实模块集成与六 profile 组合等。

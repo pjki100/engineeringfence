@@ -201,7 +201,6 @@ def load_manifest(path: Path) -> Dict[str, Any]:
             raise RunnerError("E_MANIFEST", "manifest.%s 必须是字符串" % key, str(path))
     if "require_acceptance" in data and not isinstance(data.get("require_acceptance"), bool):
         raise RunnerError("E_MANIFEST", "manifest.require_acceptance 必须是布尔值", str(path))
-    data["require_acceptance"] = bool(data.get("require_acceptance", False))
     if "decision" in data and not data["decision"].strip():
         raise RunnerError("E_MANIFEST", "manifest.decision 不能为空字符串", str(path))
     if "expected_head" in data and not data["expected_head"].strip():
@@ -555,6 +554,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--manifest", default="fence-profiles.json", help="project manifest path inside --root (default: fence-profiles.json)")
     p.add_argument("--decision", default=None, help="optional material gate decision JSON path (overrides manifest.decision)")
     p.add_argument("--expected-head", default=None, help="optional expected tested head SHA for material gate (overrides manifest.expected_head)")
+    p.add_argument("--require-acceptance", action="store_true", dest="require_acceptance", help="force formal acceptance mode (overrides manifest.require_acceptance; cannot be downgraded by omitting it)")
     p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="per-profile/gate timeout seconds (default: %d)" % DEFAULT_TIMEOUT)
     p.add_argument("--json", action="store_true", dest="json_output", help="print machine-readable JSON")
     return p
@@ -588,6 +588,16 @@ def emit(payload: Dict[str, Any], json_output: bool) -> None:
             print("  - [%s] %s" % (err.get("code", "E_GATE"), err.get("message", "")))
         else:
             print("  - %s" % err)
+    print("acceptance_required: %s" % str(bool(payload.get("acceptance_required", False))).lower())
+    print("acceptance_satisfied: %s" % str(bool(payload.get("acceptance_satisfied", False))).lower())
+    print("api_latency: required=%s satisfied=%s" % (
+        str(bool(payload.get("api_latency_required", False))).lower(),
+        str(bool(payload.get("api_latency_satisfied", False))).lower(),
+    ))
+    print("delivery: required=%s satisfied=%s" % (
+        str(bool(payload.get("delivery_required", False))).lower(),
+        str(bool(payload.get("delivery_satisfied", False))).lower(),
+    ))
     print("production_acceptance: %s" % payload.get("production_acceptance", "not_determined"))
     for err in payload.get("errors", []):
         if isinstance(err, dict):
@@ -667,10 +677,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         selected = list(manifest.get("profiles", []))
         manifest_roots = manifest.get("profile_roots", {})
         profile_roots_rel = {name: manifest_roots.get(name, ".") for name in selected}
-        acceptance_required = bool(manifest.get("require_acceptance", False))
+        warnings: List[str] = []
+        manifest_require_acceptance = bool(manifest.get("require_acceptance", False))
+        acceptance_required = manifest_require_acceptance or bool(args.require_acceptance)
+        if args.require_acceptance and not manifest_require_acceptance:
+            if "require_acceptance" in manifest:
+                warnings.append("manifest.require_acceptance=false 被 --require-acceptance 覆盖为正式验收")
+            else:
+                warnings.append("manifest 未设置 require_acceptance，按 --require-acceptance 启用正式验收")
         decision = args.decision if args.decision is not None else manifest.get("decision")
         expected_head = args.expected_head if args.expected_head is not None else manifest.get("expected_head")
-        warnings: List[str] = []
         if args.decision is not None and manifest.get("decision") and args.decision != manifest.get("decision"):
             warnings.append("manifest.decision 被 --decision 覆盖")
         if args.expected_head is not None and manifest.get("expected_head") and args.expected_head != manifest.get("expected_head"):
@@ -716,19 +732,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         delivery_required = acceptance_required
         api_latency_result = next((r for r in profile_results if r.get("profile") == "api_latency"), None)
         delivery_result = next((r for r in profile_results if r.get("profile") == "delivery"), None)
-        api_latency_satisfied = (not api_latency_required) or (
+        api_latency_ok = (not api_latency_required) or (
             api_latency_result is not None
             and api_latency_result.get("status") == "pass"
             and api_latency_result.get("consistent", True)
             and api_latency_result.get("acceptance_ok") is True
         )
-        delivery_satisfied = (not delivery_required) or (
+        delivery_ok = (not delivery_required) or (
             delivery_result is not None
             and delivery_result.get("status") == "pass"
             and delivery_result.get("consistent", True)
             and delivery_result.get("acceptance_ok") is True
         )
-        acceptance_satisfied = base_acceptance_satisfied and api_latency_satisfied and delivery_satisfied
+        api_latency_satisfied = bool(api_latency_required and api_latency_ok)
+        delivery_satisfied = bool(delivery_required and delivery_ok)
+        acceptance_satisfied = bool(
+            acceptance_required and base_acceptance_satisfied and api_latency_ok and delivery_ok
+        )
         errors: List[Dict[str, Any]] = []
         for r in profile_results:
             for err in r.get("errors", []):
@@ -769,6 +789,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 for err in r.get("acceptance_errors", []):
                     errors.append({"code": "E_ACCEPTANCE_REQUIRED", "message": "profile %s: %s" % (r.get("profile"), err)})
         else:
+            warnings.append("未开启 require_acceptance：仅执行预检，acceptance_satisfied=false；正式验收必须设置 require_acceptance=true 或使用 --require-acceptance，并同时选择并通过 delivery（选择 backend 时还需 api_latency）")
             for r in profile_results:
                 if r.get("acceptance_status") == "baseline_only":
                     warnings.append("profile %s 仅建立基线（actual_conclusion=baseline_established），不是验收通过" % r.get("profile"))

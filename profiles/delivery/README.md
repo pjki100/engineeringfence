@@ -132,6 +132,6 @@ python -m unittest -v
 ## 5. 与统一入口的关系
 
 - `tools/fence_profiles.py` 白名单包含 `delivery`；manifest 中显式选择后运行 `check.py --root <profile-root> --json`。
-- `require_acceptance=true` 时必须同时选择并通过 `delivery`；漏项、空模板、自填 pass、自审、O10 未提交或把本地 patch 当 PR 均不得放行。
-- `require_acceptance=false` 时仍可运行 `delivery` 做材料预检，但阶段报告/静态预检不等于完整验收；统一入口会给出警告。
+- 正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`；漏项、空模板、自填 pass、自审、O10 未提交或把本地 patch 当 PR 均不得放行。
+- 预检（未开启正式验收）时仍可运行 `delivery` 做材料预检，但阶段报告/静态预检不等于完整验收，`acceptance_satisfied=false`、未要求的 `*_satisfied=false`；统一入口会给出警告。
 - 本模块只核对索引结构、状态分列、证据路径存在性与内部一致性；真实业务验收、UI 人工审核、流程实测、可用性走查、风险评估、模型评估、公开 PR 审核与人工签认仍需独立完成。

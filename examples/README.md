@@ -6,7 +6,7 @@
 - `lessons-ledger.example.tsv`：纠正固化台账示例（合成 owner/reviewer 名称）。
 - `ownership.example.tsv`：多人同仓同路径写入的所有权表示例。
 - `fence-profiles.example.json`：项目显式适用清单示例（`profiles` 白名单 + 可选 `profile_roots` / `decision` / `expected_head` / `require_acceptance`）。
-- `fence-profiles.performance.example.json`：性能硬门要求验收的 manifest 示例（`require_acceptance=true`；`baseline_established` 不算验收；同时选择 `delivery`，选择 `backend` 时还需 `api_latency`）。
+- `fence-profiles.performance.example.json`：性能硬门要求验收的 manifest 示例（`require_acceptance=true`；`baseline_established` 不算验收；同时选择 `delivery`，选择 `backend` 时还需 `api_latency`；正式验收命令可再传 `--require-acceptance` 防省略降级）。
 - `all-profiles/`：六 profile 统一入口合成示例（backend/pc/miniapp/performance/api_latency/delivery + `profile_roots` + `require_acceptance=true`）；复制到工具仓之外运行，详见其 `README.md`。
 - `profiles/api_latency/examples/`：API-3S 正反例（默认 3s 兜底、适用性能方案优先、人类逐接口授权、超时/业务失败、漏测、无效授权、方案冲突/无效/证据不足）。
 - `profiles/delivery/examples/`：O01–O10 正反例（十项齐全、待提交 PR、漏项、本地 patch 冒充 PR、数据不足填分数、HTTP 200 代替可用性、自审）。

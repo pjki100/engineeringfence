@@ -244,6 +244,6 @@ GET,/api/orders/{id},s2,2999.999,200,true,false
 ## 6. 与统一入口的关系
 
 - `tools/fence_profiles.py` 白名单包含 `api_latency`；manifest 中显式选择后运行 `check.py --root <profile-root> --json`。
-- 选择 `backend` 且 `require_acceptance=true`（正式接口测试/验收）时，必须同时选择并通过 `api_latency`；未配置、只交分位数/baseline、漏测、失败或待核实均不得放行。
-- `require_acceptance=false` 时 `backend` 仍可独立执行代码静态预检，但统一入口会明确警告“非接口验收”。
+- 选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时，必须同时选择并通过 `api_latency`；未配置、只交分位数/baseline、漏测、失败或待核实均不得放行。
+- 预检（未开启正式验收）时 `backend` 仍可独立执行代码静态预检，但统一入口会明确警告“非接口验收”，且 `acceptance_satisfied=false`、未要求的 `*_satisfied=false`。
 - 本模块只做离线证据判定；真实接口测试、压测、数据库回读、业务正确性与人工签认仍需独立执行和签收。
