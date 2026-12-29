@@ -4,22 +4,32 @@
 
 ## 0. 默认一键用法：`$efe` 自动流水线
 
-安装插件（Capy 安装后输入 `$efe`；或 `npx skills add pjki100/engineeringfence`）后，直接调用 `$efe` 即按默认模式自动执行完整流程，无需额外参数：
+安装插件（Capy 安装后输入 `$efe`；或 `npx skills add pjki100/engineeringfence`）后，直接调用 `$efe` 即按默认模式自动执行完整流程，无需额外参数。用户只需准备需求/业务流程/环境（以及可选的人类技术方案）；worker 分工调度方案由 `$efe` 自动生成。
 
-1. 识别项目根、技术栈与适用 profiles（八项：`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`）。
-2. 生成或校验 `fence-profiles.json`（已有则校验、不覆盖；没有则生成到 `efe-output/fence-profiles.json` 待复核）。
-3. 运行可用检查（静态/行为/API-3S/performance/ui_compare/flow_verify/delivery 与材料门）；确定性部分可用：
+0. **工具前置检查（preflight）**：先运行 `tools/efe_preflight.py`，输出 `efe-output/preflight.md`（表格）与 `preflight.json`：逐项列出工具/类别/必要性（必需/按栈需要/可选/平台确认）/检测方式/状态（可用/不可用/未检测到/可选或平台限制/需平台/人工确认）/版本/说明/缺失时影响/安装或替代建议。在 `efe-summary.md` 与控制台提醒缺失工具；必需或按栈需要工具缺失时明确 `BLOCKED_TOOL`/降级说明与回退建议（工具缺失不是业务失败，不伪造 PASS），继续可执行的离线步骤。
+1. **技术方案审核 / 自动草案（solution-review 门禁）**：
+   - 项目已有或用户提供 `technical-solution.md` / `solution/` / `efe-input.json` 指定方案：直接读取并按清单审核，**不重写人类方案**。
+   - 只有需求（`requirements.md`、`business-flows.md`、`environment.md`、`efe-input.json`）而没有技术方案：自动起草 `efe-output/technical-solution.draft.md`（明确标记“AI 草案，需人类审核”，包含范围/非目标、架构与模块边界、数据与接口、测试/验收标准、风险、适用 profiles、依赖和环境要求、迁移/回滚、人工审批点、待确认问题），不得把草案当已批准。
+   - 运行 `tools/efe_solution_review.py` 输出 `efe-output/solution-review.md` + `solution-review.json`（结论：通过/不通过/待补）；清单：范围、非目标、架构与模块边界、数据与接口、测试/验收标准、风险、适用 profiles、依赖和环境要求、迁移/回滚、人工审批点；并检查与现有代码/约束冲突（profiles 覆盖、绕过门禁/人工审批/自动合并等）。
+   - 缺方案、方案不完整、与现有代码/约束冲突、未通过门禁或未获得人类确认（`human_approved=true`）时停在 `BLOCKED`/待人工，不生成 worker-plan、不开始开发；门禁通过且 `human_approved=true` 后才继续。
+2. **自动生成 worker 分工调度方案**：技术方案门禁通过并人工确认后运行 `tools/efe_plan.py`，自动产出 `efe-output/worker-plan.md` + `worker-plan.json`：按实际栈裁剪 lane/worker 角色（backend、pc、miniapp、performance/API、测试验证、集成、独立审核）、负责范围与文件所有权（一个文件一个 owner、实现与审核分离）、依赖与可并行波次、分支/worktree 建议、必须运行的 gate/profile/证据、汇合交叉回归 owner、人工审批点、风险与未确定项、建议并行上限。默认不自动批量开线程/不消耗额度；仅当具备 Capy crew/thread 权限且用户明确确认后，才可按方案创建 worker。
+3. 识别项目根、技术栈与适用 profiles（八项：`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`）。
+4. 生成或校验 `fence-profiles.json`（已有则校验、不覆盖；没有则生成到 `efe-output/fence-profiles.json` 待复核）。
+5. 运行可用检查（静态/行为/API-3S/performance/ui_compare/flow_verify/delivery 与材料门）；确定性部分可用：
 
    ```bash
-   python3 tools/efe_run.py --root <项目根> --out efe-output [--require-acceptance] [--json]
+   python3 tools/efe_preflight.py --root <项目根> --out efe-output [--stack backend,pc] [--json]
+   python3 tools/efe_solution_review.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--json]
+   python3 tools/efe_plan.py --root <项目根> --out efe-output [--json]
+   python3 tools/efe_run.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--require-acceptance] [--json]
    ```
 
-4. 生成 O01–O10 交付输出与证据索引、质量门报告/决策草稿（恒 `pass=false`）与 `pending-human.md`。
-5. 在授权范围内运行项目已有、可安全只读/本地的测试命令（typecheck/lint/单测/build/浏览器回归等）；`efe_run.py` 本身**不执行目标项目命令**。
-6. 对可逆静态问题自动修复并重跑；遇到失败/缺测/缺证/凭据/真实外部系统/不可逆动作/合并发布时停在 `BLOCKED`，输出明确原因、已尝试步骤与需要人做什么。
-7. 汇总输出物到 `efe-output/`：`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`、`pending-human.md`。
+6. 生成 O01–O10 交付输出与证据索引、质量门报告/决策草稿（恒 `pass=false`）与 `pending-human.md`。
+7. 在授权范围内运行项目已有、可安全只读/本地的测试命令（typecheck/lint/单测/build/浏览器回归等）；`efe_run.py` 本身**不执行目标项目命令**。
+8. 对可逆静态问题自动修复并重跑；遇到失败/缺测/缺证/缺方案/未人工确认/缺失关键工具/凭据/真实外部系统/不可逆动作/合并发布时停在 `BLOCKED`，输出明确原因、已尝试步骤与需要人做什么。
+9. 汇总输出物到 `efe-output/`：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`、`pending-human.md`。
 
-边界：自动完成 ≠ 自动审批；不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出分列已通过、失败、未测、模拟、待人工；`production_acceptance` 固定 `not_determined`。手动步骤见 §4 与 §5。
+边界：自动完成 ≠ 自动审批；不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出分列已通过、失败、未测、模拟、待人工；`production_acceptance` 固定 `not_determined`；AI 草案不得当已批准；未通过 solution-review 门禁或未 `human_approved` 不生成 worker-plan、不开始实现；工具缺失记 `BLOCKED_TOOL`/降级，不是业务失败；worker-plan 默认不自动开线程/不消耗额度。手动步骤见 §4 与 §5。
 
 ## 1. 给团队负责人 / Captain
 
@@ -249,3 +259,15 @@
 
 **Q22：性能模块退出 0 / `status=pass` 是不是就验收通过了？**
 不是。`baseline` 模式会返回 `status=pass`、`actual_conclusion=baseline_established`，这只是建立基线、可运行，不是验收。项目硬门要求验收时在 `fence-profiles.json` 设 `require_acceptance: true` 或命令行传 `--require-acceptance`；此时只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（对应 `plan.mode=acceptance`、明确 acceptance 预算/阈值与达标结果），baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。同时正式验收还必须选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须选择并通过 `api_latency`（API-3S）。预检（未开启正式验收）时 baseline 可作可运行通过，但 `acceptance_satisfied=false`、未要求的 `*_satisfied=false` 并输出警告，仍不得当作验收；正式验收不得靠省略字段降级。详见 [`docs/performance-testing.md`](./performance-testing.md)、[`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`docs/08-profile-entry.md`](./08-profile-entry.md) 第 4.2 节。
+
+**Q23：工具前置检查提示缺失工具怎么办？会不会把工具缺失当业务失败？**
+不会。`tools/efe_preflight.py` 输出 `efe-output/preflight.md/json` 表格，区分必需/按栈需要/可选/平台确认；缺失必需或按栈需要工具时状态为 `blocked`（退出码 `1`，`business_failure=false`），在摘要与控制台提醒安装或替代/回退，相关验证记 `BLOCKED_TOOL`/降级说明，不判 PASS/FAIL、不伪造通过；离线静态检查仍可继续。`computer use`、`automation` 无法命令行探测，标为需平台/人工确认；OpenSkyDrive 标 macOS 实验性；可选工具缺失属正常情况。
+
+**Q24：技术方案由谁出？只有需求没有技术方案时怎么办？**
+技术方案由人类负责确认；已有 `technical-solution.md` / `solution/` / `efe-input.json` 指定方案时直接审核、不重写。只有需求/业务流程/环境输入时，`$efe` 自动起草 `efe-output/technical-solution.draft.md`（明确标记“AI 草案，需人类审核”），并由 `tools/efe_solution_review.py` 按清单输出 `solution-review.md/json`（通过/不通过/待补）。无论人类方案还是 AI 草案，都必须通过门禁且获得 `human_approved=true` 确认（`efe-input.json` / `solution-approval.json` 或 `--human-approved`）后才生成 worker-plan、进入开发；缺方案、方案不完整（缺非目标/验收/风险等）、与现有代码/约束冲突或未确认时停在待人工，不开始实现。
+
+**Q25：调用 `$efe` 前需要先手工写 worker 分工调度方案吗？**
+不需要。`$efe` 在技术方案门禁通过且 `human_approved=true` 后自动运行 `tools/efe_plan.py`，生成 `efe-output/worker-plan.md/json`：按实际栈裁剪 lane/角色、负责范围与文件所有权（一个文件一个 owner、实现与审核分离）、依赖与并行波次、分支/worktree 建议、必须运行的 gate/profile/证据、汇合交叉回归 owner、人工审批点、风险与建议并行上限，并写入 `efe-summary.md` 与 `pending-human.md`。默认不自动创建 worker 线程、不消耗平台额度；只有具备 Capy crew/thread 权限且用户明确确认后，才可按方案创建 worker。
+
+**Q26：人类方案/AI 草案的人工确认写在哪里？**
+两种方式任选：① 在项目根 `efe-input.json` 或 `solution-approval.json`（项目根或 `efe-output/`）中显式写 `human_approved: true`（建议同时写 `approved_by` 与 `solution_sha256`，哈希与当前方案/草案不一致时视为过期确认）；② 命令传 `--human-approved --approved-by <确认人>`。`technical-solution.draft.md` 自身始终标记“AI 草案，需人类审核 / human_approved: false”，不会被自动改成已批准；未确认前 `solution-review` 门禁结论为待补/待人工，不生成 worker-plan、不开始开发。
