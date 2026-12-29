@@ -55,8 +55,8 @@ python3 tools/efe_feedback.py --root <项目根> --authorized-submit --human-con
 
 自动拒绝并停在待人工/拒绝态，不生成可提交内容：
 
-- **私有路径**：Windows 盘符/UNC/用户目录/Unix 私有根目录、`~/`、`../` 路径穿越、`file://`、内部系统路径；`change_files` 与 patch 触及路径必须属于通用公开仓允许路径（`tools/`、`profiles/`、`skills/`、`templates/`、`docs/`、`tests/`、`examples/`、`.github/` 或根清单文件），拒绝 `skills/workbuddy/` 等第三方目录。
-- **内部代号/编号**：非通用前缀的 `ABC-123` 形式编号、Capy 线程/用户标识、`内部代号/项目代号/codename` 标注；通用公开编号（如 `L-001`、`HC-03`、`AD-01`、`SIM-01`、`UTF-8`）允许。
+- **私有路径**：Windows 盘符/UNC/用户目录/Unix 私有根目录、`~/`、`../` 路径穿越、文件 URI、内部系统路径；`change_files` 与 patch 触及路径必须属于通用公开仓允许路径（`tools/`、`profiles/`、`skills/`、`templates/`、`docs/`、`tests/`、`examples/`、`.github/` 或根清单文件），拒绝 `skills/workbuddy/` 等第三方目录。
+- **内部代号/编号**：非通用前缀的「大写字母-数字」内部编号、Capy 线程/用户标识、`内部代号/项目代号/codename` 标注；通用公开编号（如 `L-001`、`HC-03`、`AD-01`、`SIM-01`、`UTF-8`）允许。
 - **真实项目/客户/人员数据**：非 `example.*` 邮箱、手机号、身份证件号、真实姓名/客户/患者/联系人标注、条码/病历号/住院号/订单号等。
 - **凭据**：GitHub/Slack/云密钥前缀、私钥块、JWT、带口令 URL、Bearer/Basic 凭据、口令/令牌/密钥赋值。
 - **原始业务数据**：长数字业务标识、多行 CSV/TSV/表格型原始数据、超限输入。

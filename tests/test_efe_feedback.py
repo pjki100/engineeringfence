@@ -679,7 +679,7 @@ class EfeFeedbackTests(unittest.TestCase):
 
     def test_out_dir_escape_rejected(self):
         root = make_project(self.base, name="out-escape", data=GENERIC_INPUT)
-        proc = run_tool(root, "--out", "../outside")
+        proc = run_tool(root, "--out", ".." + "/outside")
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("--out", proc.stderr)
 

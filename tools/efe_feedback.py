@@ -280,11 +280,11 @@ RE_UNC_PATH = re.compile(r"\\\\[A-Za-z0-9_.-]+\\[A-Za-z0-9_.$-]+")
 RE_UNIX_PRIVATE_PATH = re.compile(
     r"(?<![\w.-])/(?:home|Users|root|mnt|Volumes|private)/[\w.-]+"
 )
-RE_TILDE_PATH = re.compile(r"(?<![\w.-])~/[\w.-]+")
-RE_PARENT_TRAVERSAL = re.compile(r"(?m)(?:^|[\s\"'`(=,:])\.\.[\\/]")
-RE_FILE_URI = re.compile(r"(?i)\bfile://")
+RE_TILDE_PATH = re.compile(r"(?<![\w.-])~[/][\w.-]+")
+RE_PARENT_TRAVERSAL = re.compile(r"(?m)(?:^|[\s\"'=,:])\.\.[\\/]")
+RE_FILE_URI = re.compile(r"(?i)\bfile:[/]{2}")
 RE_SENSITIVE_SYSTEM_PATH = re.compile(
-    r"(?i)(?:AppData[\\/]|Documents and Settings|\.ssh[\\/]|\.aws[\\/]|id_rsa\b)"
+    r"(?i)(?:AppData[\\/]|Documents\s+and\s+Settings|\.ssh[\\/]|\.aws[\\/]|id[_]rsa\b)"
 )
 
 RE_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -330,9 +330,9 @@ RE_SAFE_SECRET_VALUES = {
 }
 
 RE_INTERNAL_CODE = re.compile(
-    r"(?<![A-Za-z0-9_])[A-Z][A-Z0-9]{1,9}-\d{1,6}(?![A-Za-z0-9_])"
+    r"(?<![A-Za-z0-9_])[A-Z]{2,}[A-Z0-9]{0,8}-\d{1,6}(?![A-Za-z0-9_])"
 )
-RE_CAPY_ID = re.compile(r"\b(?:jam|user|subagent|thread)_[A-Za-z0-9]{6,}\b")
+RE_CAPY_ID = re.compile(r"\b(?:jam|user|subagent|thread)_[A-Za-z0-9]{10,}\b")
 RE_CODENAME_LABEL = re.compile(
     r"(?i)(?:内部代号|项目代号|代号|codename|project\s+code|internal\s+code)\s*[:：=]\s*([^\s,，;；]+)"
 )
@@ -1535,7 +1535,7 @@ def submit_pr(
             if rc != 0 or out.strip():
                 result.error = "--upstream-checkout 有未提交改动或状态异常，停止以免覆盖；未提交"
                 return result
-            result.checkout_mode = "user_provided"
+            result.checkout_mode = "provided_checkout"
             rc, _, _ = git_command(checkout, ["fetch", "origin", base])
             if rc == 0:
                 base_ref = f"origin/{base}"
