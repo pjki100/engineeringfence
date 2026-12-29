@@ -1,6 +1,6 @@
 # Verification CLI 契约模板
 
-> 用于把一次性验证脚本固化为可复现 CLI；保存为 `verification/verification-cli/contract.md`。CLI 本身也要有 eval（见 `skill-eval-rubric.md`）。
+> 用于把一次性验证脚本固化为可复现 CLI；保存为 `verification/verification-cli/contract.md`。CLI 本身也要有 eval（见 `skill-eval-rubric.md`）。项目规范 / 性能等必跑 profile 的 `check.py` 契约（`--root <只读目标目录> --json`、stdout JSON、退出码 0/1/2/3）见 [`docs/08-profile-entry.md`](../docs/08-profile-entry.md)。
 
 ## 1. 基本信息
 
@@ -38,6 +38,8 @@
 - 新增功能必须先在 feature map 登记，再写验证脚本；feature map 与用例表由园丁维护。
 
 ## 5. 自测（CLI 的 eval）
+
+> 每个可复用 verify 步骤必须同时给正常样例与故意失败样例，并记录实际运行 / 观察 / 失败输出；只有正常样例通过不算可靠验证（D9）。
 
 | 用例 | 输入 | 期望 |
 | --- | --- | --- |

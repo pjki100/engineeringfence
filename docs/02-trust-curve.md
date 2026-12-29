@@ -37,6 +37,14 @@
 - 发现假阳性 / 假阴性时，降级并行规模并先固化检查 / skill，不靠加人解决。
 - 任何阶段都不得绕过项目红线（凭据、数据安全、不可逆动作、人工签认等）。
 
+### 3.1 O07 模型信任曲线成长评估（交付输出项）
+
+O01–O10 中的 O07 要求交付时给出**基于实证**的模型信任曲线成长评估（分模型 / 任务 / 阶段），至少包含可比较样本量、趋势、信任升级依据与数据是否充分；机器模板与字段见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 `profiles/delivery/`。
+
+- **缺数据直说**：`data_sufficient=false` 时必须写 `insufficient_data_note`，不得填写 `score` / `growth` / `confidence_score`，不得捏造分数或增长曲线。
+- **不自动升权**：`auto_privilege_change` 必须为 `false`；任何 `upgrade_applied=true` 都必须有 `human_confirmed=true` 与 `confirmed_by`，信任升级仍由人类确认（见第 3 节）。
+- **证据边界**：O07 是交付输出与人工评估材料，不是自动升级开关；机器只检查字段、数据不足声明与不自动升权，不能证明评估结论真实或完整。
+
 ## 4. 度量指标与阈值（建议）
 
 | 指标 | 定义 | 升级阈值（建议） | 数据来源 |

@@ -1,0 +1,6 @@
+<project>
+  <dependencies>
+    <dependency><artifactId>mybatis-plus-boot-starter</artifactId></dependency>
+    <dependency><artifactId>sa-token-spring-boot3-starter</artifactId></dependency>
+  </dependencies>
+</project>

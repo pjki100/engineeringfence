@@ -1,0 +1,2 @@
+method,route,owner
+GET,/api/orders/{id},owner-a

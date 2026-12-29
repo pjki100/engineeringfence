@@ -14,15 +14,15 @@
 
 ### 1.2 每波开始前
 
-1. 确认基线 head 与文件所有权表；公共文件由协调者独占。
-2. 确认本波范围、`feature-map.tsv` 覆盖、验收合同模板。
+1. 确认基线 head、`ownership.tsv` 与文件所有权；公共文件由协调者独占；被测 head 与报告提交分离。
+2. 确认本波范围、`feature-map.tsv` 覆盖、验收合同模板（含目标+信号源+阈值+频率、非目标与必要边界）。
 3. 确认当前信任阶段与并行上限：Stage 1–2 起步 2–3 个 worker；Stage 3 才可扩到 4–8；Stage 4 / 5 需人类批准。
-4. 确认硬约束检查（HC 清单）可运行、基线全绿。
+4. 确认硬约束检查（HC 清单，若项目定义）与 `tools/fence_gate.py` 可运行、基线全绿；项目声明必跑 profile 时确认 `fence-profiles.json` 与 `tools/fence_profiles.py` 可运行。
 5. 确认园丁已指定，`lessons-ledger.tsv` 已初始化。
 
 ### 1.3 每波进行中
 
-- 收到 worker 交付后，先看门控 `pass` 与计数，再按 8 条清单全量审核报告与证据。
+- 收到 worker 交付后，先跑/复核 `python3 tools/fence_gate.py --root . --decision <path>`（只看材料）；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json`；退出码非 0 直接打回；退出码 0 只表示材料/必跑项通过，仍按 8 条清单全量审核报告与证据。
 - 不信任 owner 摘要；抽查原始截图 / JSON / 回读 / 构建日志。
 - 有缺陷时写缺陷清单（`defect_id`、卡片 / 用例、清单项、级别、问题、期望、实际、所需证据、负责人、状态），打回协调者 / owner。
 - 需要人类决策的事项按 [`docs/03-three-gates.md`](./03-three-gates.md) 第 4.5 节升级，写清已尝试 / 缺什么 / 需要人做什么。
@@ -60,7 +60,7 @@
 ### 2.2 实现中
 
 - 按小单元实现，每个单元以可验证状态结束；一次只做一件事。
-- 只改自己 lane 所有权内的文件；公共文件向协调者提变更请求。
+- 只改自己 lane 所有权内的文件（`ownership.tsv` 唯一 owner）；公共文件向协调者提变更请求；改动文件由 `fence_gate.py` 对照 `ownership.tsv` 与真实 diff 校验。
 - 写动作：确认写集 / 事务边界 / 单写端 / 写后回读 / 审计日志；DELETE 仅限白名单；禁止 DDL。
 - 模拟集成必须显式标记：配置开关默认模拟、API `simulated: true`、UI 标识、报告 SIM 清单 + 真实对接条件。
 - 不伪造成功：HTTP 200 / 按钮点击 / 截图相似 / 接口 `success` 不等于业务成功；必须核对真实业务状态、写集 / 回读、外发回执。
@@ -68,30 +68,31 @@
 
 ### 2.3 交付前（D1–D15 + 质量门）
 
-1. 逐条自检 D1–D15，写入 `QUALITY_GATE_REPORT.md`。
-2. 跑交付质量门：验收合同 → 交付物清单（RUN / RESULT / VISUAL / DOC / MODEL / PACKAGE）→ 三路审查 → 问题分级 → 修复-复审 → 门控结论。
-3. 产出 `QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json` + `decision-log.tsv` + `handoff.md`。
-4. 跑 D11 语言后门扫描与硬约束检查；命中项修复或逐条解释。
-5. 任一 BLOCKER 或 MAJOR 超阈值 → `pass=false`，不得提交人类验收。
-6. 每个缺陷 / 重复纠正登记到 `lessons-ledger.tsv` 并选择固化落点。
+1. 逐条自检 D1–D15，写入 `QUALITY_GATE_REPORT.md`；结论列用 `通过 / 不通过`，证据列写实际核对内容。
+2. 跑交付质量门：验收合同（含目标+信号源+阈值+频率、非目标与必要边界）→ 交付物清单（RUN / RESULT / VISUAL / DOC / MODEL / PACKAGE）→ 三路审查 → 问题分级 → 修复-复审 → 门控结论。
+3. 先提交被测代码得到被测 head；再产出并提交 `QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json` + `decision-log.tsv` + `handoff.md` + 证据，引用被测 head（不要填报告提交自身 SHA）。
+4. 跑 D11 语言后门扫描、硬约束检查（若项目定义）与 `python3 tools/fence_gate.py --root . --decision <path>`；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json`；退出码非 0 先修复；退出码 0 只表示材料/必跑项通过，不等于业务验收。
+5. 按 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 完成 O01–O10 交付输出索引（`delivery-outputs.json` + 项目内证据）：O01 可运行模块、O02 接口测试报告（适用性能方案优先/3s 兜底）、O03 UI 对比、O04 流程验证、O05 可用性、O06 风险、O07 模型信任曲线、O08 RSI 建议、O09 需人类优化建议、O10 上游回馈 patch/PR；未测/模拟/不适用（说明理由）/失败/通过分列，不能漏项、空模板或自填 pass。正式验收 `require_acceptance=true` 时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
+6. 任一 BLOCKER、acceptance 下 MAJOR>0、handoff 下 MAJOR>2 或缺授权/owner+修复计划、必需项被阻断或 N/A → `pass=false`，不得提交人类验收。
+7. 每个缺陷 / 重复纠正登记到 `lessons-ledger.tsv` 并选择固化落点；`verified` 须有验证人/证据且落 ①/②；报告 §7.1 给可复用 verify 正常+故意失败样例。
 
 ### 2.4 交接
 
-使用 [`templates/worker-handoff.md`](../templates/worker-handoff.md)，写清：lane / slice / owner、基线 head / 交付 head / 分支、改动文件、验证证据、feature / case 映射、未完成项、阻塞 / 需人工、纠正固化、下游动作、决策日志路径。
+使用 [`templates/worker-handoff.md`](../templates/worker-handoff.md)，写清：lane / slice / owner、基线 head / 被测 head / 分支、改动文件（`git diff --name-only --no-renames <baseline>..<被测 head>`）、验证证据、feature / case 映射、未完成项、阻塞 / 需人工、纠正固化、下游动作、决策日志路径。
 
 ## 3. 给审核者 / 独立验证
 
 ### 3.1 审核前
 
 - 确认自己不是实现者（实现与审核分离）；优先使用不同模型 / 底座。
-- 确认审核对象对应最新集成 head；旧 head 证据不算。
-- 准备 8 条清单、门控产物、硬约束检查输出、feature map、`lessons-ledger.tsv`。
+- 确认审核对象对应最新被测 head；旧 head 证据不算；先跑 `fence_gate.py` 核对材料自洽；项目声明必跑 profile 时再跑 `fence_profiles.py` 核对必跑项。
+- 准备 8 条清单、门控产物、硬约束检查输出、feature map、`ownership.tsv`、`lessons-ledger.tsv`。
 
 ### 3.2 审核中
 
 1. **全量审核**：读报告（MD + HTML）与证据目录，逐卡核对 8 条清单 + 门控产物 + 红线；不信任 owner 摘要。
 2. **视觉复审**：对照截图与布局 JSON 检查布局、遮挡、截断、列序、面板位置、脱敏、可读性；输出缺陷单。
-3. **写缺陷清单**：每个失败项写 `defect_id`、卡片 / 用例、清单项、级别、问题、期望、实际、所需证据、负责人、状态。
+3. **写缺陷清单**：每个失败项写 `defect_id`、卡片 / 用例、清单项、级别、是否必需、位置 / 复现条件、问题、期望、实际、所需证据、修复计划、负责人、状态；复核意见写清位置与复现条件，重复问题回到对应检查项并登记固化。
 4. **打回**：发给报告 owner / 协调者；不得只口头描述、不得省略所需证据。
 5. **复审从零开始**：重新读报告与证据，核对修复项 + 回归 + 最新 head + 摘要数字；不沿用上一轮结论。
 6. **缺陷关闭需验证**：open → fixed → verified → closed；未验证不得关闭。
@@ -108,25 +109,27 @@
 ### 第 1 步：建团队规则与目录
 
 - 建 `AGENTS.md`（负责人常驻规则）、`CREW.md`（所有线程共用规则）、`skills/`、门闸文档目录、`reference/`、`reports/`。
-- 约定一个真相源：规则、模板、feature map、台账各保留一处，避免多副本漂移。
+- 建 `ownership.tsv`（路径模式 → 唯一 owner，公共文件归协调者）；约定一个真相源：规则、模板、feature map、台账各保留一处，避免多副本漂移。
 
 ### 第 2 步：复制门闸文档与模板
 
 - 把本仓库 `docs/` 作为门闸文档起点，按项目术语改写。
-- 复制 `templates/` 全部 9 个模板到项目；初始化 `feature-map.tsv` 与 `lessons-ledger.tsv`。
-- 复制 `fence-diagram.html` 作为团队全景图（可按项目改名）。
+- 复制 `templates/` 全部 11 个模板到项目；初始化 `feature-map.tsv`、`ownership.tsv` 与 `lessons-ledger.tsv`。
+- 复制 `tools/fence_gate.py`（以及可选的 `tests/test_fence_gate.py`）到项目；需要项目规范 / 性能等必跑项时，按 [`docs/08-profile-entry.md`](./08-profile-entry.md) 配置 `fence-profiles.json` 与可信 `profiles/<name>/`（含 `check.py`、`test_check.py`、`README.md`），并复制 `tools/fence_profiles.py` 与 `tests/test_fence_profiles.py`；复制 `fence-diagram.html` 作为团队全景图（6 页签，含规范与门禁入口；可按项目改名）。
 
 ### 第 3 步：配硬约束 CI
 
 - 按 [`docs/01-constraint-layers.md`](./01-constraint-layers.md) 的 HC 清单，替换成项目技术栈的命令。
 - 先在现有代码上跑通并记录基线，再接入 CI 必红。
-- 至少覆盖：构建、单测、SQL 位置、禁止 DDL、敏感信息扫描、文件所有权、门控 JSON 一致性、链接 / JSON / TSV 有效性、D11 语言后门扫描。
+- 至少覆盖：构建、单测、SQL 位置、禁止 DDL、敏感信息扫描、文件所有权、门控 JSON 一致性（`python3 tools/fence_gate.py --root . --decision <path>`）、链接 / JSON / TSV 有效性、D11 语言后门扫描。
+- `fence_gate.py` 退出码：`0` 材料自洽且声明 `pass=true`（仅可进入人工审核）；`1` 门禁拒绝；`2` 输入 / 用法 / 路径越界；`3` 声明 `pass=false` 且材料自洽。
 
 ### 第 4 步：配验证 CLI 契约 + feature map
 
 - 按 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md) 定义 `build / test / check / run / shot / layout / viewport / assert / report` 命令、输入、输出、退出码与证据路径。
-- 把现有一次性脚本收敛到 CLI；CLI 自身也要有 eval（正例 / 负例 / 工具阻塞 / 硬约束红 / 零断言 / 脱敏）。
+- 把现有一次性脚本收敛到 CLI；CLI 自身也要有 eval（正例 / 负例 / 工具阻塞 / 硬约束红 / 零断言 / 脱敏）；每个可复用 verify 步骤同时给正常样例与故意失败样例，记录实际运行 / 观察 / 失败输出。
 - 用 `feature-map.tsv` 登记范围内功能、入口、源码、证据、用例、owner；新增功能先登记再写用例 / 代码 / 证据。
+- 项目规范 / 性能 / 接口性能 / 交付输出清单等必跑项统一走 `tools/fence_profiles.py`：项目在 `fence-profiles.json` 显式声明适用清单，固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/`，每个目录含 `check.py`、`test_check.py`、`README.md`；只读离线，不执行目标项目命令或脚本，工具仓与被扫根分离；多模块项目可用可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；选中后缺包 / 未跑 / 空扫 / 失败 / 不适用 / 异常 / 声明与结果矛盾均非零；`performance` 是预算 + 结果，不是发流量，`baseline_established` 仅建立基线、不是验收；项目硬门要求验收时在 manifest 设 `require_acceptance: true`，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（明确 acceptance 预算 + 达标结果），且必须同时选择并通过 `delivery`（O01–O10），选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）；`require_acceptance=false` 时 `backend` 仅代码静态预检，统一入口警告“非接口验收”。`api_latency` 按适用性能方案优先、3s 兜底、逐接口人类授权与中文报告；`delivery` 核对 O01–O10 状态分列、证据、独立审核与 O10 上游回馈。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积；并行模式见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md) 第 1.1 节。`backend` 的 SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。六个正式模块均已集成；六 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，O01–O10 契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
 
 ### 第 5 步：配审核清单 + 视觉复审
 
@@ -138,14 +141,14 @@
 
 - 指定园丁（协调者指定或轮值）。
 - 初始化 `lessons-ledger.tsv`；约定每次缺陷 / 纠正必须登记并选固化落点。
-- 配巡检自动化（定时或每波）：台账未闭环项、证据存在性、feature map 覆盖、硬约束状态、镜像同步。
+- 配巡检自动化（定时或每波）：按指标 / 频率列证据（见 [`docs/04-self-loop.md`](./04-self-loop.md) 第 4 节）——台账未闭环项、证据存在性、feature map 覆盖、硬约束状态、镜像同步。
 - 约定每波收尾做机制评审。
 
 ### 第 7 步：按信任阶梯放量
 
 - 第一波只开 2–3 个 worker，跑通一轮三道闸。
-- 收集证据：门控通过率、假阳性 / 假阴性、skill eval、feature map 覆盖率、硬约束红率、返工轮次、纠正固化率。
-- 达到 Stage 2 / Stage 3 条件并经人类确认后再放量；禁止跳级。
+- 收集证据：门控通过率、假阳性 / 假阴性、skill eval、feature map 覆盖率、硬约束红率、返工轮次、纠正固化率；Stage 3+ 交付需 `eval_paths` 非空且路径有效。
+- 达到 Stage 2 / Stage 3 条件并经人类确认后再放量；禁止跳级；Stage 4/5 人类批准仍由人工审核，机器不代签。
 
 ## 5. 最小可用路径（MVP）
 
@@ -156,6 +159,7 @@
 3. **决策日志**：用 [`templates/decision-log.tsv`](../templates/decision-log.tsv) 记录关键决策（范围取舍、模拟开关、BLOCKED 处置、修复方案、固化落点）。
 4. **审核清单**：负责人按 8 条清单全量审核，有缺陷写缺陷单打回，复审从零开始。
 5. **台账**：用 [`templates/lessons-ledger.tsv`](../templates/lessons-ledger.tsv) 记录每次缺陷 / 纠正与固化落点，园丁每周复核。
+6. **机器校验**：交付前跑 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`（只看材料）；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json`；退出码 0 仅表示材料/必跑项通过，仍须人工审核；1/2/3 按输出修复或补齐。
 
 跑通一轮后，再补：硬约束 CI、验证 CLI、feature map、skill eval、视觉复审、自动化巡检。
 
@@ -202,3 +206,27 @@
 
 **Q14：如何判断围栏真的有效？**
 看度量：门控通过率、假阳性 / 假阴性率、skill eval 分数、feature map 覆盖率、硬约束红率、返工轮次、纠正固化率、台账闭环率。指标恶化时先降级并行规模并固化检查 / skill，不靠加人解决。
+
+**Q15：`fence_gate.py` 退出 0 是不是就可以验收 / 合并？**
+不是。它只核对机器可判事实（字段、计数、证据存在性、head、阈值、所有权、台账）；人工验收 MAJOR=0、8 条清单、视觉复审、业务正确性、模拟/真实对接判断与人工签认仍由人 / 独立审核者完成。
+
+**Q16：为什么结论列不用「是 / 否」？**
+反模式行名（如「责任转嫁」「半途交付」）下「是 / 否」正反语义歧义；统一用 `通过 / 不通过`（`未命中` = 通过，`命中` = 不通过），校验器拒绝 `是 / 否`。
+
+**Q17：多人同时改同一路径怎么办？**
+`ownership.tsv` 每个路径模式登记唯一 owner，公共文件归协调者；`fence_gate.py` 校验改动文件恰好匹配一个 owner 且无多 owner 冲突；真正的写入权限由分支保护、凭证、DB 角色等执行端强制，不能只靠提示词或表格。
+
+**Q18：报告为什么不能引用自身提交 SHA？**
+先提交被测代码得到被测 head，再提交报告 / 证据并引用被测 head；`fence_gate.py` 校验被测 head 是当前 HEAD 的祖先、其后只有报告 / 证据改动、且被测 head 不等于当前提交，避免循环引用。
+
+**Q19：N/A 和 100% 怎么判？**
+默认 `strict` 下，必需项（BLOCKER、MAJOR、覆盖率、构建/单测、写集/事务/回读、DELETE 白名单、模拟标记、脱敏、硬约束、feature map 覆盖）不得以 `N/A` 作为通过；条件项 `N/A` 须在证据列写明范围/理由；`100%` / `10/10` 按数值解析，不能用字符串包含（如 `1100%` 或「未达 100%」不算通过）。例外：decision `applicability` 与验收合同 §2.4 显式一致声明 `no_database_frontend`（无数据库纯前端）时，写集/事务/回读、DELETE 白名单、模拟标记、硬约束 HC-01～HC-14 可填 `N/A`；声明 `generic`（通用模块）时，硬约束 HC-01～HC-14 可填 `N/A`；未声明或声明不一致仍拒绝。详见 [`docs/08-profile-entry.md`](./08-profile-entry.md) 第 5 节。
+
+**Q20：`fence_gate.py` 和 `fence_profiles.py` 该跑哪个？**
+`fence_gate.py` 只看材料，不执行必跑项；`fence_profiles.py` 读取项目显式 `fence-profiles.json`（可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录），只运行工具仓固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/check.py`，配置了 `decision` 时同时运行材料门。两个入口都只读离线、不执行目标项目脚本；退出码 0 都不代表业务验收/生产通过，`production_acceptance` / `business_acceptance` 固定 `not_determined`。
+
+**Q21：`profiles/` 现在有哪些模块？**
+六个正式模块均已集成：`backend`（RuoYi 风格 Java / Mapper XML / 建表迁移静态检查；SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则）、`pc`（Vue 3 + TypeScript 静态检查，支持 `--baseline` 冻结存量）、`miniapp`（uni-app → mp-weixin 静态检查；并行模式见其 README）、`performance`（性能预算 + 结果离线门禁，不发流量）、`api_latency`（API-3S 后端接口性能硬门：适用性能方案优先、3s 兜底、逐接口人类授权、中文逐接口报告）、`delivery`（O01–O10 通用工程交付输出清单，非 D16，不改 D1–D15）。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；六 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；空 `profiles` 返回 `not_applicable`（退出 3），不能记为通过。`require_acceptance=true` 时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；`require_acceptance=false` 时 `backend` 仅代码静态预检并警告“非接口验收”。
+
+**Q22：性能模块退出 0 / `status=pass` 是不是就验收通过了？**
+不是。`baseline` 模式会返回 `status=pass`、`actual_conclusion=baseline_established`，这只是建立基线、可运行，不是验收。项目硬门要求验收时在 `fence-profiles.json` 设 `require_acceptance: true`；此时只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（对应 `plan.mode=acceptance`、明确 acceptance 预算/阈值与达标结果），baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。同时 `require_acceptance=true` 还必须选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须选择并通过 `api_latency`（API-3S）。未设 `require_acceptance` 时 baseline 可作可运行通过，但 `acceptance_satisfied=false` 并输出警告，仍不得当作验收。详见 [`docs/performance-testing.md`](./performance-testing.md)、[`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`docs/08-profile-entry.md`](./08-profile-entry.md) 第 4.2 节。

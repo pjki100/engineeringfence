@@ -1,0 +1,4 @@
+method,route,sample_id,elapsed_ms,http_status,business_ok,timed_out
+GET,/api/orders/{id},s1,100,200,true,false
+GET,/api/orders/{id},s2,100,200,true,false
+GET,/api/orders/{id},s3,4000,200,true,false

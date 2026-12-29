@@ -46,13 +46,13 @@
 | HC-05 | 禁止字符串拼接 SQL | `grep -rn '\${' resources/mapper` | 用户输入 / 动态表列拼接 |
 | HC-06 | DELETE 白名单 | 列出 `<delete` 语句与调用点 | 非白名单 / 通用删除路由 |
 | HC-07 | 敏感信息扫描 | 扫描凭据、连接串、私有网络地址、敏感个人 / 客户字段 | 命中任一敏感模式 |
-| HC-08 | 文件所有权 | `git diff --name-only <baseline>..HEAD` 对照所有权表 | 越界 / 公共文件非 owner |
-| HC-09 | 报告 / 门控一致性 | 校验 `QUALITY_GATE_DECISION.json` 字段、计数与报告一致、`evidence_paths` 存在 | 字段缺失 / 计数不一致 / 路径不存在 |
-| HC-10 | 链接 / 锚点 / JSON / TSV 有效 | 脚本检查相对链接、锚点、JSON 解析、TSV 列数 | 缺失 / 解析失败 / 列数不一致 |
+| HC-08 | 文件所有权 | `git diff --name-only --no-renames <baseline>..<被测 head>` 对照 `ownership.tsv`；`python3 tools/fence_gate.py ...` 校验每个改动文件恰好匹配一个 owner 且无多 owner 冲突 | 越界 / 公共文件非 owner / 多人同路径冲突 |
+| HC-09 | 报告 / 门控一致性 | `python3 tools/fence_gate.py --root . --decision <path>`（字段、计数、报告/合同/交接/台账/所有权、证据存在且非空非占位、被测 head、阈值、交接/验收边界、显式适用性 N/A）；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json`（`require_acceptance=true` 时只接受 acceptance 预算 + 达标结果，baseline 不算验收） | 退出码非 0 / 字段缺失 / 计数不一致 / 证据缺失/空/占位/过期 / 必需项 N/A 或被阻断 / 必跑 profile 缺包、空扫、失败、不适用、异常、声明矛盾或 baseline 冒充验收 |
+| HC-10 | 链接 / 锚点 / JSON / TSV 有效 | 脚本检查相对链接、锚点、JSON 解析、TSV 列数；本仓库自检 `python -m unittest discover -s tests` | 缺失 / 解析失败 / 列数不一致 |
 | HC-11 | 语言后门扫描 | 扫描「基本一致 / 大致 / 应该 / 大概 / 允许 / 低差异 / 暂不 / 后续 / 除了…都 / 忽略 / 无需」等模糊措辞 | 模糊豁免无证据 / 签认 |
 | HC-12 | 模拟标记 | 检查模拟接口 `simulated: true`、UI 标识、SIM 卡、真实对接条件 | 缺任一标记 |
 | HC-13 | 报告脱敏 | 扫描报告 / 截图 / 证据 | 敏感信息泄露 |
-| HC-14 | 卡片证据匹配 | 检查每卡旧端 / 新端截图路径、同状态、未取证标记 | 替代截图 / 未取证判一致 |
+| HC-14 | 卡片证据匹配 | 检查每卡旧端 / 新端截图路径、同状态、未取证标记；`fence_gate.py` 只核对证据路径存在/非空/非占位/已提交，截图内容与同状态仍由 8 条清单 + 视觉复审 | 替代截图 / 未取证判一致 |
 
 ## 5. 落地建议
 
@@ -61,6 +61,7 @@
 - **不要用「历史遗留」跳过新增命中**：新增命中必须处理；历史问题单独建单排期。
 - **检查脚本由园丁 / 协调者维护**：避免每个 worker 临时写不同脚本；检查命令本身也要有 eval（正例、负例、工具阻塞、零断言）。
 - **结构优先于检查**：能通过目录、类型、接口让错误写不出来时，不要只加一条 grep。
+- **边界**：`fence_gate.py` 只核对材料中的机器可判事实，`fence_profiles.py` 只运行工具仓固定白名单的可信 profile 模块（不执行目标项目命令或脚本）；两者都不替代 8 条清单、视觉复审、业务正确性、模拟/真实对接判断与人工签认；所有权表/校验器是提交前检查，真正的写入权限由分支保护、凭证、DB 角色等执行端强制（OWASP Complete mediation），不能只靠提示词或表格。
 
 ## 6. 反模式
 
@@ -69,3 +70,16 @@
 - 检查命令没有负例，永远返回 0（假阴性）。
 - 为了通过检查而删除 / 弱化既有测试，或用 `@Disabled` 掩盖失败。
 - 让临时绕过、为绕过辩护的注释、死代码留在代码库里。
+
+## 7. 外部依据与适用边界
+
+以下为公开一手资料中与实证缺陷直接相关的做法；具体数值均为原文示例/实现选择，不是行业标准，不照搬数字或自治程度。
+
+| 来源（公开 URL） | 已落到哪条现有检查 / 模板 | 适用边界 |
+| --- | --- | --- |
+| GitHub Docs — [required status checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) / [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | 最新被测 head；旧提交、跳过、未跑不算通过；`fence_gate.py` 的 head/证据/阈值检查 | 平台规则只是示例；本地门禁需自行实现同等语义并测试 |
+| Anthropic — [Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) | RESULT 至少一条环境终态回读（DB/API），不只看截图/自述；能力集与回归集分开 | 自动评分可能误判；分数与证据仍需抽读原始记录 |
+| OpenAI — [Harness engineering](https://openai.com/index/harness-engineering/) | 复发项优先变脚本/检查（`lessons-ledger` verified 须落 ①/②）；错误信息带修复指引 | 原文自述依赖其仓库结构，不照搬自治/自动合并程度 |
+| Google SRE — [Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/) / [Handling Overload](https://sre.google/sre-book/handling-overload/) | 同一错误签名连续两次无新信息则停止自动重试，转 BLOCKED/升级，不跳过修复（REV-04） | 重试次数/预算由项目自定，原文数字不是标准 |
+| OWASP GenAI — [LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | 权限在执行端强制（分支保护/凭证/DB 角色）；高影响动作人工审批 | 日志/限流只限损害，不防过度代理；低风险可逆动作不必一律审批 |
+| Boris Cherny — [This is how I use Claude Code today](https://x.com/bcherny/status/2135821781680509089)（[线程整理](https://threadreaderapp.com/thread/2135821781680509089)，2026-12-23 UTC） | S7 验收合同写目标+信号源+阈值+频率；D9/第三道闸给正常+故意失败 verify 样例；S0/S6 补非目标与必要边界；复核意见写位置/复现条件 | 仅采用与现有 S/D 检查兼容的增量，不新增审批或自动放权；原文以公开线程为准 |

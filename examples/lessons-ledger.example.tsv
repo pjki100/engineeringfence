@@ -1,6 +1,6 @@
 lesson_id	date	source	defect	root_cause	fix_layer	landing	owner	status	verified_by	evidence
-L-001	2026-12-28	负责人审核	旧端未取证却判「一致」	缺少证据匹配硬约束与审核清单	② CI 硬约束 + ④ skills	HC-14 检查 + 审核 skill eval 用例	<owner>	verified	<reviewer>	verification/evals/verification-review/rubric.md
-L-002	2026-12-28	视觉复审	布局重排无签认	只看元素存在，未核对实测坐标 / 列序	② CI 硬约束 + ⑤ 模板	布局 JSON 必填 + 审核清单第 3 条	<owner>	in-progress		verification/<lane>/<slice>/evidence/layout.json
-L-003	2026-12-28	CI 失败	业务代码出现 SQL 字符串	缺少静态检查	② CI 硬约束	HC-03 grep 检查接入 CI	<owner>	open		ci/check-sql.sh
-L-004	2026-12-28	人类反馈	报告摘要数字与正文不一致	摘要手工填写，未自动重算	② CI 硬约束 + ⑤ 模板	门控报告模板增加自动重算脚本	<owner>	verified	<reviewer>	ci/check-gate-consistency.sh
-L-005	2026-12-28	BLOCKED	未查库就写「无数据」	缺少 BLOCKED 前排查清单	③ rules + ④ skills	D4 排查清单 + 审核 skill 负例	<owner>	verified	<reviewer>	verification/evals/verification-review/rubric.md
+L-001	2026-12-28	负责人审核	旧端未取证却判「一致」	缺少证据匹配硬约束与审核清单	② CI 硬约束 + ④ skills	HC-14 检查 + 审核 skill eval 用例	owner-auth	verified	reviewer-lead	verification/evals/verification-review/rubric.md
+L-002	2026-12-28	视觉复审	布局重排无签认	只看元素存在，未核对实测坐标 / 列序	② CI 硬约束 + ⑤ 模板	布局 JSON 必填 + 审核清单第 3 条	owner-auth	in-progress		verification/<lane>/<slice>/evidence/layout.json
+L-003	2026-12-28	CI 失败	业务代码出现 SQL 字符串	缺少静态检查	② CI 硬约束	HC-03 grep 检查接入 CI	owner-auth	open		ci/check-sql.sh
+L-004	2026-12-28	人类反馈	报告摘要数字与正文不一致	摘要手工填写，未自动重算	② CI 硬约束 + ⑤ 模板	门控报告模板增加自动重算脚本	owner-auth	verified	reviewer-lead	ci/check-gate-consistency.sh
+L-005	2026-12-28	BLOCKED	未查库就写「无数据」	缺少 BLOCKED 前排查清单	② CI 硬约束 + ③ rules + ④ skills	D4 排查清单 + 审核 skill 负例 + CI 检查	owner-auth	verified	reviewer-lead	verification/evals/verification-review/rubric.md

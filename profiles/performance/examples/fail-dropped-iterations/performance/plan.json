@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "plan_id": "checkout-baseline-2026-12",
+  "mode": "baseline",
+  "test_type": "load",
+  "target": {
+    "name": "checkout-api",
+    "subject_sha": "synthetic-abc1234",
+    "environment_id": "perf-lab-a",
+    "environment_fingerprint": "sha256:synthetic-env-a",
+    "data_fingerprint": "sha256:synthetic-data-v1"
+  },
+  "workload": {
+    "model": "open",
+    "scenario": "checkout",
+    "arrival_rate_rps": 10,
+    "duration_seconds": 10,
+    "warmup_seconds": 0,
+    "scheduled_iterations": 100,
+    "latency_scope": "all",
+    "cache_state": "warm"
+  },
+  "data": {
+    "volume": "1000 synthetic orders",
+    "distribution": "uniform synthetic",
+    "sanitized": true
+  },
+  "success_assertions": [
+    "HTTP 200 and business code 0",
+    "order persisted and readable"
+  ],
+  "guardrails": {
+    "min_samples": 80,
+    "max_error_rate": 0.02,
+    "max_dropped_ratio": 0.0,
+    "max_loadgen_cpu_percent": 70,
+    "max_loadgen_memory_percent": 80,
+    "require_loadgen_not_saturated": true
+  },
+  "isolation": {
+    "dedicated_environment": true,
+    "production": false,
+    "cleanup": "delete synthetic records after run",
+    "data_reset": "restore synthetic dataset snapshot"
+  },
+  "stop_conditions": {
+    "max_error_rate": 0.02,
+    "max_p99_ms": 500,
+    "max_loadgen_cpu_percent": 70,
+    "max_loadgen_memory_percent": 80,
+    "max_dropped_ratio": 0.0,
+    "on_breach": "abort"
+  },
+  "observability": {
+    "slow_sql_threshold_ms": 200,
+    "collect_system_metrics": true,
+    "metrics_source": "app-and-db-monitoring"
+  },
+  "thresholds": [],
+  "baseline": {
+    "required": false,
+    "path": "baseline.json"
+  },
+  "retest": {
+    "of_run_id": null,
+    "reason": null
+  },
+  "report": {
+    "required": true,
+    "path": "report.md"
+  }
+}

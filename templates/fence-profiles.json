@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "profiles": [],
+  "profile_roots": {},
+  "require_acceptance": false,
+  "notes": "将 profiles 改为项目显式声明的适用清单（backend/pc/miniapp/performance/api_latency/delivery）；可选 profile_roots 为各 profile 指定 --root 内的相对子目录（默认 .），可选 decision/expected_head。profiles 为空会返回 not_applicable（非零），不能记为通过。require_acceptance=true 时必须同时选择并通过 delivery（O01–O10）；选择 backend 时还必须同时选择并通过 api_latency（API-3S）；require_acceptance=false 时 backend 仅代码静态预检，统一入口警告“非接口验收”。"
+}

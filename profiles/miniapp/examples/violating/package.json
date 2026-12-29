@@ -1,0 +1,13 @@
+{
+  "name": "demo-miniapp",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:mp-weixin": "uni-build --watch",
+    "build:mp-weixin": "uni-build"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "^2.0.0",
+    "vue": "^2.6.14"
+  }
+}

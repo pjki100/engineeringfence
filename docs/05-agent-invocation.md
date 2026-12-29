@@ -46,11 +46,12 @@ flowchart TD
 | 并行规模按信任阶梯放量 | Stage 1–2 起步 2–3 个；Stage 3 才可扩到 4–8；Stage 4 / 5 需人类批准，禁止跳级 |
 | 串行约束不因并发放宽 | 同一桌面实例 / 桌面锁串行；同一核心记录单写端；同一页面依赖动作串行；同一文件单 owner；公共文件协调者独占；高影响写 / 故障 / 并发 / 删除 / 打印 / 外发用例单独安排 |
 | 一个变更一个 owner | 每个功能切片 / 缺陷修复 / 证据补采 / 报告返工只有一个 owner |
-| 一个文件同一时刻只有一个写入者 | 跨 lane 需要改对方文件时，向协调者提变更请求 |
+| 一个文件同一时刻只有一个写入者 | 跨 lane 需要改对方文件时，向协调者提变更请求；`ownership.tsv` 登记每个路径模式的唯一 owner，`fence_gate.py` 校验改动文件恰好匹配一个 owner 且无多 owner 冲突 |
 | 公共文件只有协调者可改 | 依赖清单 / 锁文件 / 路由 / 全局样式 / 公共异常 / 数据源配置 / 根规则文件 / 既有签认文档 / 历史报告与证据 |
 | 实现与审核分离 | 实现者不得审核自己的交付；独立审核优先不同模型 / 底座 |
 | 一个提交只做一件事 | 提交信息写清 lane / slice / 动作 / 验证结果；不混入无关格式化或他人改动 |
-| 集成 head 唯一 | 所有报告 / 门控 / 交接引用最新集成 head；禁止旧 head 文案 |
+| 集成 head 唯一 | 所有报告 / 门控 / 交接引用最新被测 head；禁止旧 head 文案；先提交被测代码得到被测 head，再提交报告 / 证据并引用被测 head，避免报告引用自身提交 SHA 的循环 |
+| 权限在执行端强制 | 分支保护、凭证、DB 角色等执行端限制写入与越权；`ownership.tsv` / 提示词只是声明，不能替代执行端权限（OWASP Complete mediation） |
 | 禁止 force push / amend 他人提交 / rebase 已合入提交 / 删除他人分支 | 保护历史与可追溯性 |
 
 ## 4. 集成节奏
@@ -59,15 +60,15 @@ flowchart TD
 
 | 步骤 | 执行者 | 动作 | 通过标准 / 证据 |
 | --- | --- | --- | --- |
-| 1. 提交 | worker | 在自有分支提交，附交接模板与门控产物 | commit SHA、改动文件清单、`QUALITY_GATE_DECISION.json`（`pass=true`） |
-| 2. 合入 | 协调者 | cherry-pick 到集成分支；冲突由 owner 配合解决 | 集成 head SHA；`git show --stat` 核对文件所有权 |
-| 3. 构建与测试 | 协调者或指定验证者 | 构建 + 单测 + 硬约束检查 HC-01～HC-14 | 命令退出码 0；HC 全绿；输出存档；任一红即拒绝合入 |
+| 1. 提交 | worker | 先提交被测代码得到被测 head；再提交交接模板、报告、证据与门控产物并引用被测 head | 被测 head SHA、报告提交 SHA、改动文件清单、`QUALITY_GATE_DECISION.json`（`pass=true`） |
+| 2. 合入 | 协调者 | cherry-pick 到集成分支；冲突由 owner 配合解决 | 集成 head（被测 head）SHA；`git show --stat` 核对文件所有权 |
+| 3. 构建与测试 | 协调者或指定验证者 | 构建 + 单测 + 硬约束检查 HC-01～HC-14（若项目定义）+ `python3 tools/fence_gate.py --root . --decision <path>`；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json` | 命令退出码 0；HC 全绿（或显式 N/A 且合同一致）；`fence_gate.py` / `fence_profiles.py` 退出码 0（仅材料/必跑项通过，不等于业务验收）；输出存档；任一红即拒绝合入 |
 | 4. 重启服务 | 协调者 | 重启后端 / 前端预览服务（如需要） | 健康检查 200；启动日志无凭据泄露 |
-| 5. 通知验证 | 协调者 | 通知独立验证 / 负责人，附集成 head、构建指纹、改动文件、验证范围、已知缺口 | 通知记录；验证方以该 head 为准 |
+| 5. 通知验证 | 协调者 | 通知独立验证 / 负责人，附被测 head、构建指纹、改动文件、验证范围、已知缺口 | 通知记录；验证方以该 head 为准 |
 | 6. 失败处理 | 协调者 | 构建 / 测试 / 硬约束 / 启动失败：不合入或回退集成提交，通知 owner 在原 worktree 修复后重走 | 失败日志 + 回退 SHA |
-| 7. 固化与园丁 | 园丁 / 协调者 | 本轮缺陷 / 纠正落检查 / skill / 模板 / feature map；更新台账 | 固化记录 + 更新后的 feature map / 检查 |
+| 7. 固化与园丁 | 园丁 / 协调者 | 本轮缺陷 / 纠正落检查 / skill / 模板 / feature map；更新台账；复发项优先变脚本 / 检查 | 固化记录 + 更新后的 feature map / 检查 + `lessons-ledger.tsv` 验证证据 |
 
-- 集成后必须更新集成 head 记录；所有报告引用最新 head。
+- 集成后必须更新集成 / 被测 head 记录；所有报告引用最新被测 head。
 - 同一时间只允许一个集成操作；集成期间不并行重启服务 / 跑写用例。
 
 ## 5. 人机通道
@@ -119,7 +120,10 @@ flowchart TD
 | `CREW.md` | 规则 | 所有 crew 线程共用规则（每回合读） |
 | `skills/verification-review` | skill | 对比报告审核流程 + 8 条清单 |
 | 门闸文档 01–09 | 文档 | 全局约束、代码规范、UI 交互、功能质量、门闸与验收、并行围栏、审核打回、切片清单、信任曲线、自循环 |
-| `templates/*` | 模板 | 验收合同、门控报告、门控决策 JSON、决策日志、worker 交接、feature map、skill eval rubric、verification CLI 契约、lessons-ledger |
+| `templates/*` | 模板 | 验收合同、门控报告、门控决策 JSON、O01–O10 交付索引（`delivery-outputs.json` / `delivery-outputs.md`）、决策日志、worker 交接、feature map、skill eval rubric、verification CLI 契约、ownership、fence-profiles、lessons-ledger |
+| `tools/fence_gate.py` | 校验器 | 无依赖 Python 标准库材料门校验（决策/报告/合同/交接/台账/所有权/证据/head/阈值/适用性声明）；只看材料，不执行必跑项；`tests/test_fence_gate.py` 正反例回归 |
+| `tools/fence_profiles.py` | 统一入口 | 读取项目显式 `fence-profiles.json`（可选 `profile_roots` 指定各 profile 子目录），只运行工具仓固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/check.py`；可选联动材料门；不执行目标项目脚本；`require_acceptance=true` 时 baseline 不算验收，且必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；`require_acceptance=false` 时 backend 仅代码静态预检并警告“非接口验收”；`tests/test_fence_profiles.py` 集成测试 |
+| `profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/` | profile 模块 | 六个已集成的可信模块（各含 `check.py` / `test_check.py` / `README.md`）；backend 为 RuoYi 风格 Java / Mapper XML / 建表迁移静态检查（SQL 只放 Mapper XML；历史表/非 MySQL 方言不强行套新库 DDL 规则），pc 为 Vue 3 + TypeScript 静态检查（支持 `--baseline` 冻结存量），miniapp 仅 uni-app → mp-weixin（并行模式见其 README），performance 是预算 + 结果、不发流量，api_latency 是 API-3S 后端接口性能硬门（适用性能方案优先/3s 兜底/逐接口授权/中文报告），delivery 是 O01–O10 交付输出清单（非 D16，不改 D1–D15）；多模块项目可用 manifest `profile_roots` 指定各 profile 子目录 |
 | `feature-map.tsv` | 数据 | 功能 → 入口 → 证据 |
 | `lessons-ledger.tsv` | 数据 | 缺陷 → 根因 → 固化落点 → 状态 |
 | 镜像 / 核对脚本 | 脚本 | 门闸镜像到 Drive / 核对一致性 |

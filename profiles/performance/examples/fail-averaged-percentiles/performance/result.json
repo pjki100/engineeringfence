@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "run_id": "run-2026-12-29-01",
+  "plan_id": "checkout-baseline-2026-12",
+  "subject_sha": "synthetic-abc1234",
+  "environment_id": "perf-lab-a",
+  "environment_fingerprint": "sha256:synthetic-env-a",
+  "data_fingerprint": "sha256:synthetic-data-v1",
+  "started_at": "2026-12-29T02:00:00Z",
+  "duration_seconds": 20,
+  "raw_path": "raw/samples.csv",
+  "percentile_method": "nearest_rank",
+  "warmup_excluded": true,
+  "completed_iterations": 200,
+  "failed_iterations": 0,
+  "scheduled_iterations": 200,
+  "dropped_iterations": 0,
+  "error_rate": 0.0,
+  "throughput_rps": 10.0,
+  "latency_ms": {
+    "p50": 150,
+    "p95": 195,
+    "p99": 199
+  },
+  "load_generator": {
+    "tool": "synthetic-loadgen",
+    "version": "1.0",
+    "cpu_percent": 45,
+    "memory_percent": 50,
+    "saturated": false
+  },
+  "system_metrics": {
+    "app_cpu_percent": 35,
+    "app_memory_percent": 40,
+    "db_cpu_percent": 30,
+    "db_memory_percent": 45,
+    "slow_sql_count": 0
+  },
+  "conclusion": "baseline_established",
+  "aggregation": "mean_of_percentiles",
+  "runs": [
+    {
+      "run_id": "run-1",
+      "raw_path": "raw/run1.csv",
+      "latency_ms": {
+        "p50": 50,
+        "p95": 95,
+        "p99": 99
+      }
+    },
+    {
+      "run_id": "run-2",
+      "raw_path": "raw/run2.csv",
+      "latency_ms": {
+        "p50": 250,
+        "p95": 295,
+        "p99": 299
+      }
+    }
+  ]
+}
