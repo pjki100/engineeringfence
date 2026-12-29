@@ -11,5 +11,5 @@
   "require_acceptance": true,
   "decision": "verification/lane-a/slice-1/QUALITY_GATE_DECISION.json",
   "expected_head": "0123456789abcdef0123456789abcdef01234567",
-  "notes": "示例：项目硬门要求验收；performance 只有 actual_conclusion=pass（acceptance 预算 + 达标结果）才算验收，baseline_established 仅可运行、不算验收；require_acceptance=true 还必须同时选择并通过 delivery（O01–O10）；若选择 backend 还必须同时选择并通过 api_latency（API-3S）"
+  "notes": "示例：项目硬门要求验收；performance 只有 actual_conclusion=pass（acceptance 预算 + 达标结果）才算验收，baseline_established 仅可运行、不算验收；require_acceptance=true 或 --require-acceptance 还必须同时选择并通过 delivery（O01–O10）；若选择 backend 还必须同时选择并通过 api_latency（API-3S）"
 }

@@ -2,7 +2,7 @@
 
 > 保存为项目内 `verification/<lane>/<slice>/delivery-outputs.md`，并同步生成机器可读的 `delivery-outputs.json`（模板见 [`delivery-outputs.json`](./delivery-outputs.json)）。
 > O01–O10 是交付输出清单，**不是 D16，不修改 D1–D15**；S0–S8、D1–D15 与人工红线继续独立执行。
-> 机器校验：`python profiles/delivery/check.py --root <项目根> --json`；统一入口 `require_acceptance=true` 时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
+> 机器校验：`python profiles/delivery/check.py --root <项目根> --json`；统一入口正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；预检不声称 `acceptance_satisfied=true`。
 > 机器校验只核对索引结构、状态分列、证据路径与内部一致性，不等于真实业务验收、UI 人工审核、流程实测、可用性走查、风险评估、模型评估或公开 PR 审核通过。
 
 ## 1. 基本信息

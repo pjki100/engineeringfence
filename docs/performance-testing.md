@@ -186,9 +186,9 @@ Google SRE 把三者分开：
 2. **人类逐接口授权**：只有可追溯的人类逐接口授权才能放宽时间；必须精确 `method` + `route`，禁止通配符/查询参数/过期/owner 自批/非人类审批标记；可选新上限 `max_ms`；授权只放宽时间，不放宽业务正确性、HTTP 2xx、超时、漏测。授权文件必须独立维护并受仓库权限/CODEOWNERS/CI 保护；机器只校验结构、独立性与时间边界，不能证明审批人身份。不能由 worker 自填，不能把示例当批准。
 3. **默认兜底 3s**：方案未规定响应时间且无人类逐接口授权时，每个接口的每一次样本都必须 `elapsed_ms <= 3000`（原始精度十进制毫秒；恰好 3000 通过，3000.001 不通过）。任何单次 `>3000ms`、超时、HTTP 非 2xx、业务断言失败、漏测都不能被均值/P95/P99、预热、剔除失败、重跑或“平均合格”覆盖。
 
-**失败与报告**：超限、超时、HTTP 非 2xx、业务断言失败、漏测、待核实、例外分列；逐接口中文报告列出判定依据、方案版本/出处、阈值/统计口径、实际结果、具体失败请求、owner、打回理由与同场景复测要求；原始失败保留。统一入口选择 `backend` 且 `require_acceptance=true` 时必须同时选择并通过 `api_latency`；`require_acceptance=false` 时 `backend` 只做代码静态预检，统一入口明确警告“非接口验收”。
+**失败与报告**：超限、超时、HTTP 非 2xx、业务断言失败、漏测、待核实、例外分列；逐接口中文报告列出判定依据、方案版本/出处、阈值/统计口径、实际结果、具体失败请求、owner、打回理由与同场景复测要求；原始失败保留。统一入口选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `api_latency`；预检时 `acceptance_satisfied=false`、未要求的 `*_satisfied=false`，`backend` 只做代码静态预检并明确警告“非接口验收”。
 
-**与 `performance` profile 的分工**：`performance` 管预算、负载模型、原始压测样本、基线与验收结果；`api_latency` 管全量后端 API 的逐接口端到端耗时硬门、适用方案优先/3s 兜底、逐接口授权与中文报告。两者可同时选择；正式验收时 `require_acceptance=true` 还要求 `delivery`（O01–O10）。
+**与 `performance` profile 的分工**：`performance` 管预算、负载模型、原始压测样本、基线与验收结果；`api_latency` 管全量后端 API 的逐接口端到端耗时硬门、适用方案优先/3s 兜底、逐接口授权与中文报告。两者可同时选择；正式验收（`require_acceptance=true` 或 `--require-acceptance`）还要求 `delivery`（O01–O10）；预检不声称 `acceptance_satisfied=true`。
 
 ---
 

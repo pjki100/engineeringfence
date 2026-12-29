@@ -10,7 +10,7 @@
 
 1. **读 README 与约定范围**：从 [`README.md`](../README.md) 找到 profile 入口、`docs/08-profile-entry.md` 与本文；在 `fence-profiles.json` 显式声明适用 profile（`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery`）与可选 `profile_roots`。
 2. **按 O01–O10 实施**：每项都留下项目内证据与索引；不能用“只写说明”“空模板”“漏文件”“自填 pass”代替。确实不存在的对象仍保留该行，写可复核理由与证据，不能随意整组 N/A。
-3. **可复跑验收**：运行 `tools/fence_profiles.py --root <项目根> --json`；正式验收设 `require_acceptance: true`，此时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。`require_acceptance: false` 时 `backend` 只做代码静态预检，统一入口会明确警告“非接口验收”。
+3. **可复跑验收**：预检运行 `tools/fence_profiles.py --root <项目根> --json`；正式验收必须显式开启：manifest 设 `require_acceptance: true` 或命令行传 `--require-acceptance`（推荐正式验收命令带 `--require-acceptance`，不能靠省略字段降级）。正式验收必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。预检可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但顶层 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied=false`；`backend` 预检会明确警告“非接口验收”。
 4. **脱敏回馈上游**：按 O10 把本项目发现整理为最小反例/回归用例，修改可复用规则/模板/检查器，复验后生成 patch 并向 `pjki100/engineeringfence` 发公开 PR（无主仓写权限时走 fork）；项目内保留原证据与索引，**绝不把私有实现、报告或原始数据放入 PR**。最小可复跑示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md) 与 [`profiles/delivery/examples/`](../profiles/delivery/examples/README.md)，模板见 [`templates/delivery-outputs.json`](../templates/delivery-outputs.json) 与 [`templates/delivery-outputs.md`](../templates/delivery-outputs.md)。
 5. **记录审核状态与吸收**：PR 发出即可记录为 `open`，不需要假装已合并；PR 编号无须预先写进待开 PR 的代码；后续项目按新版本/模板吸收。
 
@@ -59,7 +59,7 @@
 | `not_applicable` | 确实不存在的对象；必须写可复核 `reason` 与证据 | 仅该项可接受；O01 不得 N/A；O10 N/A 仅允许 `no_upstream_change=true` + `rationale` |
 
 - 顶层 `review_status` 必须为 `approved` 才能 `pass`；`reviewer` 不能与 `owner` 相同；`reviewed_at` 不能早于 `generated_at`。机器不能证明审核人身份，但拒绝空模板、自审、漏项与自填 pass 的明显绕过。
-- `report_stage=stage` 表示阶段报告：即使材料自洽，`actual_conclusion=stage_only`，**不是验收通过**；统一入口 `require_acceptance=true` 会拒绝。
+- `report_stage=stage` 表示阶段报告：即使材料自洽，`actual_conclusion=stage_only`，**不是验收通过**；统一入口正式验收（`require_acceptance=true` 或 `--require-acceptance`）会拒绝。
 - `report_stage=acceptance` 时 O10 必须已提交公开 PR（`merge_status=open/merged/closed`）；`not_submitted` 只能作为待提交状态，不能为 `pass`。
 - 未测、模拟、不适用（说明理由）、失败与通过必须分开；有 `fail`/`blocked`/`not_run`/`simulated` 或 `review_status != approved` 时不得宣称验收通过；可以出如实的阶段报告，但必须标明缺口。
 
@@ -108,10 +108,10 @@ python profiles/delivery/check.py --root profiles/delivery/examples/fail-pending
 
 # 统一入口（先复制到工具仓之外）
 cp -R examples/all-profiles /tmp/all-profiles
-python tools/fence_profiles.py --root /tmp/all-profiles --json
+python tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --json
 ```
 
 - `delivery` 模块退出码：`0` 通过；`1` 漏项/顺序/字段/证据/状态/自审/O10 未提交等失败；`2` 参数/路径/JSON 错误；`3` 未发现 `delivery-outputs.json`（不是通过）。
-- 统一入口 `require_acceptance=true` 时必须同时选择并通过 `delivery`；选择 `backend` 时还必须同时选择并通过 `api_latency`；否则 `E_DELIVERY_REQUIRED` / `E_API_LATENCY_REQUIRED`，整体非零。
-- `require_acceptance=false` 时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”；阶段报告/静态预检/历史示例不等于完整验收。
+- 统一入口正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`；选择 `backend` 时还必须同时选择并通过 `api_latency`；否则 `E_DELIVERY_REQUIRED` / `E_API_LATENCY_REQUIRED`，整体非零。
+- 预检（未开启正式验收）时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”，`acceptance_satisfied=false` 且未要求的 `*_satisfied=false`；阶段报告/静态预检/历史示例不等于完整验收。
 - 机器校验只核对材料自洽与证据路径存在性；真实模块运行、接口测试、UI 对比、流程实测、可用性走查、风险评估、模型评估、公开 PR 审核与人工签认仍由项目责任方独立完成。

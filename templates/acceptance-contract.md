@@ -142,4 +142,4 @@
 | O09 需要人类优化建议 | 原因、建议、待确认决定；不虚构人类意见 |
 | O10 工程围栏优化 patch 补丁与公开仓 PR | 发现→脱敏最小反例/回归用例→改规则/模板/检查器→复验→patch+公开 PR（含 fork）→审核状态/版本/吸收；私有内容绝不外传 |
 
-> 正式验收 `require_acceptance=true` 时必须同时选择并通过 `delivery`；选择 `backend` 时还必须同时选择并通过 `api_latency`。
+> 正式验收（`require_acceptance=true` 或命令行 `--require-acceptance`）时必须同时选择并通过 `delivery`；选择 `backend` 时还必须同时选择并通过 `api_latency`。预检可退出 `0` 但 `acceptance_satisfied=false`，未要求的 `*_satisfied=false`；正式验收不得靠省略字段降级。

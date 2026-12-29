@@ -9,5 +9,5 @@
   "require_acceptance": false,
   "decision": "verification/lane-a/slice-1/QUALITY_GATE_DECISION.json",
   "expected_head": "0123456789abcdef0123456789abcdef01234567",
-  "notes": "示例：显式声明只跑 pc；不是生产证据。正式验收 require_acceptance=true 时还必须同时选择并通过 delivery（O01–O10），选择 backend 时还必须同时选择并通过 api_latency（API-3S）"
+  "notes": "示例：显式声明只跑 pc；不是生产证据。正式验收设 require_acceptance=true 或传 --require-acceptance 时还必须同时选择并通过 delivery（O01–O10），选择 backend 时还必须同时选择并通过 api_latency（API-3S）；预检不声称 acceptance_satisfied"
 }

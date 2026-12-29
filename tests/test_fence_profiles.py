@@ -454,6 +454,111 @@ class FenceProfilesTests(unittest.TestCase):
         self.assertEqual(by_name["performance"]["acceptance_status"], "accepted")
         self.assertEqual(by_name["delivery"]["acceptance_status"], "accepted")
 
+    def test_performance_only_omitted_require_acceptance_is_preflight_not_satisfied(self):
+        make_profile(
+            self.tool_root, "performance", status="pass", checked=5,
+            extra={"actual_conclusion": "pass", "expected_conclusion": "pass"},
+        )
+        for manifest in (
+            {"schema_version": 1, "profiles": ["performance"]},
+            {"schema_version": 1, "profiles": ["performance"], "require_acceptance": False},
+        ):
+            with self.subTest(manifest=manifest):
+                write_manifest(self.target_root, manifest)
+                code, data, out, err = run_runner(self.tool_root, self.target_root)
+                self.assertEqual(code, 0, out + err)
+                self.assertEqual(data["status"], "pass")
+                self.assertFalse(data["acceptance_required"])
+                self.assertFalse(data["acceptance_satisfied"])
+                self.assertFalse(data["api_latency_required"])
+                self.assertFalse(data["api_latency_satisfied"])
+                self.assertFalse(data["delivery_required"])
+                self.assertFalse(data["delivery_satisfied"])
+                self.assertEqual(data["profiles"][0]["acceptance_status"], "accepted")
+                self.assertTrue(data["profiles"][0]["acceptance_ok"])
+                self.assertTrue(any("仅执行预检" in w and "acceptance_satisfied=false" in w for w in data["warnings"]))
+
+    def test_performance_backend_without_api_latency_omitted_require_acceptance_not_satisfied(self):
+        make_profile(
+            self.tool_root, "performance", status="pass", checked=5,
+            extra={"actual_conclusion": "pass", "expected_conclusion": "pass"},
+        )
+        make_profile(self.tool_root, "backend", status="pass", checked=9)
+        write_manifest(self.target_root, {"schema_version": 1, "profiles": ["performance", "backend"]})
+        code, data, out, err = run_runner(self.tool_root, self.target_root)
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(data["status"], "pass")
+        self.assertFalse(data["acceptance_required"])
+        self.assertFalse(data["acceptance_satisfied"])
+        self.assertFalse(data["api_latency_required"])
+        self.assertFalse(data["api_latency_satisfied"])
+        self.assertFalse(data["delivery_required"])
+        self.assertFalse(data["delivery_satisfied"])
+        by_name = {p["profile"]: p for p in data["profiles"]}
+        self.assertEqual(by_name["performance"]["acceptance_status"], "accepted")
+        self.assertTrue(by_name["performance"]["acceptance_ok"])
+        self.assertTrue(any("非接口验收" in w for w in data["warnings"]))
+
+    def test_require_acceptance_cli_flag_prevents_omitted_field_downgrade(self):
+        make_profile(
+            self.tool_root, "performance", status="pass", checked=5,
+            extra={"actual_conclusion": "pass", "expected_conclusion": "pass"},
+        )
+        for manifest in (
+            {"schema_version": 1, "profiles": ["performance"]},
+            {"schema_version": 1, "profiles": ["performance"], "require_acceptance": False},
+        ):
+            with self.subTest(manifest=manifest):
+                write_manifest(self.target_root, manifest)
+                code, data, out, err = run_runner(
+                    self.tool_root, self.target_root, "--require-acceptance",
+                )
+                self.assertEqual(code, 1, out + err)
+                self.assertEqual(data["status"], "fail")
+                self.assertTrue(data["acceptance_required"])
+                self.assertTrue(data["delivery_required"])
+                self.assertFalse(data["delivery_satisfied"])
+                self.assertFalse(data["acceptance_satisfied"])
+                self.assertIn("E_DELIVERY_REQUIRED", {e["code"] for e in data["errors"]})
+                self.assertTrue(any("--require-acceptance" in w for w in data["warnings"]))
+
+    def test_require_acceptance_cli_flag_formal_positive_with_omitted_field(self):
+        copy_tree_contents(REPO_ROOT / "examples" / "all-profiles", self.target_root)
+        manifest_path = self.target_root / "fence-profiles.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest.pop("require_acceptance", None)
+        write_manifest(self.target_root, manifest)
+        code, data, out, err = run_runner(REPO_ROOT, self.target_root, "--require-acceptance")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(data["status"], "pass")
+        self.assertTrue(data["acceptance_required"])
+        self.assertTrue(data["acceptance_satisfied"])
+        self.assertTrue(data["api_latency_required"])
+        self.assertTrue(data["api_latency_satisfied"])
+        self.assertTrue(data["delivery_required"])
+        self.assertTrue(data["delivery_satisfied"])
+
+    def test_require_acceptance_cli_flag_formal_negative_missing_api_latency_and_delivery(self):
+        copy_tree_contents(REPO_ROOT / "examples" / "all-profiles", self.target_root)
+        manifest_path = self.target_root / "fence-profiles.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest.pop("require_acceptance", None)
+        manifest["profiles"] = ["performance", "backend"]
+        manifest["profile_roots"] = {"performance": ".", "backend": "backend"}
+        write_manifest(self.target_root, manifest)
+        code, data, out, err = run_runner(REPO_ROOT, self.target_root, "--require-acceptance")
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(data["status"], "fail")
+        self.assertTrue(data["acceptance_required"])
+        self.assertTrue(data["api_latency_required"])
+        self.assertFalse(data["api_latency_satisfied"])
+        self.assertTrue(data["delivery_required"])
+        self.assertFalse(data["delivery_satisfied"])
+        self.assertFalse(data["acceptance_satisfied"])
+        codes = {e["code"] for e in data["errors"]}
+        self.assertIn("E_API_LATENCY_REQUIRED", codes)
+        self.assertIn("E_DELIVERY_REQUIRED", codes)
+
     def test_require_acceptance_without_conclusion_profile_rejected(self):
         make_profile(self.tool_root, "miniapp", status="pass", checked=5)
         write_manifest(self.target_root, {

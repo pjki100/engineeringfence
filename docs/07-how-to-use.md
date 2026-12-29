@@ -22,7 +22,7 @@
 
 ### 1.3 每波进行中
 
-- 收到 worker 交付后，先跑/复核 `python3 tools/fence_gate.py --root . --decision <path>`（只看材料）；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json`；退出码非 0 直接打回；退出码 0 只表示材料/必跑项通过，仍按 8 条清单全量审核报告与证据。
+- 收到 worker 交付后，先跑/复核 `python3 tools/fence_gate.py --root . --decision <path>`（只看材料）；项目声明必跑 profile 时正式验收再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`；退出码非 0 直接打回；退出码 0 只表示材料/必跑项通过，仍按 8 条清单全量审核报告与证据。
 - 不信任 owner 摘要；抽查原始截图 / JSON / 回读 / 构建日志。
 - 有缺陷时写缺陷清单（`defect_id`、卡片 / 用例、清单项、级别、问题、期望、实际、所需证据、负责人、状态），打回协调者 / owner。
 - 需要人类决策的事项按 [`docs/03-three-gates.md`](./03-three-gates.md) 第 4.5 节升级，写清已尝试 / 缺什么 / 需要人做什么。
@@ -71,8 +71,8 @@
 1. 逐条自检 D1–D15，写入 `QUALITY_GATE_REPORT.md`；结论列用 `通过 / 不通过`，证据列写实际核对内容。
 2. 跑交付质量门：验收合同（含目标+信号源+阈值+频率、非目标与必要边界）→ 交付物清单（RUN / RESULT / VISUAL / DOC / MODEL / PACKAGE）→ 三路审查 → 问题分级 → 修复-复审 → 门控结论。
 3. 先提交被测代码得到被测 head；再产出并提交 `QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json` + `decision-log.tsv` + `handoff.md` + 证据，引用被测 head（不要填报告提交自身 SHA）。
-4. 跑 D11 语言后门扫描、硬约束检查（若项目定义）与 `python3 tools/fence_gate.py --root . --decision <path>`；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json`；退出码非 0 先修复；退出码 0 只表示材料/必跑项通过，不等于业务验收。
-5. 按 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 完成 O01–O10 交付输出索引（`delivery-outputs.json` + 项目内证据）：O01 可运行模块、O02 接口测试报告（适用性能方案优先/3s 兜底）、O03 UI 对比、O04 流程验证、O05 可用性、O06 风险、O07 模型信任曲线、O08 RSI 建议、O09 需人类优化建议、O10 上游回馈 patch/PR；未测/模拟/不适用（说明理由）/失败/通过分列，不能漏项、空模板或自填 pass。正式验收 `require_acceptance=true` 时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
+4. 跑 D11 语言后门扫描、硬约束检查（若项目定义）与 `python3 tools/fence_gate.py --root . --decision <path>`；项目声明必跑 profile 时正式验收再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`；退出码非 0 先修复；退出码 0 只表示材料/必跑项通过，不等于业务验收。
+5. 按 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 完成 O01–O10 交付输出索引（`delivery-outputs.json` + 项目内证据）：O01 可运行模块、O02 接口测试报告（适用性能方案优先/3s 兜底）、O03 UI 对比、O04 流程验证、O05 可用性、O06 风险、O07 模型信任曲线、O08 RSI 建议、O09 需人类优化建议、O10 上游回馈 patch/PR；未测/模拟/不适用（说明理由）/失败/通过分列，不能漏项、空模板或自填 pass。正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；预检 `acceptance_satisfied=false`、未要求的 `*_satisfied=false`。
 6. 任一 BLOCKER、acceptance 下 MAJOR>0、handoff 下 MAJOR>2 或缺授权/owner+修复计划、必需项被阻断或 N/A → `pass=false`，不得提交人类验收。
 7. 每个缺陷 / 重复纠正登记到 `lessons-ledger.tsv` 并选择固化落点；`verified` 须有验证人/证据且落 ①/②；报告 §7.1 给可复用 verify 正常+故意失败样例。
 
@@ -159,7 +159,7 @@
 3. **决策日志**：用 [`templates/decision-log.tsv`](../templates/decision-log.tsv) 记录关键决策（范围取舍、模拟开关、BLOCKED 处置、修复方案、固化落点）。
 4. **审核清单**：负责人按 8 条清单全量审核，有缺陷写缺陷单打回，复审从零开始。
 5. **台账**：用 [`templates/lessons-ledger.tsv`](../templates/lessons-ledger.tsv) 记录每次缺陷 / 纠正与固化落点，园丁每周复核。
-6. **机器校验**：交付前跑 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`（只看材料）；项目声明必跑 profile 时再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json`；退出码 0 仅表示材料/必跑项通过，仍须人工审核；1/2/3 按输出修复或补齐。
+6. **机器校验**：交付前跑 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`（只看材料）；项目声明必跑 profile 时正式验收再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json`；退出码 0 仅表示材料/必跑项通过，仍须人工审核；1/2/3 按输出修复或补齐。
 
 跑通一轮后，再补：硬约束 CI、验证 CLI、feature map、skill eval、视觉复审、自动化巡检。
 
@@ -226,7 +226,7 @@
 `fence_gate.py` 只看材料，不执行必跑项；`fence_profiles.py` 读取项目显式 `fence-profiles.json`（可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录），只运行工具仓固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/check.py`，配置了 `decision` 时同时运行材料门。两个入口都只读离线、不执行目标项目脚本；退出码 0 都不代表业务验收/生产通过，`production_acceptance` / `business_acceptance` 固定 `not_determined`。
 
 **Q21：`profiles/` 现在有哪些模块？**
-六个正式模块均已集成：`backend`（RuoYi 风格 Java / Mapper XML / 建表迁移静态检查；SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则）、`pc`（Vue 3 + TypeScript 静态检查，支持 `--baseline` 冻结存量）、`miniapp`（uni-app → mp-weixin 静态检查；并行模式见其 README）、`performance`（性能预算 + 结果离线门禁，不发流量）、`api_latency`（API-3S 后端接口性能硬门：适用性能方案优先、3s 兜底、逐接口人类授权、中文逐接口报告）、`delivery`（O01–O10 通用工程交付输出清单，非 D16，不改 D1–D15）。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；六 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；空 `profiles` 返回 `not_applicable`（退出 3），不能记为通过。`require_acceptance=true` 时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；`require_acceptance=false` 时 `backend` 仅代码静态预检并警告“非接口验收”。
+六个正式模块均已集成：`backend`（RuoYi 风格 Java / Mapper XML / 建表迁移静态检查；SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则）、`pc`（Vue 3 + TypeScript 静态检查，支持 `--baseline` 冻结存量）、`miniapp`（uni-app → mp-weixin 静态检查；并行模式见其 README）、`performance`（性能预算 + 结果离线门禁，不发流量）、`api_latency`（API-3S 后端接口性能硬门：适用性能方案优先、3s 兜底、逐接口人类授权、中文逐接口报告）、`delivery`（O01–O10 通用工程交付输出清单，非 D16，不改 D1–D15）。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；六 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；空 `profiles` 返回 `not_applicable`（退出 3），不能记为通过。正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；预检（未开启正式验收）可退出 0 并保留单 profile 详情，但 `acceptance_satisfied=false`、未要求的 `*_satisfied=false`，`backend` 仅代码静态预检并警告“非接口验收”；正式验收不得靠省略字段降级。
 
 **Q22：性能模块退出 0 / `status=pass` 是不是就验收通过了？**
-不是。`baseline` 模式会返回 `status=pass`、`actual_conclusion=baseline_established`，这只是建立基线、可运行，不是验收。项目硬门要求验收时在 `fence-profiles.json` 设 `require_acceptance: true`；此时只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（对应 `plan.mode=acceptance`、明确 acceptance 预算/阈值与达标结果），baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。同时 `require_acceptance=true` 还必须选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须选择并通过 `api_latency`（API-3S）。未设 `require_acceptance` 时 baseline 可作可运行通过，但 `acceptance_satisfied=false` 并输出警告，仍不得当作验收。详见 [`docs/performance-testing.md`](./performance-testing.md)、[`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`docs/08-profile-entry.md`](./08-profile-entry.md) 第 4.2 节。
+不是。`baseline` 模式会返回 `status=pass`、`actual_conclusion=baseline_established`，这只是建立基线、可运行，不是验收。项目硬门要求验收时在 `fence-profiles.json` 设 `require_acceptance: true` 或命令行传 `--require-acceptance`；此时只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（对应 `plan.mode=acceptance`、明确 acceptance 预算/阈值与达标结果），baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。同时正式验收还必须选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须选择并通过 `api_latency`（API-3S）。预检（未开启正式验收）时 baseline 可作可运行通过，但 `acceptance_satisfied=false`、未要求的 `*_satisfied=false` 并输出警告，仍不得当作验收；正式验收不得靠省略字段降级。详见 [`docs/performance-testing.md`](./performance-testing.md)、[`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`docs/08-profile-entry.md`](./08-profile-entry.md) 第 4.2 节。

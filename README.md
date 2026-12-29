@@ -80,7 +80,7 @@
 1. 打开 [`fence-diagram.html`](./fence-diagram.html) 看全景（6 个页签：围栏全景 / 自循环 / 信任曲线 / 约束分层 / 多智能体与工具 / 规范与门禁入口；第六页签含 API-3S 与 O01–O10）。
 2. 读 [`docs/01-constraint-layers.md`](./docs/01-constraint-layers.md) 和 [`docs/02-trust-curve.md`](./docs/02-trust-curve.md)，判断你的团队现在处于哪个信任阶段。
 3. 把 [`templates/`](./templates/) 和 [`tools/fence_gate.py`](./tools/fence_gate.py) 复制进你的项目，先启用最小闭环：**验收合同 + 门控报告 + 门控决策 JSON + 决策日志 + handoff + ownership.tsv + lessons-ledger**；需要项目规范 / 性能 / 接口性能 / 交付输出清单等必跑项时，再按 [`docs/08-profile-entry.md`](./docs/08-profile-entry.md) 配置 `fence-profiles.json` 与可信 `profiles/<name>/`，并按 [`docs/09-delivery-outputs.md`](./docs/09-delivery-outputs.md) 落实 O01–O10。
-4. 按 [`docs/07-how-to-use.md`](./docs/07-how-to-use.md) 的「新项目 7 步接入」逐项配置；交付前运行 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`（只看材料），或 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --decision <path> --json`（必跑项 + 材料门）。
+4. 按 [`docs/07-how-to-use.md`](./docs/07-how-to-use.md) 的「新项目 7 步接入」逐项配置；交付前运行 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`（只看材料），或正式验收运行 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`（必跑项 + 材料门）。
 5. 第一波只开 2–3 个 worker，按三道闸跑通一轮，再按信任阶梯决定是否放量。
 
 ## 最小可运行校验（fence_gate.py）
@@ -107,21 +107,22 @@ python3 tools/fence_gate.py --root . \
 # 只看材料（不执行必跑项）
 python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json
 
-# 只跑项目显式声明的必跑 profile
+# 只跑项目显式声明的必跑 profile（预检；未开启正式验收时 acceptance_satisfied=false，未要求的 *_satisfied=false）
 python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --json
 
-# 必跑 profile + 材料门（一键；manifest 内写 decision 时可省略 --decision）
-python3 tools/fence_profiles.py --root . --manifest fence-profiles.json \
+# 正式验收 + 材料门（显式 --require-acceptance；不能靠省略 manifest 字段降级；manifest 内写 decision 时可省略 --decision）
+python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance \
   --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --expected-head <被测 head> --json
 ```
 
 - 选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；空 `profiles` 返回 `not_applicable`（退出 `3`），不能记为通过。
+- `--require-acceptance` 强制正式验收（覆盖 manifest `require_acceptance: false` 或省略）；预检退出 `0` 只表示所选 profile 预检通过，`acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied` 也为 `false`，但保留单 profile 的 `acceptance_ok` / `acceptance_status` 真实详情。需要完整验收必须显式开启（建议 manifest `require_acceptance: true` 且命令行带 `--require-acceptance`）。
 - `profile_roots` 可选，键必须是已选中的 profile，值必须是 `--root` 内的相对目录（拒绝绝对路径、盘符、UNC、`..` 与符号链接逃逸）；未指定时默认 `.`。`examples/all-profiles/` 提供六 profile 合成示例（复制到工具仓之外运行）。
-- `backend` 是 RuoYi 风格 Java / Mapper XML / 建表迁移静态检查：SQL 只放 Mapper XML 是更严约束；历史表/非 MySQL 方言不强行套新库 DDL 规则（`--db-mode legacy` 或自动跳过，非 MySQL 方言在 `rules_skipped` 说明）；静态 findings 是待核查线索，不替代运行、数据库或人工验收。选择 `backend` 且 `require_acceptance=true` 时必须同时选择并通过 `api_latency` 与 `delivery`；`require_acceptance=false` 时仅代码静态预检，统一入口明确警告“非接口验收”。
+- `backend` 是 RuoYi 风格 Java / Mapper XML / 建表迁移静态检查：SQL 只放 Mapper XML 是更严约束；历史表/非 MySQL 方言不强行套新库 DDL 规则（`--db-mode legacy` 或自动跳过，非 MySQL 方言在 `rules_skipped` 说明）；静态 findings 是待核查线索，不替代运行、数据库或人工验收。选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `api_latency` 与 `delivery`；预检（未开启正式验收）时仅代码静态预检，统一入口明确警告“非接口验收”且 `acceptance_satisfied=false`。
 - `pc` 是 Vue 3 + TypeScript PC 前端静态检查（API 分层、组件、权限、性能与安全等 14 条硬规则）；支持 `--baseline` 冻结识别后的存量债务，但 baseline 只是迁移工具，不把新增违规写入 baseline，也不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。
-- `performance` 目录是预算 + 结果，不是发流量；`baseline_established` 仅建立基线、可运行，**不是验收**。项目硬门要求验收时在 manifest 设 `require_acceptance: true`，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（明确 acceptance 预算 + 达标结果）；baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。
-- `api_latency` 是 API-3S 后端接口性能硬门：先按已生效、可核对且适用的性能测试方案（范围/阈值/比较符/统计口径/条件，更严或更宽均照办），方案未规定响应时间且无人类逐接口授权时才按单次端到端 ≤3000ms；超时/HTTP 非 2xx/业务失败/漏测/待核实/例外分列，原始失败保留；逐接口中文报告。选择 `backend` 且 `require_acceptance=true` 时必须同时选择并通过。
-- `delivery` 是 O01–O10 通用工程交付输出清单（非 D16，不改 D1–D15）：核对索引结构、状态分列、证据路径、独立审核与 O10 上游回馈 patch/PR 索引；`require_acceptance=true` 时必须同时选择并通过。O10 未授权公开只制本地 patch 并诚实标待提交，不是完成；PR 发出即可记录为 `open`，不需要假装已合并；无须把 PR 编号预先写进待开 PR 的代码。
+- `performance` 目录是预算 + 结果，不是发流量；`baseline_established` 仅建立基线、可运行，**不是验收**。项目硬门要求验收时在 manifest 设 `require_acceptance: true` 或传 `--require-acceptance`，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（明确 acceptance 预算 + 达标结果）；baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。
+- `api_latency` 是 API-3S 后端接口性能硬门：先按已生效、可核对且适用的性能测试方案（范围/阈值/比较符/统计口径/条件，更严或更宽均照办），方案未规定响应时间且无人类逐接口授权时才按单次端到端 ≤3000ms；超时/HTTP 非 2xx/业务失败/漏测/待核实/例外分列，原始失败保留；逐接口中文报告。选择 `backend` 且正式验收时必须同时选择并通过。
+- `delivery` 是 O01–O10 通用工程交付输出清单（非 D16，不改 D1–D15）：核对索引结构、状态分列、证据路径、独立审核与 O10 上游回馈 patch/PR 索引；正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过。O10 未授权公开只制本地 patch 并诚实标待提交，不是完成；PR 发出即可记录为 `open`，不需要假装已合并；无须把 PR 编号预先写进待开 PR 的代码。
 - `miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积，真实包体需构建后用 `--dist` 复测。并行模式见 [`profiles/miniapp/README.md`](./profiles/miniapp/README.md) 第 1.1 节。
 - 六个正式模块均已集成：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`；模块自身测试与统一入口回归见 `tests/` 与各模块 `test_check.py`。
 - 输出固定 `production_acceptance: not_determined`；详见 [`docs/08-profile-entry.md`](./docs/08-profile-entry.md)、[`docs/performance-testing.md`](./docs/performance-testing.md) 与 [`docs/09-delivery-outputs.md`](./docs/09-delivery-outputs.md)。
