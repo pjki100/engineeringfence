@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "project": "synthetic-flow-demo",
+  "flows": [
+    {
+      "id": "login",
+      "title": "登录后进入工作台",
+      "required": true,
+      "preconditions": [
+        "测试服务已启动",
+        "合成测试账号可用"
+      ],
+      "steps": [
+        {
+          "id": "open-login",
+          "action": "打开登录页",
+          "expected": "显示登录表单"
+        },
+        {
+          "id": "submit-login",
+          "action": "输入合成凭据并提交",
+          "expected": "跳转到工作台首页",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "orders-list",
+      "title": "订单列表查询",
+      "required": true,
+      "preconditions": [
+        "已登录",
+        "存在 2 条合成订单"
+      ],
+      "steps": [
+        {
+          "id": "open-orders",
+          "action": "打开订单列表",
+          "expected": "显示订单列表与分页"
+        },
+        {
+          "id": "verify-row",
+          "action": "核对首行字段",
+          "expected": "编号、状态、金额与合成预期一致"
+        }
+      ]
+    }
+  ]
+}

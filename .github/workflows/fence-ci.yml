@@ -37,7 +37,7 @@ jobs:
 
       - name: Profile tests
         run: |
-          for profile in backend pc miniapp performance api_latency delivery; do
+          for profile in backend pc miniapp performance api_latency delivery ui_compare flow_verify; do
             echo "::group::profile $profile"
             (cd "profiles/$profile" && python -m unittest -v test_check)
             echo "::endgroup::"

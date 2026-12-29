@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "project": "synthetic-ui-demo-negative",
+  "cases": [
+    {
+      "id": "dimension-mismatch",
+      "title": "尺寸不一致",
+      "reference": "ui-compare/reference/size.png",
+      "actual": "ui-compare/actual/size.png",
+      "state": "首页 / 默认",
+      "viewport": "1440x900",
+      "max_diff_ratio": 0.5
+    },
+    {
+      "id": "diff-exceeded",
+      "title": "像素差异超阈值",
+      "reference": "ui-compare/reference/diff.png",
+      "actual": "ui-compare/actual/diff.png",
+      "state": "订单列表 / 默认",
+      "viewport": "1440x900",
+      "max_diff_ratio": 0.001
+    },
+    {
+      "id": "missing-state",
+      "title": "缺少 state",
+      "reference": "ui-compare/reference/same.png",
+      "actual": "ui-compare/actual/same.png",
+      "viewport": "1440x900",
+      "max_diff_ratio": 0.0
+    },
+    {
+      "id": "missing-actual",
+      "title": "缺少 actual 图片",
+      "reference": "ui-compare/reference/same.png",
+      "actual": "ui-compare/actual/not-found.png",
+      "state": "首页 / 默认",
+      "viewport": "1440x900",
+      "max_diff_ratio": 0.0
+    },
+    {
+      "id": "fake-approval",
+      "title": "伪批准：缺少签认人",
+      "reference": "ui-compare/reference/diff.png",
+      "actual": "ui-compare/actual/diff.png",
+      "state": "订单列表 / 默认",
+      "viewport": "1440x900",
+      "max_diff_ratio": 0.001,
+      "approved_differences": [
+        {
+          "id": "AD-BAD",
+          "region": [
+            10,
+            10,
+            4,
+            4
+          ],
+          "reason": "未签认的占位理由",
+          "approved_by": "",
+          "approved_at": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "id": "declared-contradiction",
+      "title": "声明结果与实测矛盾",
+      "reference": "ui-compare/reference/diff.png",
+      "actual": "ui-compare/actual/diff.png",
+      "state": "订单列表 / 默认",
+      "viewport": "1440x900",
+      "max_diff_ratio": 0.001,
+      "declared_result": "pass"
+    },
+    {
+      "id": "missing-threshold",
+      "title": "缺少显式阈值",
+      "reference": "ui-compare/reference/same.png",
+      "actual": "ui-compare/actual/same.png",
+      "state": "首页 / 默认",
+      "viewport": "1440x900"
+    }
+  ]
+}

@@ -2,6 +2,25 @@
 
 > 面向三类读者：团队负责人 / Captain、Worker（实现 / 验证）、审核者 / 独立验证。先读 [`docs/02-trust-curve.md`](./02-trust-curve.md) 判断团队所处阶段，再按角色取用。
 
+## 0. 默认一键用法：`$efe` 自动流水线
+
+安装插件（Capy 安装后输入 `$efe`；或 `npx skills add pjki100/engineeringfence`）后，直接调用 `$efe` 即按默认模式自动执行完整流程，无需额外参数：
+
+1. 识别项目根、技术栈与适用 profiles（八项：`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`）。
+2. 生成或校验 `fence-profiles.json`（已有则校验、不覆盖；没有则生成到 `efe-output/fence-profiles.json` 待复核）。
+3. 运行可用检查（静态/行为/API-3S/performance/ui_compare/flow_verify/delivery 与材料门）；确定性部分可用：
+
+   ```bash
+   python3 tools/efe_run.py --root <项目根> --out efe-output [--require-acceptance] [--json]
+   ```
+
+4. 生成 O01–O10 交付输出与证据索引、质量门报告/决策草稿（恒 `pass=false`）与 `pending-human.md`。
+5. 在授权范围内运行项目已有、可安全只读/本地的测试命令（typecheck/lint/单测/build/浏览器回归等）；`efe_run.py` 本身**不执行目标项目命令**。
+6. 对可逆静态问题自动修复并重跑；遇到失败/缺测/缺证/凭据/真实外部系统/不可逆动作/合并发布时停在 `BLOCKED`，输出明确原因、已尝试步骤与需要人做什么。
+7. 汇总输出物到 `efe-output/`：`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`、`pending-human.md`。
+
+边界：自动完成 ≠ 自动审批；不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出分列已通过、失败、未测、模拟、待人工；`production_acceptance` 固定 `not_determined`。手动步骤见 §4 与 §5。
+
 ## 1. 给团队负责人 / Captain
 
 ### 1.1 你的职责
@@ -129,7 +148,7 @@
 - 按 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md) 定义 `build / test / check / run / shot / layout / viewport / assert / report` 命令、输入、输出、退出码与证据路径。
 - 把现有一次性脚本收敛到 CLI；CLI 自身也要有 eval（正例 / 负例 / 工具阻塞 / 硬约束红 / 零断言 / 脱敏）；每个可复用 verify 步骤同时给正常样例与故意失败样例，记录实际运行 / 观察 / 失败输出。
 - 用 `feature-map.tsv` 登记范围内功能、入口、源码、证据、用例、owner；新增功能先登记再写用例 / 代码 / 证据。
-- 项目规范 / 性能 / 接口性能 / 交付输出清单等必跑项统一走 `tools/fence_profiles.py`：项目在 `fence-profiles.json` 显式声明适用清单，固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/`，每个目录含 `check.py`、`test_check.py`、`README.md`；只读离线，不执行目标项目命令或脚本，工具仓与被扫根分离；多模块项目可用可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；选中后缺包 / 未跑 / 空扫 / 失败 / 不适用 / 异常 / 声明与结果矛盾均非零；`performance` 是预算 + 结果，不是发流量，`baseline_established` 仅建立基线、不是验收；项目硬门要求验收时在 manifest 设 `require_acceptance: true`，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（明确 acceptance 预算 + 达标结果），且必须同时选择并通过 `delivery`（O01–O10），选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）；`require_acceptance=false` 时 `backend` 仅代码静态预检，统一入口警告“非接口验收”。`api_latency` 按适用性能方案优先、3s 兜底、逐接口人类授权与中文报告；`delivery` 核对 O01–O10 状态分列、证据、独立审核与 O10 上游回馈。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积；并行模式见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md) 第 1.1 节。`backend` 的 SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。六个正式模块均已集成；六 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，O01–O10 契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
+- 项目规范 / 性能 / 接口性能 / 交付输出清单等必跑项统一走 `tools/fence_profiles.py`：项目在 `fence-profiles.json` 显式声明适用清单，固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery,ui_compare,flow_verify}/`，每个目录含 `check.py`、`test_check.py`、`README.md`；只读离线，不执行目标项目命令或脚本，工具仓与被扫根分离；多模块项目可用可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；选中后缺包 / 未跑 / 空扫 / 失败 / 不适用 / 异常 / 声明与结果矛盾均非零；`performance` 是预算 + 结果，不是发流量，`baseline_established` 仅建立基线、不是验收；项目硬门要求验收时在 manifest 设 `require_acceptance: true`，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（明确 acceptance 预算 + 达标结果），且必须同时选择并通过 `delivery`（O01–O10），选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）；`require_acceptance=false` 时 `backend` 仅代码静态预检，统一入口警告“非接口验收”。`api_latency` 按适用性能方案优先、3s 兜底、逐接口人类授权与中文报告；`delivery` 核对 O01–O10 状态分列、证据、独立审核与 O10 上游回馈。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积；并行模式见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md) 第 1.1 节。`backend` 的 SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。`ui_compare`（O03）做真实 PNG 像素差异/显式阈值/签认差异门禁，`flow_verify`（O04）做流程计划/结果/证据/hash 一致性与失败缺测模拟门禁；二者不启动浏览器、不执行目标项目代码。八个正式模块均已集成；八 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，O01–O10 契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
 
 ### 第 5 步：配审核清单 + 视觉复审
 
@@ -223,10 +242,10 @@
 默认 `strict` 下，必需项（BLOCKER、MAJOR、覆盖率、构建/单测、写集/事务/回读、DELETE 白名单、模拟标记、脱敏、硬约束、feature map 覆盖）不得以 `N/A` 作为通过；条件项 `N/A` 须在证据列写明范围/理由；`100%` / `10/10` 按数值解析，不能用字符串包含（如 `1100%` 或「未达 100%」不算通过）。例外：decision `applicability` 与验收合同 §2.4 显式一致声明 `no_database_frontend`（无数据库纯前端）时，写集/事务/回读、DELETE 白名单、模拟标记、硬约束 HC-01～HC-14 可填 `N/A`；声明 `generic`（通用模块）时，硬约束 HC-01～HC-14 可填 `N/A`；未声明或声明不一致仍拒绝。详见 [`docs/08-profile-entry.md`](./08-profile-entry.md) 第 5 节。
 
 **Q20：`fence_gate.py` 和 `fence_profiles.py` 该跑哪个？**
-`fence_gate.py` 只看材料，不执行必跑项；`fence_profiles.py` 读取项目显式 `fence-profiles.json`（可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录），只运行工具仓固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/check.py`，配置了 `decision` 时同时运行材料门。两个入口都只读离线、不执行目标项目脚本；退出码 0 都不代表业务验收/生产通过，`production_acceptance` / `business_acceptance` 固定 `not_determined`。
+`fence_gate.py` 只看材料，不执行必跑项；`fence_profiles.py` 读取项目显式 `fence-profiles.json`（可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录），只运行工具仓固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery,ui_compare,flow_verify}/check.py`，配置了 `decision` 时同时运行材料门。两个入口都只读离线、不执行目标项目脚本；退出码 0 都不代表业务验收/生产通过，`production_acceptance` / `business_acceptance` 固定 `not_determined`。
 
 **Q21：`profiles/` 现在有哪些模块？**
-六个正式模块均已集成：`backend`（RuoYi 风格 Java / Mapper XML / 建表迁移静态检查；SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则）、`pc`（Vue 3 + TypeScript 静态检查，支持 `--baseline` 冻结存量）、`miniapp`（uni-app → mp-weixin 静态检查；并行模式见其 README）、`performance`（性能预算 + 结果离线门禁，不发流量）、`api_latency`（API-3S 后端接口性能硬门：适用性能方案优先、3s 兜底、逐接口人类授权、中文逐接口报告）、`delivery`（O01–O10 通用工程交付输出清单，非 D16，不改 D1–D15）。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；六 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；空 `profiles` 返回 `not_applicable`（退出 3），不能记为通过。正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；预检（未开启正式验收）可退出 0 并保留单 profile 详情，但 `acceptance_satisfied=false`、未要求的 `*_satisfied=false`，`backend` 仅代码静态预检并警告“非接口验收”；正式验收不得靠省略字段降级。
+八个正式模块均已集成：`backend`（RuoYi 风格 Java / Mapper XML / 建表迁移静态检查；SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则）、`pc`（Vue 3 + TypeScript 静态检查，支持 `--baseline` 冻结存量）、`miniapp`（uni-app → mp-weixin 静态检查；并行模式见其 README）、`performance`（性能预算 + 结果离线门禁，不发流量）、`api_latency`（API-3S 后端接口性能硬门：适用性能方案优先、3s 兜底、逐接口人类授权、中文逐接口报告）、`delivery`（O01–O10 通用工程交付输出清单，非 D16，不改 D1–D15）、`ui_compare`（UI 对比像素门禁/O03，退出 0/1/2）、`flow_verify`（流程验证证据门禁/O04，退出 0/1/2）。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；八 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；空 `profiles` 返回 `not_applicable`（退出 3），不能记为通过。正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；预检（未开启正式验收）可退出 0 并保留单 profile 详情，但 `acceptance_satisfied=false`、未要求的 `*_satisfied=false`，`backend` 仅代码静态预检并警告“非接口验收”；正式验收不得靠省略字段降级。
 
 **Q22：性能模块退出 0 / `status=pass` 是不是就验收通过了？**
 不是。`baseline` 模式会返回 `status=pass`、`actual_conclusion=baseline_established`，这只是建立基线、可运行，不是验收。项目硬门要求验收时在 `fence-profiles.json` 设 `require_acceptance: true` 或命令行传 `--require-acceptance`；此时只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（对应 `plan.mode=acceptance`、明确 acceptance 预算/阈值与达标结果），baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。同时正式验收还必须选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须选择并通过 `api_latency`（API-3S）。预检（未开启正式验收）时 baseline 可作可运行通过，但 `acceptance_satisfied=false`、未要求的 `*_satisfied=false` 并输出警告，仍不得当作验收；正式验收不得靠省略字段降级。详见 [`docs/performance-testing.md`](./performance-testing.md)、[`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`docs/08-profile-entry.md`](./08-profile-entry.md) 第 4.2 节。

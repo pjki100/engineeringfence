@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "project": "synthetic-flow-demo-negative",
+  "flows": [
+    {
+      "id": "checkout",
+      "title": "下单支付主流程",
+      "required": true,
+      "preconditions": [
+        "已登录",
+        "购物车有 1 件合成商品"
+      ],
+      "steps": [
+        {
+          "id": "cart",
+          "action": "打开购物车",
+          "expected": "显示购物车与商品"
+        },
+        {
+          "id": "submit",
+          "action": "提交订单",
+          "expected": "生成订单号"
+        },
+        {
+          "id": "pay",
+          "action": "发起支付",
+          "expected": "支付状态变为已支付"
+        },
+        {
+          "id": "receipt",
+          "action": "查看回执",
+          "expected": "显示支付回执"
+        },
+        {
+          "id": "confirm",
+          "action": "确认订单状态",
+          "expected": "订单状态为已支付"
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "title": "短信通知（模拟）",
+      "required": true,
+      "preconditions": [
+        "已配置模拟短信通道"
+      ],
+      "steps": [
+        {
+          "id": "send-sms",
+          "action": "发送通知短信",
+          "expected": "返回发送成功"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "订单搜索（非 required）",
+      "required": false,
+      "preconditions": [
+        "已登录"
+      ],
+      "steps": [
+        {
+          "id": "query",
+          "action": "执行搜索",
+          "expected": "返回结果列表"
+        },
+        {
+          "id": "filter",
+          "action": "按状态筛选",
+          "expected": "筛选结果正确"
+        },
+        {
+          "id": "export",
+          "action": "导出结果",
+          "expected": "生成导出文件"
+        }
+      ]
+    }
+  ]
+}

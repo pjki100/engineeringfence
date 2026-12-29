@@ -45,7 +45,13 @@ description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与�
 python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --expected-head <sha> --json
 python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance \
   --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --expected-head <sha> --json
+
+# $efe 默认流水线：汇总检查并生成 efe-output/ 草稿（不执行目标项目命令；草稿恒 pass=false）
+python3 tools/efe_run.py --root . --out efe-output [--require-acceptance] --json
 ```
+
+- UI 对比（O03）可用 `profiles/ui_compare/check.py`，流程验证（O04）可用 `profiles/flow_verify/check.py`；O02 用 `profiles/api_latency/check.py` 与 `profiles/performance/check.py`。
+- `efe-output/` 中的 `delivery-outputs.draft.json` / `QUALITY_GATE_*.draft.*` 只是草稿，所有 O01–O10 为 `not_run`，不得当验收通过；需按本文与 `docs/09-delivery-outputs.md` 补真实证据、独立审核与人类确认。
 
 - 退出码 `0` 仅表示材料/必跑项自洽，可进入人工审核；**不等于业务验收、合并批准或生产放行**。`gate_list` 固定 `D1-D15`，不新增 D16。
 - 必须人工审批：凭据/TLS、全局变量、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布；人类验收前 MAJOR 必须清零、BLOCKER=0。

@@ -1,50 +1,54 @@
 ---
 name: efe
-description: "Engineering Fence（EFE）总入口：为 AI 辅助开发套用全流程工程围栏——开工前 S0–S8、实现、静态 profiles（后端 Java/RuoYi Mapper XML/DB、PC Vue 3+TS、小程序 uni-app→mp-weixin）、UI 对比/流程验证/性能测试三件套与 API-3S、交付 D1–D15 与质量门、O01–O10 交付输出、可用性/风险/信任曲线/RSI 与人工审批，含 PC 与小程序并行开发隔离规范，以及 computer use/Ego/Orca/OpenSkyDrive/自动化/飞书/模型路由等工具执行层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查、接入工程围栏，或问项目该怎么按围栏做时使用。"
+description: "Engineering Fence（EFE）总入口与默认全自动流水线：调用 $efe 后自动识别项目根/技术栈与适用 profiles，生成或校验 fence-profiles.json，运行静态/行为/API-3S/performance/UI 对比/流程验证检查，生成 O01–O10 交付输出与证据索引、质量门草稿和 efe-output/ 汇总；覆盖后端 Java/RuoYi、PC Vue3+TS、小程序、性能、UI 对比、流程验证、审核/信任曲线/RSI、PC/小程序并行与工具执行层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查或接入工程围栏时使用。"
 ---
 
-# EFE · Engineering Fence 总入口
+# EFE · Engineering Fence 总入口（默认全自动流水线）
 
-EFE（Engineering Fence，工程围栏）让 AI agent 在多人、多线程、并行开发里默认做对：硬约束 + 引导 + 可复核证据 + 自循环。覆盖后端接口、PC 前端、小程序端、性能/接口延迟、交付输出与人工验收的完整开发测试流程；小程序并行只是其中一个专题。
+> **默认模式：调用 `$efe` 后自动执行完整流程，无需额外参数。**
 
-仓库与全部脚本/文档：https://github.com/pjki100/engineeringfence
+EFE（Engineering Fence，工程围栏）覆盖后端接口、PC 前端、小程序端、性能/API-3S、UI 对比、流程验证、O01–O10 交付输出、审核/RSI 与人工审批的完整开发测试流程；PC 与小程序并行只是其中两个专题。仓库：https://github.com/pjki100/engineeringfence
 
-## 适用场景
+## 默认自动步骤（`$efe` 无参数即执行）
 
-- 新项目或新切片接入工程围栏；交付前过闸、补证据、跑静态检查与正式验收。
-- 涉及后端接口（Java/RuoYi/Mapper XML/DB）、PC 前端（Vue 3+TS）、小程序（uni-app→mp-weixin）、性能、API-3S 接口延迟、O01–O10 交付输出、UI 对照、流程验证、可用性、风险、信任曲线、RSI 与上游回馈。
-- 不适用：只问一段实现建议、不涉及交付证据的轻量问答（可直接回答，不必套全套）。
+1. **识别项目**：确定项目根、技术栈与适用 profiles（`backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`），并记录非目标与边界。
+2. **生成/校验 manifest**：项目已有 `fence-profiles.json` 则校验；没有则按探测结果生成（放 `efe-output/fence-profiles.json`，需复核；不覆盖项目原有文件）。
+3. **运行检查**：运行 `tools/efe_run.py`（只调工具仓可信脚本，不执行目标项目命令）及必要的 `tools/fence_profiles.py` / `tools/fence_gate.py`；覆盖当前可用的静态、行为、API-3S、performance、ui_compare、flow_verify、delivery 检查。
+4. **生成 O01–O10 与证据索引**：在 `efe-output/` 生成 `delivery-outputs.draft.json`（全部 `not_run`，不填 pass）、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`。
+5. **项目测试命令**：仅在项目已有且授权范围内运行可安全只读/本地的测试命令（如 typecheck / lint / 单测 / build / 浏览器回归），保留命令、版本、SHA 与输出；不执行未知脚本、不联网业务、不写生产库。
+6. **自动修复可逆静态问题并重跑**：仅修复静态 findings/格式/配置类可逆问题，重跑相关检查；不得改测试来制造通过。
+7. **汇总最终输出物**：写入 `efe-output/`（或用户指定目录）：
+   - `efe-summary.md`、`efe-results.json`
+   - `profiles/<name>.json`（各 profile 原始结果）
+   - `delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`
+   - `pending-human.md`（未完成/待人工清单；含 UI/flow 证据、项目测试、凭据、审批）
+8. **停在 BLOCKED**：遇到失败、缺测、缺证、需要凭据、真实外部系统/设备、不可逆动作或合并/发布时停止推进，输出明确原因、已尝试步骤与需要人做什么。
 
-## 全流程地图（按需调用子技能）
+确定性命令（可复跑）：
+
+```bash
+python3 tools/efe_run.py --root <项目根> --out efe-output [--require-acceptance] [--json]
+python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <JSON> --expected-head <sha> --json
+python3 tools/fence_gate.py --root . --decision <JSON> --expected-head <sha> --json
+```
+
+## 子技能（按需调用）
 
 | 阶段 | 做什么 | 调用 |
 | --- | --- | --- |
-| 开工前 | 读文档/查前提/定产出/写验收合同；贴 S0–S8 快照 | `$efe` + `docs/03-three-gates.md` §1、`templates/acceptance-contract.md` |
-| 实现与静态检查 | backend / pc / miniapp / performance / api_latency / delivery 六项 profile | `$efe-profiles` |
-| 接口与性能 | 适用性能方案优先 > 人类逐接口授权 > 3s 兜底；原始样本与逐接口报告 | `$efe-api-performance` |
-| 测试三件套 | UI 对比（O03，ui_compare 集成中）、流程验证（O04，flow_verify 集成中）、性能（performance + api_latency / O02） | `$efe-testing` |
-| 交付前 | D1–D15 自检、质量门报告/决策 JSON、O01–O10 交付清单 | `$efe-delivery` |
-| 审核与回馈 | 8 条清单+视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 | `$efe-review-rsi` |
-| PC 并行 | 独立 worktree/端口/缓存/浏览器会话，共享组件与锁文件串行协调，汇合交叉回归与 UI 同状态对比 | `$efe-pc-parallel` |
-| 小程序并行 | 多 agent 隔离、并行构建/自测、汇合交叉回归 | `$efe-miniapp-parallel` |
-| 工具/执行层 | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书人机通道、模型路由及其围栏约束 | `$efe-tools` |
+| 静态 profiles | backend / pc / miniapp / performance / api_latency / delivery / ui_compare / flow_verify | `$efe-profiles` |
+| 测试三件套 | UI 对比（`ui_compare` + O03）、流程验证（`flow_verify` + O04）、性能（`performance` + `api_latency` + O02） | `$efe-testing` |
+| 接口与性能 | 方案优先 > 逐接口授权 > 3s 兜底；原始样本与逐接口报告 | `$efe-api-performance` |
+| 交付闸门 | S0–S8、D1–D15、质量门、O01–O10、上游回馈 | `$efe-delivery` |
+| 审核与 RSI | 8 条清单+视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 | `$efe-review-rsi` |
+| PC 并行 | 独立 worktree/端口/缓存/浏览器会话，共享文件单写端，汇合交叉回归 | `$efe-pc-parallel` |
+| 小程序并行 | 多 agent 隔离、并行构建/自测、汇合交叉回归、PoC 复跑 | `$efe-miniapp-parallel` |
+| 工具/执行层 | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/webhook、飞书、模型路由 | `$efe-tools` |
 
-## 最小步骤
+## 明确边界
 
-1. 定范围、非目标与验收合同（`templates/acceptance-contract.md`）。
-2. 写 `fence-profiles.json`，显式声明适用 profiles 与 `profile_roots`（`docs/08-profile-entry.md`）。
-3. 开发并按 profile 自测；交付前运行：
-   - `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --expected-head <sha>`（只看材料）
-   - `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --expected-head <sha> --json`（必跑 profiles + 材料门；工具仓与目标根必须分离）
-4. 按 `docs/03-three-gates.md` 完成 D1–D15、三路审查、8 条清单与独立视觉复审；按 `docs/09-delivery-outputs.md` 交齐 O01–O10。
-5. 把缺陷与纠正记入 `lessons-ledger.tsv`，按 `docs/04-self-loop.md` 固化，并按 O10 脱敏回馈上游。
-
-## 必须运行脚本与人工审批
-
-- **必须运行**：`tools/fence_gate.py` 与 `tools/fence_profiles.py`（Python 3.10+，仅标准库，离线；不执行目标项目命令）。退出码 `0` 只表示材料/必跑项通过，可进入人工审核，**不代表业务验收、合并批准或生产放行**。
-- **必须人工审批**：凭据/TLS、全局变量、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布；信任阶段升级须人类确认，agent 不得自签或自动放权。
-- **边界**：本 skill 只是流程指引，**不能自动强制门禁**；门禁由脚本退出码、CI 与人工审批共同执行。CI 配置见仓库 `.github/workflows/fence-ci.yml`。
-
-## 参考
-
-`README.md`、`docs/`（01–09）、`docs/performance-testing.md`、`tools/`、`templates/`、`examples/all-profiles/`、`profiles/`、`examples/miniapp-parallel-poc/`。
+- **自动完成 ≠ 自动审批**：不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出必须分列已通过、失败、未测、模拟、待人工。
+- 退出码 `0` 只表示材料/所跑检查通过，可进入人工审核；`production_acceptance` 固定 `not_determined`。
+- 本 skill 是流程指引，**不能自动强制门禁**；门禁由脚本退出码、CI 与人工审批执行。
+- 必须人工审批：凭据/TLS、全局变量、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布、信任阶段升级。
+- 细则：`README.md`、`docs/01`–`docs/09`、`docs/performance-testing.md`、`tools/`、`templates/`、`profiles/`、`examples/all-profiles/`、`examples/miniapp-parallel-poc/`。

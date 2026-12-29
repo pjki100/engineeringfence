@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "declared_result": "pass",
+  "flows": [
+    {
+      "id": "login",
+      "declared_status": "pass",
+      "steps": [
+        {
+          "id": "open-login",
+          "actual": "登录页正常显示表单，无异常弹窗",
+          "status": "pass",
+          "evidence": "flow-verification/evidence/login-open.txt"
+        },
+        {
+          "id": "submit-login",
+          "actual": "提交后跳转到工作台首页",
+          "status": "pass",
+          "evidence": {
+            "path": "flow-verification/evidence/login-submit.txt",
+            "sha256": "36a9f4e61c3b892ddcdf81b1b0f4d0409d7f27cf76cb2aa1afa425d837b71ac0",
+            "size_bytes": 71
+          }
+        }
+      ]
+    },
+    {
+      "id": "orders-list",
+      "declared_status": "pass",
+      "steps": [
+        {
+          "id": "open-orders",
+          "actual": "订单列表显示 2 条合成数据与分页",
+          "status": "pass",
+          "evidence": [
+            {
+              "path": "flow-verification/evidence/orders-open.txt"
+            },
+            {
+              "path": "flow-verification/evidence/orders-open.png",
+              "sha256": "5353cc7d136fdfd5ba8130f3d4faa58a85313bea03de8eec6c49876563d368ff",
+              "size_bytes": 96
+            }
+          ]
+        },
+        {
+          "id": "verify-row",
+          "actual": "首行字段与合成预期一致",
+          "status": "pass",
+          "evidence": "flow-verification/evidence/orders-row.txt"
+        }
+      ]
+    }
+  ]
+}

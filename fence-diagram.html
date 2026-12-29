@@ -21,30 +21,32 @@ svg text{font-family:inherit}
 </head>
 <body>
 <h1>工程围栏全景（Engineering Fence）</h1>
-<div class="sub">通用工程围栏 · 三道闸 / 自循环 / 信任曲线 / 约束分层 / 智能体与工具 / 规范与门禁入口 · 示意图：流程与检查项以配套文档为准</div>
+<div class="sub">通用工程围栏 · 全流程 / 多端与并行 / 交付产物 / 信任与自循环 / 约束分层 / 工具与取证 · 示意图：流程与检查项以配套文档为准</div>
 <div class="tabs" id="tabs" role="tablist"></div>
 <div id="wrap"><svg id="svg" viewBox="0 0 720 520" role="img" aria-label="工程围栏全景"></svg></div>
 <script>
 (function(){
-  var views = ['围栏全景','自循环','信任曲线','约束分层','多智能体与工具','规范与门禁入口'];
+  var views = ['围栏全景','多端与并行','交付产物','信任与自循环','约束分层','工具与取证'];
   var view = views[0];
   var svg = document.getElementById('svg');
   var tabs = document.getElementById('tabs');
   function C(i){ return 'var(--c' + ((i%8)+1) + ')'; }
   function esc(s){ return String(s).replace(/[&<>]/g, function(c){ return {'&':'&'+'amp;','<':'&'+'lt;','>':'&'+'gt;'}[c]; }); }
   function txt(x,y,s,size,fill,anchor,weight){ return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+fill+'" text-anchor="'+(anchor||'start')+'" font-weight="'+(weight||400)+'">'+esc(s)+'</text>'; }
+
   function viewPipeline(W){
     var parts = [];
     var stages = [
-      ['1','切片','lane/slice · feature_id · owner · 模型'],
+      ['1','切片','lane/slice · feature_id · owner · 模型路由'],
       ['2','第一道闸 开工前 S0–S8','读取快照 + 验收合同（无合同不开工）'],
-      ['3','实现','小单元 · 一变更一 owner · 硬约束先行'],
-      ['4','验证','可复用 verify（正常 + 故意失败负例）· feature map · 证据'],
-      ['5','第二/三道闸 交付前 D1–D15 + 质量门','D1–D15 自检（G 已并入，只跑一遍）+ 三路审查 → 门控报告/决策'],
-      ['6','审核','Captain 8 条清单 + 独立视觉复审，零缺陷才提验'],
-      ['7','人类验收 → 合并','合并 / 发布需人类验收与审批 · 事后抽检']
+      ['3','开发','小单元实现 · 静态检查（backend/pc/miniapp）+ UI 对比 / 流程验证（ui_compare/flow_verify）'],
+      ['4','验证','CLI + feature map + 证据（截图 / 回读 / 审计）· 性能 / API-3S'],
+      ['5','第二/三道闸 交付前 D1–D15 + 交付质量门','D1–D15 自检（G 已并入，只跑一遍）+ 三路审查 → 门控报告 / 决策'],
+      ['6','工程交付 O01–O10','delivery-outputs 索引 + delivery 机器核对（材料校验 ≠ 真实验收）'],
+      ['7','独立审核','8 条清单 + 独立视觉复审 · 预检 ≠ 验收 · 复审从零'],
+      ['8','人类验收 → 合并 / 发布','合并 / 发布需人类验收与审批 · 事后抽检']
     ];
-    var top = 30, rh = 50, gap = 16;
+    var top = 30, rh = 50, gap = 14;
     parts.push(txt(8, 14, '软约束（引导）：rules · skills · feature map · 验收合同', 10.5, 'var(--muted)'));
     for (var i=0;i<stages.length;i++){
       var y = top + i*(rh+gap);
@@ -60,60 +62,113 @@ svg text{font-family:inherit}
       }
     }
     var fy = top + stages.length*(rh+gap) - gap + 16;
-    parts.push(txt(8, fy, '硬约束（CI 必红）：HC-01~HC-14', 10.5, 'var(--text)', 'start', 600));
-    parts.push(txt(8, fy+15, '构建/测试 · 敏感信息扫描 · 禁 DDL · 脱敏 —— 检查变绿只是门槛，不等于放行', 10, 'var(--muted)'));
-    parts.push(txt(8, fy+30, '自循环：缺陷 → 台账 → 固化 → 围栏更新 → 下一波', 10, 'var(--accent)'));
-    parts.push(txt(8, fy+46, '外部实践落点（Boris Cherny）：verify skill · 目标式验收 · 边界与非目标 · 复审可定位', 9.5, 'var(--muted)'));
-    return { h: fy+58, parts: parts };
+    parts.push(txt(8, fy, '硬约束（CI 必红）：构建 / 测试 · 敏感信息扫描 · 禁 DDL · 脱敏 —— 检查变绿只是门槛', 10.5, 'var(--text)', 'start', 600));
+    parts.push(txt(8, fy+15, '检查通过 ≠ 验收通过 ≠ 合并批准：合并 / 发布需人类验收与审批 · 工具与预检不代替人工核实', 10, 'var(--muted)'));
+    parts.push(txt(8, fy+30, '项目证据留本地；公开仓只收脱敏通用改进 · 参考：通用仓 main（随上游更新）', 10, 'var(--muted)'));
+    parts.push(txt(8, fy+45, '自循环：缺陷 → 台账 → 固化 → 围栏更新 → 下一波', 10, 'var(--accent)'));
+    parts.push(txt(8, fy+60, '$efe 默认自动流水线：识别项目 → profiles → 测试 → O01–O10 → efe-output/（自动完成 ≠ 自动审批）', 9.5, 'var(--muted)'));
+    return { h: fy+72, parts: parts };
   }
-  function viewLoop(W){
+
+  function viewEnds(W){
     var parts = [];
-    var cx = W/2, cy = 128, r = Math.min(100, W/2 - 58);
-    var nodes = [
-      ['1 开发','切片 · 实现'],
-      ['2 验证','CLI · 证据'],
-      ['3 审核','8 条 · 视觉复审'],
-      ['4 缺陷→台账','lessons-ledger'],
-      ['5 固化→围栏','CI · rules · skills']
+    var y = 8;
+    parts.push(txt(8, y, '八个正式 profile（均已随包 · 门禁与证据核对）', 11, 'var(--text)', 'start', 600));
+    y += 12;
+    var prof = [
+      ['backend','Java/RuoYi · Mapper XML · DB 规范'],
+      ['pc','Vue3/TS 门禁 14 条 · 存量可冻结'],
+      ['miniapp','uni-app→mp-weixin · 配置/隐私/脱敏'],
+      ['performance','预算 · 有效性七项 · 证据链 · 结论枚举'],
+      ['api_latency','方案优先 · 兜底单次 ≤3000ms'],
+      ['delivery','O01–O10 索引机器核对'],
+      ['ui_compare','PNG 像素差异 · 显式阈值 · 签认差异'],
+      ['flow_verify','步骤 / 证据门禁 · 失败缺测模拟分列']
     ];
-    parts.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="var(--grid)" stroke-width="1" stroke-dasharray="3 4"/>');
-    var pts = [];
-    for (var i=0;i<5;i++){
-      var a = (-90 + i*72) * Math.PI/180;
-      pts.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]);
+    var pw = (W-16-2*10)/3, ph = 40;
+    for (var i=0;i<prof.length;i++){
+      var col = i%3, row = Math.floor(i/3);
+      var x = 8 + col*(pw+10), yy = y + row*(ph+8);
+      parts.push('<rect x="'+x+'" y="'+yy+'" width="'+pw+'" height="'+ph+'" rx="5" fill="var(--surface)" stroke="'+C(i)+'" stroke-width="1.3"/>');
+      parts.push(txt(x+8, yy+16, prof[i][0], 10.5, 'var(--text)', 'start', 600));
+      parts.push(txt(x+8, yy+31, prof[i][1], 8.8, 'var(--muted)'));
     }
-    for (var i=0;i<5;i++){
-      var p = pts[i], q = pts[(i+1)%5];
-      var dx = q[0]-p[0], dy = q[1]-p[1];
-      var len = Math.sqrt(dx*dx+dy*dy) || 1;
-      var ux = dx/len, uy = dy/len;
-      var sx = p[0] + ux*40, sy = p[1] + uy*22;
-      var ex = q[0] - ux*40, ey = q[1] - uy*22;
-      parts.push('<line x1="'+sx.toFixed(1)+'" y1="'+sy.toFixed(1)+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" stroke="var(--border)" stroke-width="1.2"/>');
-      parts.push('<polygon points="'+ex.toFixed(1)+','+ey.toFixed(1)+' '+(ex-ux*7-uy*4).toFixed(1)+','+(ey-uy*7+ux*4).toFixed(1)+' '+(ex-ux*7+uy*4).toFixed(1)+','+(ey-uy*7-ux*4).toFixed(1)+'" fill="var(--border)"/>');
+    y += Math.ceil(prof.length/3)*(ph+8) + 14;
+    function topic(title, lines, color){
+      parts.push(txt(8, y, title, 10.5, 'var(--text)', 'start', 600));
+      y += 14;
+      for (var k=0;k<lines.length;k++){
+        parts.push(txt(14, y, lines[k], 9.5, 'var(--muted)'));
+        y += 13.5;
+      }
+      y += 6;
     }
-    for (var j=0;j<5;j++){
-      var bx = pts[j][0]-52, by = pts[j][1]-16;
-      parts.push('<rect x="'+bx.toFixed(1)+'" y="'+by.toFixed(1)+'" width="104" height="32" rx="6" fill="var(--surface)" stroke="'+C(j)+'" stroke-width="1.5"/>');
-      parts.push(txt(pts[j][0], by+13, nodes[j][0], 10.5, 'var(--text)', 'middle', 600));
-      parts.push(txt(pts[j][0], by+26, nodes[j][1], 9, 'var(--muted)', 'middle'));
-    }
-    var y = cy + r + 34;
-    parts.push(txt(8, y, '机制评审（每波收尾）', 11, 'var(--text)', 'start', 600));
-    parts.push(txt(8, y+15, '重复缺陷？缺失检查？→ 新增 worker / 检查 / skill / 自动化 → 更新围栏', 10, 'var(--muted)'));
-    y += 34;
-    parts.push(txt(8, y, '园丁巡检（定期）', 11, 'var(--text)', 'start', 600));
-    parts.push(txt(8, y+15, '台账未闭环 · 证据存在性 · feature map · 镜像 · HC → 报告 Captain', 10, 'var(--muted)'));
-    y += 34;
-    parts.push(txt(8, y, '固化落点：①代码库结构 ②CI 硬约束 ③rules ④skills ⑤模板/feature map', 10, 'var(--muted)'));
-    y += 15;
-    parts.push(txt(8, y, '每纠正一次 → 固化成硬约束或 skill → 下一波自动受益', 10, 'var(--accent)'));
-    return { h: y+12, parts: parts };
+    topic('PC 并行开发测试专题（与小程序并行并列）', [
+      '· 独立 worktree / 分支 · 模块所有权 · 独立 dev server / 构建 / 浏览器会话',
+      '· mock 与测试数据隔离 · 各自 typecheck / lint / 单测 / build / 浏览器回归',
+      '· 汇合后同版本交叉回归，任一失败整体拒绝',
+      '· pc/check.py 静态预检 ≠ 完整验收；ego 的 Space ≠ 登录隔离'
+    ], 'var(--c1)');
+    topic('小程序并行专题', [
+      '· 每 agent 隔离工作区 / 构建 / 无头运行时 / 模拟登录与 mock，各自留存证据',
+      '· 汇合重建同版本交叉回归，任一失败整体拒绝',
+      '· 真机 / 原生能力 / 登录支付在开发者工具与真机另验'
+    ], 'var(--c2)');
+    parts.push(txt(8, y, '测试三件套：ui_compare（O03）· flow_verify（O04）· performance/api_latency（O02）；工具失败记 BLOCKED_TOOL', 9.5, 'var(--accent)'));
+    return { h: y+14, parts: parts };
   }
+
+  function viewOutputs(W){
+    var parts = [];
+    var y = 8;
+    function head(x, w, title, color){
+      parts.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="24" rx="6" fill="var(--surface)" stroke="'+color+'" stroke-width="1.5"/>');
+      parts.push(txt(x+w/2, y+16, title, 11, 'var(--text)', 'middle', 600));
+    }
+    function item(x, w, yy, t1, t2){
+      parts.push('<rect x="'+x+'" y="'+yy+'" width="'+w+'" height="28" rx="4" fill="none" stroke="var(--grid)" stroke-width="1"/>');
+      parts.push(txt(x+8, yy+12, t1, 9.8, 'var(--text)', 'start', 600));
+      parts.push(txt(x+8, yy+24, t2, 8.8, 'var(--muted)'));
+    }
+    var colW = (W-20)/2;
+    head(8, colW, 'O01–O05 交付与证据', 'var(--c1)');
+    var ly = y+32;
+    var dev = [
+      ['O01 系统模块功能：可运行模块本身', '版本 · 入口 · 复现 · 功能范围'],
+      ['O02 接口测试报告（API-3S）', 'inventory+samples · 方案优先 · 3s 兜底 · 缺测不绿'],
+      ['O03 UI 原型 / 设计与实际对比', '同状态图证与差异 · 未取证不判一致'],
+      ['O04 流程验证', '前提 / 步骤 / 预期实际 / 证据 / 未验证环节'],
+      ['O05 功能可用性评估', '用户任务能否完成 · 阻塞与限制']
+    ];
+    for (var i=0;i<dev.length;i++){ item(8, colW, ly+i*34, dev[i][0], dev[i][1]); }
+    head(12+colW, colW, 'O06–O10 评估与回馈', 'var(--c2)');
+    var ry = y+32;
+    var qa = [
+      ['O06 风险评估', '依据 · 影响 · 应对 · 负责人复验'],
+      ['O07 模型信任成长评估', '分模型 / 任务 / 阶段样本量趋势 · 缺数据直说'],
+      ['O08 围栏 RSI 自循环', '缺陷→根因→改动→复验 · 建议 / 已落地 / 已验证'],
+      ['O09 需人类优化建议', '原因 / 建议 / 待决定 · 不虚构人类意见'],
+      ['O10 围栏补丁与上游回馈', '脱敏反例→规则 / 模板→patch→PR 状态如实记录']
+    ];
+    for (var j=0;j<qa.length;j++){ item(12+colW, colW, ry+j*34, qa[j][0], qa[j][1]); }
+    var fy = Math.max(ly, ry) + 5*34 + 10;
+    var lines = [
+      '机器核对：delivery profile（delivery-outputs.json 结构 / 状态分列 / 证据路径）——材料校验 ≠ 真实验收',
+      'CI 已随仓库提供：统一测试 + 8 profile 自测 + all-profiles 正式验收正例',
+      'efe Capy 插件在 feat/capy-plugin 分支 / PR 审核中（未合并不算已上线）',
+      '项目证据留本地 · 公开仓只收脱敏通用改进 · 状态如实：待提交 / 已提 PR / 审核中 / 已合并'
+    ];
+    for (var k=0;k<lines.length;k++){
+      parts.push(txt(8, fy+k*14, lines[k], 9.5, k===0 ? 'var(--text)' : 'var(--muted)', 'start', k===0 ? 600 : 400));
+    }
+    return { h: fy + lines.length*14 + 8, parts: parts };
+  }
+
   function viewTrust(W){
     var parts = [];
-    var ml = 36, mr = 14, mt = 16, mb = 26;
-    var cw = W - ml - mr, ch = 190;
+    var ml = 36, mr = 14, mt = 30, mb = 26;
+    var cw = W - ml - mr, ch = 160;
+    parts.push(txt(8, 14, '信任曲线（示意，非实测数据）', 11, 'var(--text)', 'start', 600));
     parts.push('<line x1="'+ml+'" y1="'+(mt+ch)+'" x2="'+(ml+cw)+'" y2="'+(mt+ch)+'" stroke="var(--border)"/>');
     parts.push('<line x1="'+ml+'" y1="'+mt+'" x2="'+ml+'" y2="'+(mt+ch)+'" stroke="var(--border)"/>');
     for (var g=1; g<=4; g++){
@@ -142,26 +197,25 @@ svg text{font-family:inherit}
     parts.push(txt(cx, cy+20, '当前阶段（示例）', 10, 'var(--accent)', 'middle', 600));
     var ly = mt+ch+mb+14;
     var lines = [
-      '信任曲线（示意，非实测数据）：曲线形状仅为示意',
-      '信任阶梯：0 盯每一步 → 1 验证 → 2 Skills',
-      '→ 3 Evals → 4 云端规模化 → 5 自动合并',
-      '示例：Stage 1 验证 → Stage 2 Skills 过渡',
-      'Stage 3 Evals 未开始；Stage 4/5 禁止跳级',
-      '信任来自可复核的结果，不随 agent 数量增加',
-      '不信任一个 agent，就不要开一百个'
+      '信任来自可复核的结果，不随 agent 数量增加；不信任一个 agent，就不要开一百个',
+      '阶梯：0 盯每步 → 1 验证 → 2 Skills → 3 Evals → 4 云端规模化 → 5 自动合并（升级需人类确认，禁止跳级）',
+      '自循环四环：纠正固化 · 信任阶梯 · 机制评审 · 巡检（按指标 + 频率列证据）',
+      '固化落点：①代码库结构 ②CI 硬约束 ③rules ④skills ⑤模板 / feature map',
+      '每纠正一次 → 固化成硬约束或 skill → 下一波自动受益'
     ];
     for (var k=0;k<lines.length;k++){
       parts.push(txt(8, ly+k*15, lines[k], 10, 'var(--muted)'));
     }
-    return { h: ly + lines.length*15 + 6, parts: parts };
+    return { h: ly + lines.length*15 + 8, parts: parts };
   }
+
   function viewLayers(W){
     var parts = [];
     var layers = [
       ['⑤ Style guide','软约束 · 人工评审','示例：人工评审 + 8 条清单', 0.56],
-      ['④ Skills','软约束 · agent 可能忘记','示例：verification-review · 模板 · 脚本', 0.68],
-      ['③ Rules / Bugbot','软约束 · agent 可能忘记','示例：AGENTS.md · CREW.md · 门闸 01–07', 0.80],
-      ['② 静态分析','硬约束 · 能让 CI 变红','示例：构建/测试 · 敏感信息扫描 · SQL 仅数据层', 0.92],
+      ['④ Skills','软约束 · agent 可能忘记','示例：审核 skill · 模板 · 检查脚本', 0.68],
+      ['③ Rules / 自动审查','软约束 · agent 可能忘记','示例：AGENTS.md · CREW.md · 门闸文档', 0.80],
+      ['② 静态分析','硬约束 · 能让 CI 变红','示例：构建 / 测试 · 敏感信息扫描 · SQL 仅数据层', 0.92],
       ['① 代码库结构','硬约束 · 能让 CI 变红','示例：分层 / 模块边界 / 一 feature 一目录', 1.0]
     ];
     parts.push(txt(8, 14, '优先投资能让 CI 变红的硬约束（①②）', 11, 'var(--text)', 'start', 600));
@@ -179,7 +233,8 @@ svg text{font-family:inherit}
     parts.push(txt(8, y+4, '只有 rules / skills / style guide，代码库变垃圾只是时间问题。', 10, 'var(--muted)'));
     return { h: y+16, parts: parts };
   }
-  function viewAgents(W){
+
+  function viewTools(W){
     var parts = [];
     var y = 8;
     function box(x,w,h,title,sub){
@@ -187,75 +242,43 @@ svg text{font-family:inherit}
       parts.push(txt(x+w/2, y+(sub? h/2-1 : h/2+4), title, 11, 'var(--text)', 'middle', 600));
       if (sub) parts.push(txt(x+w/2, y+h/2+12, sub, 9.5, 'var(--muted)', 'middle'));
     }
-    box(W/2-80, 160, 32, '用户', null); y += 32+10;
-    box(8, W-16, 40, '人机通道：IM 群 ⇄ 通道桥 ⇄ webhook（可选）', '决策 · 进度 · 验收清单 · 异常上报 · 只传脱敏摘要'); y += 40+10;
-    box(8, W-16, 40, 'Captain', '调度 · 审核 · 决策 · 汇报'); y += 40+10;
-    box(8, W-16, 32, '协调线程（COORD）', null); y += 32+10;
-    var ws = ['模块 A 实现','模块 B 实现','模块 C 实现','模块 D 实现','模块 E 实现','旧端取证','行为验证','UI 验证','证据','基线文档/园丁','通道/文档','视觉复审'];
-    var gap = 6, cw = (W-16-gap)/2, ch = 22;
+    box(W/2-80, 160, 30, '用户', null); y += 30+8;
+    box(8, W-16, 36, '人机通道：飞书群 ⇄ 通道桥 ⇄ 应用消息 / webhook（可选）', '决策 · 进度 · 验收清单 · 异常上报 · 只传脱敏摘要'); y += 36+8;
+    box(8, W-16, 36, 'Captain / 协调线程（COORD）', '调度 · 审核 · 决策 · 汇报 · 公共文件独占'); y += 36+8;
+    var ws = ['模块 A 实现','模块 B 实现','模块 C 实现','模块 D 实现','独立验证','视觉复审','旧端取证','园丁 / 台账'];
+    var gap = 6, cw = (W-16-6)/2, ch = 22;
     for (var i=0;i<ws.length;i++){
       var col = i%2, row = Math.floor(i/2);
       var x = 8 + col*(cw+gap), yy = y + row*(ch+gap);
       parts.push('<rect x="'+x.toFixed(1)+'" y="'+yy+'" width="'+cw.toFixed(1)+'" height="'+ch+'" rx="4" fill="var(--surface)" stroke="var(--border)"/>');
       parts.push(txt(x+cw/2, yy+15, ws[i], 9.5, 'var(--text)', 'middle'));
     }
-    y += 6*(ch+gap) + 6;
-    parts.push(txt(8, y+4, '必需：git（main/feat）· 团队文档库 · 证据（shots/evidence）· 构建/测试 · CI 硬约束', 10, 'var(--muted)')); y += 16;
-    parts.push(txt(8, y+4, '可选（界面取证）：computer use · Ego Lite · Orca · OpenSkyDrive（实验性）', 10, 'var(--muted)')); y += 16;
-    parts.push(txt(8, y+4, '可选（通道/巡检）：IM 通道桥 · webhook · automation（不得绕过门闸自动合并）', 10, 'var(--muted)')); y += 16;
-    parts.push(txt(8, y+4, '可选（模型路由）：按场景选模型 · 不改变红线与门闸 · 敏感数据遵守模型数据边界', 10, 'var(--muted)'));
-    return { h: y+16, parts: parts };
-  }
-  function viewGates(W){
-    var parts = [];
-    var y = 8;
-    function head(x, w, title, color){
-      parts.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="26" rx="6" fill="var(--surface)" stroke="'+color+'" stroke-width="1.5"/>');
-      parts.push(txt(x+w/2, y+17, title, 11.5, 'var(--text)', 'middle', 600));
-    }
-    function item(x, w, yy, t1, t2){
-      parts.push('<rect x="'+x+'" y="'+yy+'" width="'+w+'" height="30" rx="4" fill="none" stroke="var(--grid)" stroke-width="1"/>');
-      parts.push(txt(x+8, yy+13, t1, 9.5, 'var(--text)', 'start', 600));
-      parts.push(txt(x+8, yy+25, t2, 9, 'var(--muted)'));
-    }
-    var colW = (W-20)/2;
-    head(8, colW, '开发者 · 检查与接口测试（离线）', 'var(--c1)');
-    var ly = y+36;
-    var dev = [
-      ['backend：分层 · SQL 只在 Mapper XML · DDL 约定', '历史表/非 MySQL 跳过并说明'],
-      ['PC 前端：Vue3+TS 约定 14 条 · 存量 --baseline 冻结', '冻结不抑制新增违规'],
-      ['miniapp：uni-app→微信 · 每 agent 隔离并行', '汇合后同版本交叉回归，任一失败整体不通过'],
-      ['api_latency：全量 method+route 盘点 · 逐次采样', '兜底单次端到端 ≤3000ms · 均值/分位/重跑不可抵消'],
-      ['命令：python check.py --root <目录> --json', 'api 交接：api-inventory.csv · api-samples.csv'],
-      ['findings 是待核查线索；pass ≠ 可合并', '静态不覆盖运行时；工具可选、非默认依赖'],
-      ['工程输出：O01–O10 默认逐项查（非 D16）', '接入闭环：初始化→实施→复跑验收→回馈上游']
+    y += 4*(ch+gap) + 6;
+    parts.push(txt(8, y, '执行与取证工具（按任务选用，均不改变红线与门闸）', 10.5, 'var(--text)', 'start', 600)); y += 14;
+    var tl = [
+      '· 浏览器 / 桌面取证：Ego Lite（浏览器）· Orca CLI · Capy computer use · OpenSkyDrive（macOS 实验性）',
+      '· 通道与编排：lark-cli / 飞书 · automation · incoming webhook · 模型路由（可选）'
     ];
-    for (var i=0;i<dev.length;i++){ item(8, colW, ly+i*36, dev[i][0], dev[i][1]); }
-    var ry = y+36;
-    head(12+colW, colW, '验收者 · 真实性能验收', 'var(--c2)');
-    var qa = [
-      ['入口：performance-testing.md（随附版本为准）', '合成判例可重算，示例数字非实测'],
-      ['API 延迟优先级：适用生效方案 > 逐接口授权 > 兜底', '方案未规定且无授权才按单次 ≤3000ms'],
-      ['验收合同四要素：目标+信号源+阈值+频率', '无约定阈值只出「基线完成—未验收」'],
-      ['证据链门禁 performance profile：结论枚举固定', 'baseline_established 是基线已建立，不是验收通过'],
-      ['API 报告逐接口注明依据/出处/实测与缺测', '超限列出请求、负责人、打回理由、同场景复测'],
-      ['pass / fail / invalid / insufficient_evidence 分列', '缺证据 ≠ 验收不通过；不冒充实测生产性能'],
-      ['回馈上游：脱敏反例→patch→PR（记录状态）', '未授权公开只做本地 patch，如实标待提交；已提≠已合并']
+    for (var t=0;t<tl.length;t++){ parts.push(txt(14, y, tl[t], 9.5, 'var(--muted)')); y += 13.5; }
+    y += 4;
+    parts.push(txt(8, y, '执行规则', 10.5, 'var(--text)', 'start', 600)); y += 14;
+    var rl = [
+      '· 工具失败记 BLOCKED_TOOL，不判 PASS / FAIL · 截图脱敏 · 同页面动作串行',
+      '· automation / webhook 不绕过门闸与人类审批',
+      '· 证据留本地 · 公开仓只收脱敏通用改进'
     ];
-    for (var j=0;j<qa.length;j++){ item(12+colW, colW, ry+j*36, qa[j][0], qa[j][1]); }
-    var fy = Math.max(ly, ry) + 7*36 + 8;
-    parts.push(txt(8, fy, '本页签为查看入口示意；离线检查未接入线上 CI，不代表已启用或已接入 CI。', 9.5, 'var(--muted)'));
-    parts.push(txt(8, fy+14, '具体规范、规则表与不适用场景见各 profile README 与 performance-testing.md。', 9.5, 'var(--muted)'));
-    return { h: fy+28, parts: parts };
+    for (var r=0;r<rl.length;r++){ parts.push(txt(14, y, rl[r], 9.5, 'var(--muted)')); y += 13.5; }
+    return { h: y+10, parts: parts };
   }
+
   function draw(){
     var W = 720;
     var r;
-    if (view === '自循环') r = viewLoop(W);
-    else if (view === '信任曲线') r = viewTrust(W);
+    if (view === '多端与并行') r = viewEnds(W);
+    else if (view === '交付产物') r = viewOutputs(W);
+    else if (view === '信任与自循环') r = viewTrust(W);
     else if (view === '约束分层') r = viewLayers(W);
-    else if (view === '多智能体与工具') r = viewAgents(W);
-    else if (view === '规范与门禁入口') r = viewGates(W);
+    else if (view === '工具与取证') r = viewTools(W);
     else r = viewPipeline(W);
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + r.h);
     svg.innerHTML = r.parts.join('');

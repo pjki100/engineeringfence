@@ -32,8 +32,8 @@ description: "EFE 审核、对比验证与自循环：8 条审核清单与独立
 
 ## 对比验证与专项报告
 
-- **UI 对照（O03）**：同状态真实截图、布局实测 JSON、差异与未验证分列；禁止用主界面/其他页签代替；未取证不判一致。
-- **流程验证（O04）**：逐流程写前提、关键步骤/分支、预期、实际、结果、证据、未验证环节。
+- **UI 对照（O03）**：同状态真实截图、布局实测 JSON、差异与未验证分列；禁止用主界面/其他页签代替；未取证不判一致；可用 `profiles/ui_compare/check.py` 做像素差异/阈值/签认差异门禁（不替代人工布局与流程审核）。
+- **流程验证（O04）**：逐流程写前提、关键步骤/分支、预期、实际、结果、证据、未验证环节；可用 `profiles/flow_verify/check.py` 校验计划/结果/证据/hash 与失败缺测模拟分列（不替代人工流程覆盖审核）。
 - **可用性（O05）**：以用户任务能否完成、阻塞与限制评估；不能用 HTTP 200、页面有元素或系统在线替代。
 - **风险（O06）**：风险、依据、影响、应对、负责人/复验；或 `none_declared=true` + 理由。
 - **模板**：`templates/acceptance-contract.md`、`templates/quality-gate-report.md`、`templates/quality-gate-decision.json`、`templates/delivery-outputs.json`、`templates/decision-log.tsv`、`templates/worker-handoff.md`、`templates/ownership.tsv`、`templates/lessons-ledger.tsv`。

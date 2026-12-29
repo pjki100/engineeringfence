@@ -2,7 +2,7 @@
 
 > 本文定义项目规范 / 性能等「必跑 profile」的统一入口、项目显式适用清单、可信模块白名单，以及「无数据库纯前端」首用验收的显式 N/A 机制。
 >
-> 当前仓库已集成六个正式模块：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`；不以临时假实现替代。
+> 当前仓库已集成八个正式模块：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`、`profiles/ui_compare/`、`profiles/flow_verify/`；不以临时假实现替代。
 
 ## 1. 两个入口的分工
 
@@ -25,27 +25,29 @@
 ```json
 {
   "schema_version": 1,
-  "profiles": ["backend", "pc", "miniapp", "performance", "api_latency", "delivery"],
+  "profiles": ["backend", "pc", "miniapp", "performance", "api_latency", "delivery", "ui_compare", "flow_verify"],
   "profile_roots": {
     "backend": "backend",
     "pc": "pc",
     "miniapp": "miniapp",
     "performance": ".",
     "api_latency": "api_latency",
-    "delivery": "delivery"
+    "delivery": "delivery",
+    "ui_compare": ".",
+    "flow_verify": "."
   },
   "require_acceptance": false,
   "decision": "verification/lane-a/slice-1/QUALITY_GATE_DECISION.json",
   "expected_head": "0123456789abcdef0123456789abcdef01234567",
-  "notes": "项目显式声明六个 profile 及各自子目录；不是生产证据"
+  "notes": "项目显式声明八个 profile 及各自子目录；不是生产证据"
 }
 ```
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `schema_version` | 是 | 固定整数 `1` |
-| `profiles` | 是 | 项目显式声明的适用清单；元素只能是固定白名单 `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery`，不得重复；空数组表示未声明任何适用项（退出 `3`，非通过） |
-| `profile_roots` | 否 | 对象，键必须是已选中的白名单 profile，值为 `--root` 内的相对子目录（默认 `.`）；用于多模块项目把 backend/pc/miniapp/performance/api_latency/delivery 分别指向各自工程根。拒绝绝对路径、盘符、UNC、`..`、NUL/换行与符号链接逃逸；目录不存在或不是目录退出 `2`（`E_PROFILE_ROOT`） |
+| `profiles` | 是 | 项目显式声明的适用清单；元素只能是固定白名单 `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`，不得重复；空数组表示未声明任何适用项（退出 `3`，非通过） |
+| `profile_roots` | 否 | 对象，键必须是已选中的白名单 profile，值为 `--root` 内的相对子目录（默认 `.`）；用于多模块项目把 backend/pc/miniapp/performance/api_latency/delivery/ui_compare/flow_verify 分别指向各自工程根。拒绝绝对路径、盘符、UNC、`..`、NUL/换行与符号链接逃逸；目录不存在或不是目录退出 `2`（`E_PROFILE_ROOT`） |
 | `require_acceptance` | 否 | 布尔，默认 `false`；项目硬门要求验收时设 `true`（或在命令行传 `--require-acceptance` 强制开启，覆盖 manifest `false` / 省略）。正式验收时只接受有明确 acceptance 预算与达标结果的 profile 通过（如 performance 的 `actual_conclusion=pass` 且 `expected_conclusion=pass`）；`baseline_established` 仅可运行、不算验收；没有 profile 报告 acceptance 结论也不能通过。**正式验收时必须同时选择并通过 `delivery`（O01–O10）；选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）**，否则 `E_DELIVERY_REQUIRED` / `E_API_LATENCY_REQUIRED`，整体非零。预检（`false`/省略且未传 `--require-acceptance`）时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”，且 `acceptance_satisfied=false`、未要求的 `*_satisfied=false` |
 | `decision` | 否 | 材料门 `QUALITY_GATE_DECISION.json` 路径；提供后 `fence_profiles.py` 会同时运行 `fence_gate.py`；`--decision` 可覆盖 |
 | `expected_head` | 否 | 非 git 目标根运行材料门时需要的被测 head SHA；`--expected-head` 可覆盖；提供 `expected_head` 必须同时有 `decision` |
@@ -53,7 +55,7 @@
 
 - 未知字段、类型错误、未知 profile、重复 profile、`profile_roots` 含未知/未选中 profile、缺失 manifest、manifest 或 `profile_roots` 路径越界均退出 `2`。
 - 项目不能通过 manifest 指定任意模块路径；模块路径由工具仓固定白名单决定；`profile_roots` 只能指向 `--root` 内的子目录，且每个子目录仍须与工具仓分离。
-- 模板见 [`templates/fence-profiles.json`](../templates/fence-profiles.json)，示例见 [`examples/fence-profiles.example.json`](../examples/fence-profiles.example.json)、[`examples/fence-profiles.performance.example.json`](../examples/fence-profiles.performance.example.json) 与六 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md)。
+- 模板见 [`templates/fence-profiles.json`](../templates/fence-profiles.json)，示例见 [`examples/fence-profiles.example.json`](../examples/fence-profiles.example.json)、[`examples/fence-profiles.performance.example.json`](../examples/fence-profiles.performance.example.json) 与八 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md)。
 
 ## 3. 可信 profile 模块契约
 
@@ -66,7 +68,7 @@ profiles/<name>/
 └── README.md      # 规则 ID、检查范围、边界与运行说明
 ```
 
-`<name>` ∈ `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery`。`fence_profiles.py` 只从**工具仓**的 `profiles/<name>/` 加载，不读取目标项目里的同名目录；缺失任一文件即退出 `2`（缺包）。
+`<name>` ∈ `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`。`fence_profiles.py` 只从**工具仓**的 `profiles/<name>/` 加载，不读取目标项目里的同名目录；缺失任一文件即退出 `2`（缺包）。
 
 ### 3.1 调用方式
 
@@ -119,7 +121,7 @@ stdout 必须是单个 JSON 对象，至少包含：
 
 ## 4. 安全边界与一键运行
 
-- **固定可信模块白名单**：只允许 `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery`；manifest 不能引入其他名字或路径。
+- **固定可信模块白名单**：只允许 `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` / `ui_compare` / `flow_verify`；manifest 不能引入其他名字或路径。
 - **工具自身与被扫根分离**：`--root` 不得等于、包含或被包含于工具仓根目录；否则退出 `2`（`E_SEPARATION`）。`profile_roots` 指定的每个子目录也必须位于 `--root` 内且与工具仓分离。工具仓与目标项目应分开检出/部署。
 - **不执行目标项目命令或脚本**：只读取目标根的 manifest JSON；只启动工具仓 `profiles/<name>/check.py` 与 `tools/fence_gate.py`；不执行目标根下的 `check.py`、`sitecustomize.py`、构建脚本或测试命令。
 - **只读离线**：runner 不写目标根；profile 模块契约要求只读离线；`performance` 不发流量。
@@ -140,7 +142,7 @@ python3 tools/fence_profiles.py --root /path/to/project \
   --decision verification/lane-a/slice-1/QUALITY_GATE_DECISION.json \
   --expected-head <被测 head> --json
 
-# 4) 六 profile 合成示例（先复制到工具仓之外；工具仓与被扫根必须分离）
+# 4) 八 profile 合成示例（先复制到工具仓之外；工具仓与被扫根必须分离）
 cp -R examples/all-profiles /tmp/all-profiles
 python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --json
 ```
@@ -248,6 +250,20 @@ python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --
 - `report_stage=stage` 材料自洽时 `actual_conclusion=stage_only`，不是验收通过；`report_stage=acceptance` 要求 O10 已提交公开 PR（`open`/`merged`/`closed`），本地 patch 不是已提 PR，已提交 PR 不等于已合并。
 - 正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`；否则 `E_DELIVERY_REQUIRED`。细则、模板与 O10 上游回馈流程见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md) 与 [`profiles/delivery/README.md`](../profiles/delivery/README.md)。
 
+#### ui_compare（UI 对比像素门禁 / O03）
+
+- 读取 `<root>/ui-compare/manifest.json`，真实解码 PNG（8-bit RGB/RGBA/灰度，非隔行）并逐像素比较 `reference` 与 `actual`；按**显式阈值**判定（用例级 `max_diff_ratio` 或 `defaults.max_diff_ratio`，无隐式默认阈值）；支持可追溯的 `approved_differences` 矩形签认（`id/region/reason/approved_by/approved_at`，禁止整图豁免/伪签认/越界）。
+- 输出逐用例中文摘要 `summary_zh` 与统一入口契约字段 `profile` / `status` / `checked`（用例数）/ `findings`；退出码 `0` pass / `1` fail（含缺图/尺寸不一致/超阈值/声明矛盾/空 cases 等）/ `2` error（清单/参数/路径错误）。
+- 不启动浏览器、不生成截图、不执行目标项目代码；截图由 Ego / computer use 等在同一页签、同一状态、同一视口、正常业务流下采集并脱敏；像素一致不等于业务流程/交互/权限通过，O03 仍需人工核对布局、列序、面板位置与流程。
+- 不强制选择；选择后必须通过。细则见 [`profiles/ui_compare/README.md`](../profiles/ui_compare/README.md)。
+
+#### flow_verify（流程验证证据门禁 / O04）
+
+- 读取 `<root>/flow-verification/plan.json` + `results.json`（或单一文件 `flow-evidence.json`），校验流程/步骤齐全、required 步骤全部 `pass`、无 `fail/blocked/skipped/not_run/模拟`、证据存在且非空非占位、声明 `sha256`/`size_bytes` 与实际一致、声明结果与实际明细一致，并按失败/阻塞/跳过/未测/模拟/缺证/占位/hash 不一致/矛盾分列。
+- 输出中文摘要 `summary_zh` 与统一入口契约字段 `profile` / `status` / `checked`（步骤数）/ `findings`；退出码 `0` pass / `1` fail / `2` error（计划/结果/参数/JSON 错误）。
+- 不启动浏览器、不调用目标系统 API、不执行目标项目代码；真实流程由 Ego / Playwright / computer use / API 脚本按 `plan.json` 执行并产出结果与证据；流程覆盖与证据业务含义仍需人工审核。
+- 不强制选择；选择后必须通过。细则见 [`profiles/flow_verify/README.md`](../profiles/flow_verify/README.md)。
+
 #### miniapp（仅 uni-app → mp-weixin）
 
 - 只适用于 `pages.json` + `manifest.json` 结构的 uni-app 工程且目标包含 `mp-weixin`；微信原生小程序、其他小程序平台、纯 H5/App、uni-app x、空目录或无法识别目录返回 `not_applicable`（退出 `3`），不是通过。
@@ -318,14 +334,14 @@ decision JSON 增加可选对象 `applicability`：
 
 示例对象见 [`examples/applicability.no-database-frontend.example.json`](../examples/applicability.no-database-frontend.example.json)；首用验收正反例见 `tests/test_fence_gate.py` 的 `test_no_database_frontend_first_use_acceptance`、`test_no_database_frontend_requires_explicit_applicability`、`test_generic_profile_allows_hc_na` 等。
 
-## 6. 六模块集成状态
+## 6. 八模块集成状态
 
-- 已集成六个正式模块：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`；性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，交付输出契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
-- 每个模块均带 `check.py`、`test_check.py`、`README.md` 与合成正反例，满足本文第 3 节契约；模块自身回归：backend 51、pc 43、miniapp 50、performance 46、api_latency 85、delivery 42 个用例。
-- 统一入口回归：`python -m unittest discover -s tests -v` 当前 135 个用例（材料门 61 + profile 入口 74；以实际运行输出为准）；六 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md) 覆盖 backend/pc/miniapp/performance/api_latency/delivery 同时通过、各自违规失败、空目录零覆盖不通过、缺包/缺根失败、performance baseline-only 在正式验收下拒绝、backend 正式验收缺 api_latency 拒绝、缺 delivery 拒绝、delivery 阶段报告/待提交 PR 拒绝；并覆盖“省略 require_acceptance / 删除 delivery 的 perf-only 与 perf+backend 预检不误报验收”及 `--require-acceptance` 防降级正反例。
+- 已集成八个正式模块：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`、`profiles/ui_compare/`、`profiles/flow_verify/`；性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，交付输出契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
+- 每个模块均带 `check.py`、`test_check.py`、`README.md` 与合成正反例，满足本文第 3 节契约；模块自身回归：backend 51、pc 43、miniapp 50、performance 46、api_latency 85、delivery 42、ui_compare 45、flow_verify 50 个用例。
+- 统一入口回归：`python -m unittest discover -s tests -v` 当前 142 个用例（材料门 61 + profile 入口 76 + `efe_run.py` 流水线 5；以实际运行输出为准）；八 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md) 覆盖 backend/pc/miniapp/performance/api_latency/delivery/ui_compare/flow_verify 同时通过、各自违规失败、空目录零覆盖不通过、缺包/缺根失败、performance baseline-only 在正式验收下拒绝、backend 正式验收缺 api_latency 拒绝、缺 delivery 拒绝、delivery 阶段报告/待提交 PR 拒绝；并覆盖“省略 require_acceptance / 删除 delivery 的 perf-only 与 perf+backend 预检不误报验收”及 `--require-acceptance` 防降级正反例。
 - 选中模块缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；不得把未跑/缺包写成通过。
-- 仓库自身 CI：[`.github/workflows/fence-ci.yml`](../.github/workflows/fence-ci.yml) 在 `pull_request`、`push`（`main`）与 `workflow_dispatch` 下用 Python 3.12 运行统一测试、六个 profile 各自测试与 `examples/all-profiles` 的 `--require-acceptance` 正式验收正例；权限 `contents: read`，只用公开合成示例，不联网业务/私有数据、不部署。
+- 仓库自身 CI：[`.github/workflows/fence-ci.yml`](../.github/workflows/fence-ci.yml) 在 `pull_request`、`push`（`main`）与 `workflow_dispatch` 下用 Python 3.12 运行统一测试、八个 profile 各自测试与 `examples/all-profiles` 的 `--require-acceptance` 正式验收正例；权限 `contents: read`，只用公开合成示例，不联网业务/私有数据、不部署。
 - 小程序并行合成 PoC 源码见 [`examples/miniapp-parallel-poc/`](../examples/miniapp-parallel-poc/README.md)；仓库不附带预生成截图或运行产物，证据由本地复跑生成。
 - 并行模式说明：PC 端见 [`profiles/pc/README.md`](../profiles/pc/README.md) 第 2.3 节与 [`skills/efe-pc-parallel/SKILL.md`](../skills/efe-pc-parallel/SKILL.md)；小程序端见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md) 第 1.1 节与 [`skills/efe-miniapp-parallel/SKILL.md`](../skills/efe-miniapp-parallel/SKILL.md)。
-- 测试三件套技能见 [`skills/efe-testing/SKILL.md`](../skills/efe-testing/SKILL.md)：UI 对比（O03）与流程验证（O04）的独立 `ui_compare` / `flow_verify` profile 模块尚在集成中，当前仓库版本未包含；集成前由 `delivery` 材料核对 + 人工审核执行，不把静态检查当作完整验收；性能（`performance`）与接口延迟（`api_latency`）已集成。
-- 最小合成正反例见 [`tests/test_fence_profiles.py`](../tests/test_fence_profiles.py)：覆盖 pass/fail/error/not_applicable、空扫、声明矛盾、缺包、未知 profile、路径越界、`profile_roots` 路由/越界/缺目录、工具与目标分离、目标脚本不执行、超时、材料门集成、`require_acceptance` / `--require-acceptance`、预检不误报验收与未跑 `*_satisfied=false`、performance baseline 不算验收、backend 正式验收强制 api_latency、delivery O01–O10 强制、miniapp 适用栈/开发目录估算边界、backend/pc/api_latency/delivery 真实模块集成与六 profile 组合等。
+- 测试三件套已集成：UI 对比（O03）`profiles/ui_compare/`（45 项自测）、流程验证（O04）`profiles/flow_verify/`（50 项自测）、性能与接口延迟（O02）`profiles/performance/` + `profiles/api_latency/`；配套技能 [`skills/efe-testing/SKILL.md`](../skills/efe-testing/SKILL.md)。`ui_compare`/`flow_verify` 只做像素/证据门禁，不启动浏览器、不执行目标项目代码，不替代人工 O03/O04 审核。
+- 最小合成正反例见 [`tests/test_fence_profiles.py`](../tests/test_fence_profiles.py)：覆盖 pass/fail/error/not_applicable、空扫、声明矛盾、缺包、未知 profile、路径越界、`profile_roots` 路由/越界/缺目录、工具与目标分离、目标脚本不执行、超时、材料门集成、`require_acceptance` / `--require-acceptance`、预检不误报验收与未跑 `*_satisfied=false`、performance baseline 不算验收、backend 正式验收强制 api_latency、delivery O01–O10 强制、miniapp 适用栈/开发目录估算边界、backend/pc/api_latency/delivery/ui_compare/flow_verify 真实模块集成与八 profile 组合等。

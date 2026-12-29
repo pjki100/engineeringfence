@@ -1,223 +1,212 @@
-# 工程围栏（Engineering Fence）
+# 工程围栏（EFE · Engineering Fence）
 
-> 让 AI agent 在多人、多线程、大规模并行开发里默认做对的一套通用工程围栏方案。
+**一句话**：让 AI agent 在并行开发里默认做对的一套通用工程围栏——硬约束（能让 CI 变红）+ 流程引导（skills）+ 可复核证据（静态/行为/API/性能/UI/流程检查）+ 自循环（缺陷→固化→回馈）。
 
-**一句话价值**：围栏 = 让 agent 默认做对的结构（硬约束）+ 让 agent 知道怎么做的引导（软约束）+ 让 agent 能证明自己做对了的验证 + 让机制自我完善的自循环。
+**适用场景**：多人/多线程/多 agent 的软件开发交付，覆盖 **后端接口（Java/RuoYi/Mapper XML/DB）、PC 前端（Vue 3 + TS）、小程序（uni-app → mp-weixin）、性能与 API-3S、UI 对比、流程验证、O01–O10 交付输出、审核/信任曲线/RSI 回馈**。不是小程序专用，也不替代真实业务验收。
 
-这套方案来自一个真实的企业级客户端 1:1 重构打样项目：旧 C/S 客户端迁移到 B/S，多智能体并行开发，人类负责决策与验收。项目在打样阶段暴露了报告假阳性、证据过期、替代截图、布局偏差无签认、伪阻断等问题；我们把纠正沉淀成约束、门闸、模板和自循环，并吸收了 pstack 的工程原则与 WorkBuddy 三道闸技能，整理成项目无关的通用版本。
+![工程围栏全景：从切片、开工前 S0–S8、开发与检查、验证、交付质量门、O01–O10、独立审核到人类验收](docs/assets/fence-diagram/01-overview.png)
 
-## 它解决什么问题
+## 1. 它解决什么问题
 
-- **agent 说「做完了」，但证据不可信**：用验收合同、交付物清单、三路审查和门控 JSON 把「完成」变成可核对的证据。
-- **并行越多越乱**：用文件所有权、单写端、信任阶梯和并行上限控制规模，不信任一个 agent 就不要开一百个。
-- **同一个错误反复出现**：用纠正固化台账把每次纠正落到代码库结构、CI 硬约束、rules、skills 或模板，而不是只口头提醒。
-- **软约束靠不住**：优先投资能让 CI 变红的硬约束；rules / skills / style guide 只是补充。
+- **agent 说“做完了”但证据不可信**：用验收合同、交付物清单、三路审查和门控 JSON 把“完成”变成可核对证据。
+- **并行越多越乱**：用文件所有权、单写端、信任阶梯与并行上限控制规模；PC / 小程序并行各有隔离规范。
+- **同一个错误反复出现**：用 `lessons-ledger.tsv` 把纠正固化到代码库结构、CI 硬约束、rules、skills 或模板。
+- **软约束靠不住**：优先投资能让 CI 变红的硬约束；skills 是流程指引，**不能自动强制门禁**。
 
-## 安装为 Capy 插件 / Agent Skills（EFE）
+## 2. 安装（Capy 插件 / Agent Skills）
 
-本仓库是标准 Agent Plugins 布局：根目录 [`plugin.json`](./plugin.json)（`name: "efe"`）+ 根 `skills/<name>/SKILL.md`。**真正使用的调用名是 `efe`（`$efe`）**，Engineering Fence 是全称说明。
+本仓库是标准 Agent Plugins 布局：根 [`plugin.json`](./plugin.json)（`name: "efe"`）+ 根 `skills/<name>/SKILL.md`。**默认调用名是 `$efe`**（Engineering Fence 为全称）。
 
-- **Capy 插件（从 GitHub 仓库安装）**：打开 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>，或在 Settings → MCP & plugins → Add your own → GitHub repository 粘贴仓库 URL；安装后调用 `$efe`。
-- **分支预览（插件开发分支）**：<https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence/tree/feat/capy-plugin>
-- **skills.sh CLI（Claude Code / Codex / Cursor / Pi / OpenCode / Antigravity 等）**：
+| 方式 | 操作 |
+| --- | --- |
+| **Capy 插件（推荐）** | 打开 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>，或在 Settings → MCP & plugins → Add your own → GitHub repository 粘贴仓库 URL；安装后输入 `$efe` |
+| **分支预览（插件开发分支）** | <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence/tree/feat/capy-plugin> |
+| **skills.sh CLI** | `npx skills add pjki100/engineeringfence`（Claude Code / Codex / Cursor / Pi / OpenCode / Antigravity 等） |
 
-  ```bash
-  npx skills add pjki100/engineeringfence
-  ```
+> 边界：skills 是流程指引，不能自动强制门禁；真正拦截靠 `tools/fence_gate.py`、`tools/fence_profiles.py`、CI 与人工审批。`skills/workbuddy/` 是第三方技能原文（不在 MIT 范围），不是本插件技能。
 
-- **技能一览（短小、可单独调用，覆盖完整开发测试流程，不只是小程序）**：
+## 3. 3 分钟上手
 
-| 技能 | 调用 | 覆盖内容 |
+### 3.1 一键默认用法：`$efe`
+
+调用 `$efe` 即进入**默认全自动流水线**，无需额外参数：识别项目根/技术栈与适用 profiles → 生成或校验 `fence-profiles.json` → 运行可用的静态/行为/API-3S/performance/UI 对比/流程验证检查 → 生成 O01–O10 交付输出草稿与证据索引 → 在授权范围内运行项目已有测试命令 → 汇总最终输出物到 `efe-output/` → 对可逆静态问题自动修复并重跑；遇失败/缺测/缺证/凭据/真实外部系统/不可逆或合并发布则停在 `BLOCKED` 并写明原因。
+
+确定性部分可用辅助脚本执行（只运行工具仓可信脚本，**不执行目标项目命令**）：
+
+```bash
+python3 tools/efe_run.py --root <项目根> --out efe-output [--require-acceptance] [--json]
+```
+
+输出（默认 `efe-output/`）：
+
+```text
+efe-output/
+├── efe-summary.md                  # 中文汇总：结论 / profile 表 / 阻塞 / 待人工 / 下一步
+├── efe-results.json                # 机器可读结果（selected / profiles / blocked / pending_human）
+├── fence-profiles.json             # 仅在项目无 manifest 时自动生成，需复核
+├── profiles/<name>.json            # 各 profile 原始输出
+├── delivery-outputs.draft.json     # O01–O10 草稿（全部 not_run，不填 pass）
+├── QUALITY_GATE_REPORT.draft.md    # 质量门报告草稿（需补 D1–D15/三路审查）
+├── QUALITY_GATE_DECISION.draft.json# 草稿恒为 pass=false
+└── pending-human.md                # 未完成 / 待人工清单
+```
+
+**边界**：自动完成 ≠ 自动审批。`$efe` / `efe_run.py` 不得伪造 pass、不得自动合并/发布/改生产/写库/绕过人类签认；最终输出必须分列已通过、失败、未测、模拟、待人工。`quality-gate` 草稿恒为 `pass=false`，`production_acceptance` 固定 `not_determined`。
+
+### 3.2 手动五步
+
+1. **选 profile**：按项目技术栈选择 `fence-profiles.json` 中的 profile（见下表）。
+2. **写 manifest**：在项目根写 `fence-profiles.json`（模板 [`templates/fence-profiles.json`](./templates/fence-profiles.json)），显式声明 `profiles` 与可选 `profile_roots`、`require_acceptance`、`decision`、`expected_head`。
+3. **跑检查**：
+
+   ```bash
+   # 只看材料（决策/报告/合同/交接/台账/所有权/证据/head）
+   python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --expected-head <sha> --json
+
+   # 统一入口：预检（acceptance_satisfied=false）
+   python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --json
+
+   # 正式验收：显式 --require-acceptance（必跑 profiles + 材料门）
+   python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance \
+     --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --expected-head <sha> --json
+   ```
+
+4. **交 O01–O10**：按 [`docs/09-delivery-outputs.md`](./docs/09-delivery-outputs.md) 准备 `delivery-outputs.json`、真实证据与索引；正式验收必须选择并通过 `delivery`，选择 `backend` 时还必须选择并通过 `api_latency`。
+5. **人工审核**：负责人按 8 条清单 + 独立视觉复审，零缺陷才提交人类验收；合并/发布/凭据/全局变量/真实外部对接/不可逆动作需人类审批。
+
+退出码：`0` pass（仅表示材料/所跑检查通过，可进入人工审核）；`1` fail；`2` error/配置/路径/缺包；`3` not_applicable（**不是通过**）。
+
+## 4. 工程围栏图示
+
+### 4.1 精简流程
+
+```mermaid
+flowchart LR
+  S[切片与验收合同] --> P[开工前 S0–S8 快照]
+  P --> D[开发 + 静态检查<br/>backend/pc/miniapp]
+  D --> T[测试三件套<br/>ui_compare / flow_verify / performance+api_latency]
+  T --> G[交付前 D1–D15 + 质量门<br/>报告 / 决策 JSON]
+  G --> O[O01–O10 交付输出<br/>delivery 核对]
+  O --> R[独立审核<br/>8 条清单 + 视觉复审]
+  R -->|有缺陷| D
+  R -->|零缺陷| H[人类验收 → 合并/发布]
+```
+
+### 4.2 六个页签图示（与交互图同版本）
+
+交互版：[`fence-diagram.html`](./fence-diagram.html)（6 个页签：围栏全景 / 多端与并行 / 交付产物 / 信任与自循环 / 约束分层 / 工具与取证；支持 `#页签名` 深链；下方截图与交互图同版本）。
+
+![多端与并行：八项正式 profile、PC 并行与小程序并行专题](docs/assets/fence-diagram/02-multi-end-parallel.png)
+
+*图 2 · 多端与并行：八项 profile 随包；PC 与小程序并行隔离、汇合交叉回归。*
+
+![交付产物：O01–O10 交付输出与机器核对](docs/assets/fence-diagram/03-delivery-outputs.png)
+
+*图 3 · 交付产物：O01–O10 清单、delivery 机器核对与 CI/插件状态（材料校验 ≠ 真实验收）。*
+
+![信任与自循环：信任曲线、阶梯升级与自循环四环](docs/assets/fence-diagram/04-trust-self-loop.png)
+
+*图 4 · 信任与自循环：信任来自可复核结果；升级需人类确认，禁止跳级。*
+
+![约束分层：优先投资能让 CI 变红的硬约束](docs/assets/fence-diagram/05-constraint-layers.png)
+
+*图 5 · 约束分层：①代码库结构 / ②静态分析 > ③rules / ④skills / ⑤style guide。*
+
+![工具与取证：人机通道、执行工具与 BLOCKED_TOOL 规则](docs/assets/fence-diagram/06-tools-evidence.png)
+
+*图 6 · 工具与取证：computer use / Ego / Orca / OpenSkyDrive / automation / 飞书 / 模型路由；工具失败记 `BLOCKED_TOOL`。*
+
+## 5. 工程节点工具清单
+
+| 阶段 / 节点 | 工具 / 脚本命令 | 输出 / 退出码 | 人工审批 / 限制 |
+| --- | --- | --- | --- |
+| 开工前 S0–S8 | 读文档、贴快照、写验收合同；`templates/acceptance-contract.md` | 开工快照 + 合同 | 无合同不开工；范围/基线变更需人类确认 |
+| backend 静态检查 | `python3 profiles/backend/check.py --root <根> --json` | `0/1/2/3`；findings 是待核查线索 | SQL 只放 Mapper XML；不连接数据库/不执行 SQL；不替代接口与人工验收 |
+| pc 静态检查 | `python3 profiles/pc/check.py --root <根> --json`（可 `--baseline`） | `0/1/2/3`；14 条硬规则 | 静态预检 ≠ 完整验收；baseline 不掩盖新增违规；并行见 `profiles/pc/README.md` §2.3 |
+| miniapp 静态检查 | `python3 profiles/miniapp/check.py --root <根> --json [--dist <产物>]` | `0/1/2/3`；仅 uni-app→mp-weixin | 不传 `--dist` 时开发目录估算≠真实包体；不替代真机/开发者工具 |
+| performance | `python3 profiles/performance/check.py --root <根> --json` | `0/1/2/3`；`baseline_established` 不是验收 | 只读预算/样本/结果，不发流量；正式验收只接受 `pass/pass` |
+| api_latency（API-3S） | `python3 profiles/api_latency/check.py --root <根> --json` | `0/1/2/3`；逐接口中文报告 | 方案优先 > 人类逐接口授权 > 单次 ≤3000ms 兜底；不发请求；单次超限不可被均值/重跑抵消 |
+| delivery（O01–O10） | `python3 profiles/delivery/check.py --root <交付目录> --json` | `0/1/2/3`；核对索引/状态/证据/审核 | 材料校验 ≠ 真实验收；正式验收必选；O10 已提 PR≠已合并 |
+| ui_compare（UI 对比 / O03） | `python3 profiles/ui_compare/check.py --root <根> --json` | `0/1/2`；真实 PNG 逐像素差异 + 显式阈值 + 签认区域 | 不启动浏览器/不生成截图；图片一致 ≠ 业务流程通过；截图由 Ego/computer use 采集 |
+| flow_verify（流程验证 / O04） | `python3 profiles/flow_verify/check.py --root <根> --json` | `0/1/2`；校验计划/结果/证据/hash；失败缺测模拟分列 | 不执行目标项目代码；真实流程由 Ego/Playwright/computer use/API 脚本执行；人工审核业务含义 |
+| 材料门 | `python3 tools/fence_gate.py --root . --decision <JSON> --expected-head <sha> --json` | `0/1/2/3`；`business_acceptance=not_determined` | 只看材料；退出 0 不等于验收/合并批准 |
+| 统一入口 | `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json [--require-acceptance] --json` | `0/1/2/3`；固定白名单 8 profiles | 工具仓与目标根必须分离；不执行目标项目命令 |
+| `$efe` 默认流水线 | `python3 tools/efe_run.py --root <项目根> --out efe-output [--require-acceptance]` | `efe-output/` 汇总/结果/草稿；退出码同统一入口 | 只跑可信工具脚本；不执行项目命令；草稿恒 `pass=false`；不自动审批/合并 |
+| 浏览器/桌面取证 | Ego Lite、computer use、Orca CLI、OpenSkyDrive（macOS 实验性） | 截图/断言/布局 JSON/日志 | 工具失败记 `BLOCKED_TOOL`；截图脱敏；同页动作串行；Ego 仅浏览器工具，Space ≠ 登录隔离 |
+| 自动化与人机通道 | automation / incoming webhook / 飞书 / 应用内消息 / 模型路由 | 巡检记录、脱敏摘要、决策留痕 | 不得绕过门闸自动合并；只传脱敏摘要；模型路由不改变红线 |
+| CI | `.github/workflows/fence-ci.yml` | 统一测试 + 8 profile 自测 + `all-profiles` 正式验收正例 | 只用公开合成示例；不联网业务/私有数据、不部署、不付费 |
+
+## 6. 技能清单（`$efe`）
+
+| 技能 | 调用 | 覆盖 |
 | --- | --- | --- |
-| 入口/索引 | `$efe` | 全流程地图、最小步骤、必须运行的脚本与人工审批边界 |
-| 六项 profiles | `$efe-profiles` | backend（Java/RuoYi/Mapper XML/DB）、pc（Vue 3+TS）、miniapp（uni-app→mp-weixin）、performance、api_latency、delivery |
-| 交付闸门与 O01–O10 | `$efe-delivery` | S0–S8、D1–D15、质量门、O01–O10 交付输出、上游回馈 |
-| 接口与性能 | `$efe-api-performance` | API-3S（适用方案优先/逐接口授权/3s 兜底）、性能测试与原始样本 |
-| 测试三件套 | `$efe-testing` | UI 对比（O03，ui_compare 模块集成中）、流程验证（O04，flow_verify 模块集成中）、性能（performance + api_latency / O02） |
-| PC 并行 | `$efe-pc-parallel` | 独立 worktree/端口/缓存/浏览器会话、共享组件与锁文件串行协调、汇合交叉回归与 UI 同状态对比 |
+| 入口/默认流水线 | `$efe` | 默认全自动流水线、全流程地图、最小步骤、必须运行的脚本与人工审批边界 |
+| 六项基础 profiles | `$efe-profiles` | backend / pc / miniapp / performance / api_latency / delivery（另含 ui_compare / flow_verify 入口） |
+| 交付闸门与 O01–O10 | `$efe-delivery` | S0–S8、D1–D15、质量门、O01–O10、上游回馈 |
+| 接口与性能 | `$efe-api-performance` | API-3S（方案优先/逐接口授权/3s 兜底）、性能测试与原始样本 |
+| 测试三件套 | `$efe-testing` | UI 对比（`ui_compare` + O03）、流程验证（`flow_verify` + O04）、性能（`performance` + `api_latency` + O02） |
+| PC 并行 | `$efe-pc-parallel` | 独立 worktree/端口/缓存/浏览器会话、共享文件单写端、汇合交叉回归与 UI 同状态对比 |
 | 小程序并行 | `$efe-miniapp-parallel` | 并行隔离/汇合交叉回归、uni-app 静态门禁、合成 PoC 复跑 |
-| 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书人机通道、模型路由及 BLOCKED_TOOL/脱敏/串行/人工审批约束 |
-| 审核与 RSI | `$efe-review-rsi` | 8 条清单+视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 |
+| 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书、模型路由及 `BLOCKED_TOOL` 约束 |
+| 审核与 RSI | `$efe-review-rsi` | 8 条清单 + 视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 |
 
-> 边界：这些 skill 是流程指引，**不能自动强制门禁**；真正拦截靠 `tools/fence_gate.py`、`tools/fence_profiles.py`、CI 与人工审批。`skills/workbuddy/` 为第三方技能原文（不在 MIT 范围），不是本插件技能。
+## 7. 参考来源
 
-## 目录结构
+| 来源 | 采用内容 | 边界 |
+| --- | --- | --- |
+| [pstack](https://github.com/backnotprop/pstack)（[cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack)，作者 Lauren Tan / Poteto；MIT） | 工程原则与 skills 风格（`show-me-your-work`、`correct`、`no-prose`、`blast-radius`、`create-verification-skill`、`swarm` 等）；本仓库插件/技能布局参考其根 `plugin.json` + `skills/<name>/SKILL.md`；安装 `npx skills add backnotprop/pstack` | 只吸收原则并通用化改写，不照搬 pstack 原文 |
+| [Lauren Tan / Poteto 信任曲线](https://blog.hyperindex.org/poteto-2000-prs-a-month-trust-agents/) 与 [信任阶梯图解](http://haolijie.yryc.wang/LaurenTan_TrustLevelToAgent_WithGrokBot.html) | 信任曲线、三根支柱、Stage 0–5 信任阶梯、约束分层、skill eval、纠正固化、园丁 | 信任升级需人类确认，不自动放权 |
+| WorkBuddy 三个行为级技能 | `preflight-no-false-start`（S0–S8）、`delivery-no-pseudoblock`（D1–D12）、`delivery-quality-gate`（G1–G12）；G 已并入 **D1–D15**（只跑一遍） | 原文收录在 [`skills/workbuddy/`](./skills/workbuddy/README.md)，**版权归原作者，不在本仓库 MIT 范围**；本方案只做通用化整合 |
+| Boris Cherny《This is how I use Claude Code today》（X 长帖 2135821781680509089） | 目标式验收、verify 负例、显式非目标、量化巡检、独立复现（映射见 `docs/01` §7） | 不照搬放权/自动合并等做法 |
+| Dromara RuoYi-Vue-Plus / plus-ui 文档 | backend / pc profile 的规范依据（分层、API 封装、权限、性能与安全规则） | 规则不绑定具体 UI 组件库 |
+| [mp-headless-runtime](https://www.npmjs.com/package/mp-headless-runtime) 1.6.0 | 可选无头小程序运行时（合成 PoC 使用；非微信官方） | 不随仓库分发第三方源码/二进制；许可见 PoC `THIRD_PARTY_NOTICES.md` |
+| 其他公开实践 | GitHub required checks、Anthropic evals、OpenAI Harness、Google SRE 有界重试、OWASP Complete mediation | 只采用与现有门闸兼容的增量 |
+
+## 8. 目录结构（精简）
 
 ```text
 .
-├── README.md                     # 本文件
-├── LICENSE                       # MIT
-├── plugin.json                   # Agent Plugins 清单（name: efe；skills/ 下为插件技能）
-├── .github/workflows/fence-ci.yml # 仓库自身 CI：统一测试 + 六 profile 测试 + all-profiles 正式验收正例
-├── fence-diagram.html            # 单文件 6 页签交互图示（浅/深色自适应；第六页签含 API-3S 与 O01–O10）
+├── plugin.json                   # Agent Plugins 清单（name: efe）
+├── fence-diagram.html            # 6 页签交互图示（与 docs/assets/fence-diagram/*.png 同版本）
 ├── docs/
-│   ├── 01-constraint-layers.md   # 约束分层：五层，优先投资硬约束
-│   ├── 02-trust-curve.md         # 信任曲线与信任阶梯 Stage 0–5
-│   ├── 03-three-gates.md         # 三道闸：开工前 / 交付前 / 审核
-│   ├── 04-self-loop.md           # 自循环机制：四个环
-│   ├── 05-agent-invocation.md    # 智能体调用与工具
-│   ├── 06-reference-tools.md     # 参考工具与插件说明（pstack / WorkBuddy）
-│   ├── 07-how-to-use.md          # 三种角色怎么用、新项目 7 步接入、FAQ
-│   ├── 08-profile-entry.md       # 统一 profile 入口、显式适用清单、无数据库纯前端首用验收
-│   ├── 09-delivery-outputs.md    # O01–O10 通用工程交付输出契约与上游回馈流程
-│   └── performance-testing.md    # 性能测试实施与验收规范（预算/基线/验收/复测/API-3S）
+│   ├── 01–09 专题文档            # 约束分层 / 信任曲线 / 三道闸 / 自循环 / 工具 / 参考 / 使用 / profile / 交付输出
+│   ├── performance-testing.md    # 性能测试与 API-3S 规范
+│   └── assets/fence-diagram/     # README 6 张图示截图
 ├── tools/
-│   ├── fence_gate.py             # 无依赖 Python 标准库门控校验器（只看材料，离线可跑）
-│   └── fence_profiles.py         # 统一 profile 入口（执行显式声明的必跑项，可选联动材料门）
-├── tests/
-│   ├── test_fence_gate.py        # 材料门正反例回归（unittest，含真实 git 提交正例）
-│   └── test_fence_profiles.py    # profile 入口集成测试（合成正反例、声明矛盾、隔离/安全、真实模块）
-├── profiles/                     # 可信 profile 模块（固定白名单）
-│   ├── README.md
-│   ├── backend/                  # RuoYi 风格 Java / Mapper XML / 建表迁移静态检查
-│   ├── pc/                       # Vue 3 + TypeScript PC 前端静态检查（支持 --baseline）
-│   ├── miniapp/                  # uni-app → mp-weixin 静态检查（check.py / test_check.py / README.md）
-│   ├── performance/              # 性能预算 + 结果离线门禁（不发流量）
-│   ├── api_latency/              # API-3S 后端接口性能硬门（方案优先/3s 兜底/逐接口授权/中文报告）
-│   └── delivery/                 # O01–O10 通用工程交付输出清单（非 D16，不改 D1–D15）
-├── templates/                    # 13 个通用模板
-│   ├── acceptance-contract.md
-│   ├── quality-gate-report.md
-│   ├── quality-gate-decision.json
-│   ├── delivery-outputs.json
-│   ├── delivery-outputs.md
-│   ├── decision-log.tsv
-│   ├── worker-handoff.md
-│   ├── feature-map.tsv
-│   ├── skill-eval-rubric.md
-│   ├── verification-cli-contract.md
-│   ├── ownership.tsv
-│   ├── fence-profiles.json
-│   └── lessons-ledger.tsv
-├── examples/                     # 脱敏示例数据（非生产证据）
-│   ├── README.md
-│   ├── feature-map.example.tsv
-│   ├── lessons-ledger.example.tsv
-│   ├── ownership.example.tsv
-│   ├── fence-profiles.example.json
-│   ├── fence-profiles.performance.example.json
-│   ├── all-profiles/             # 六 profile 统一入口合成示例（复制到工具仓外运行）
-│   ├── miniapp-parallel-poc/     # 小程序双 worker 并发/隔离/并行重放合成 PoC 源码（产物本地复跑生成）
-│   └── applicability.no-database-frontend.example.json
-└── skills/                       # Agent Skills（根 skills/<name>/SKILL.md，插件技能）
-    ├── efe/                      # 总入口（$efe）：全流程地图、脚本与人工审批边界
-    ├── efe-profiles/             # 六项 profile 检查入口
-    ├── efe-delivery/             # D1–D15、质量门与 O01–O10
-    ├── efe-api-performance/      # API-3S 与性能验收
-    ├── efe-testing/              # 测试三件套：UI 对比 / 流程验证 / 性能
-    ├── efe-pc-parallel/          # PC 端并行开发隔离与汇合交叉回归
-    ├── efe-miniapp-parallel/     # 小程序并行模式与 PoC 复跑
-    ├── efe-tools/                # 工具与执行层：桌面/浏览器取证、自动化、人机通道、模型路由
-    ├── efe-review-rsi/           # 审核、对比验证、信任曲线与 RSI
-    └── workbuddy/                # 第三方技能原文收录（不在 MIT 许可范围）
-        ├── README.md
-        ├── delivery-quality-gate/    # G1–G12 行为级交付闸门 + 36 组改写库
-        ├── delivery-no-pseudoblock/  # D1–D12 交付前闸门
-        └── preflight-no-false-start/ # S0–S8 开工前闸门
+│   ├── fence_gate.py             # 材料门校验器（只看材料）
+│   ├── fence_profiles.py         # 统一 profile 入口（固定白名单 8 profiles）
+│   └── efe_run.py                # $efe 默认流水线辅助脚本（不执行项目命令）
+├── profiles/                     # backend / pc / miniapp / performance / api_latency / delivery / ui_compare / flow_verify
+├── skills/                       # efe 及 8 个 efe-* 技能 + 第三方 workbuddy（不在 MIT）
+├── templates/                    # 验收合同、质量门、O01–O10、manifest、台账等模板
+├── examples/
+│   ├── all-profiles/             # 8 profile 合成正例（复制到工具仓外运行）
+│   └── miniapp-parallel-poc/     # 合成双 worker 并行 PoC 源码（产物本地复跑生成）
+├── tests/                        # 统一测试、profile 集成测试、efe_run 测试
+└── .github/workflows/fence-ci.yml
 ```
 
-## 30 秒快速开始
+## 9. CI（GitHub Actions）
 
-1. 打开 [`fence-diagram.html`](./fence-diagram.html) 看全景（6 个页签：围栏全景 / 自循环 / 信任曲线 / 约束分层 / 多智能体与工具 / 规范与门禁入口；第六页签含 API-3S 与 O01–O10）。
-2. 读 [`docs/01-constraint-layers.md`](./docs/01-constraint-layers.md) 和 [`docs/02-trust-curve.md`](./docs/02-trust-curve.md)，判断你的团队现在处于哪个信任阶段。
-3. 把 [`templates/`](./templates/) 和 [`tools/fence_gate.py`](./tools/fence_gate.py) 复制进你的项目，先启用最小闭环：**验收合同 + 门控报告 + 门控决策 JSON + 决策日志 + handoff + ownership.tsv + lessons-ledger**；需要项目规范 / 性能 / 接口性能 / 交付输出清单等必跑项时，再按 [`docs/08-profile-entry.md`](./docs/08-profile-entry.md) 配置 `fence-profiles.json` 与可信 `profiles/<name>/`，并按 [`docs/09-delivery-outputs.md`](./docs/09-delivery-outputs.md) 落实 O01–O10。
-4. 按 [`docs/07-how-to-use.md`](./docs/07-how-to-use.md) 的「新项目 7 步接入」逐项配置；交付前运行 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`（只看材料），或正式验收运行 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`（必跑项 + 材料门）。
-5. 第一波只开 2–3 个 worker，按三道闸跑通一轮，再按信任阶梯决定是否放量。
-
-## 最小可运行校验（fence_gate.py）
-
-`tools/fence_gate.py` 把决策模板与文档中声称的硬门槛落成**机器可判事实**的校验，只依赖 Python 标准库，离线可跑，不执行输入中的命令，不读取 `--root` 之外的文件。
-
-```bash
-python3 tools/fence_gate.py --root . \
-  --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json \
-  --expected-head <被测 head>
-```
-
-- 退出码：`0` 材料自洽且声明 `pass=true`（**仅表示可进入人工审核，不代表业务验收/合并批准**）；`1` 门禁拒绝（缺证/占位/空文件/过期 head/计数矛盾/必需项被阻断/所有权冲突等）；`2` 输入/用法/路径越界；`3` 声明 `pass=false` 且材料自洽。
-- 校验：`gate_list=D1-D15`、S0–S8/D1–D15 结论与证据、报告/合同/交接/决策日志/台账/所有权表一致性、证据存在且非空非占位、被测 head 与报告提交分离、acceptance MAJOR=0 / handoff MAJOR≤2 且有授权与 owner+修复计划、必需项不得 N/A、数值阈值（100%、10/10）、可复用 verify 正常+故意失败样例、复发闭环、多人同路径所有权。
-- 显式适用性：默认 `strict` 保持原有严格策略；`no_database_frontend`（无数据库纯前端）可在 decision `applicability` 与验收合同 §2.4 一致声明时，对写集/事务/回读、DELETE 白名单、模拟标记、硬约束 HC-01～HC-14 填 `N/A` 并写明范围/理由；`generic`（通用模块）仅允许 HC-01～HC-14 填 `N/A`，避免与 HC 编号绑定；未声明或声明不一致仍拒绝。
-- 不替代：8 条清单、视觉复审、业务正确性、模拟/真实对接判断与人工签认；详见 [`docs/03-three-gates.md`](./docs/03-three-gates.md) 第 3.6 节。
-- 自测：`python -m unittest discover -s tests -v`（含真实 git 提交正例与反例）。
-
-## 统一 profile 入口（fence_profiles.py）
-
-`tools/fence_profiles.py` 读取项目显式声明的 `fence-profiles.json`，只运行工具仓固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/check.py`；不执行目标项目的命令或脚本，工具仓与被扫根必须分离。每个 profile 目录必须含 `check.py`、`test_check.py`、`README.md`，调用契约为 `python check.py --root <只读目标目录> --json`，stdout JSON 至少含 `profile` / `status` / `checked` / `findings`，退出码 `0/1/2/3` 对应 `pass/fail/error/not_applicable`。多模块项目可在 manifest 用可选 `profile_roots` 为各 profile 指定 `--root` 内的相对子目录（默认 `.`），例如 `backend` / `pc` / `miniapp` / `performance` / `api_latency` / `delivery` 各自指向子目录。
-
-```bash
-# 只看材料（不执行必跑项）
-python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json
-
-# 只跑项目显式声明的必跑 profile（预检；未开启正式验收时 acceptance_satisfied=false，未要求的 *_satisfied=false）
-python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --json
-
-# 正式验收 + 材料门（显式 --require-acceptance；不能靠省略 manifest 字段降级；manifest 内写 decision 时可省略 --decision）
-python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance \
-  --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --expected-head <被测 head> --json
-```
-
-- 选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；空 `profiles` 返回 `not_applicable`（退出 `3`），不能记为通过。
-- `--require-acceptance` 强制正式验收（覆盖 manifest `require_acceptance: false` 或省略）；预检退出 `0` 只表示所选 profile 预检通过，`acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied` 也为 `false`，但保留单 profile 的 `acceptance_ok` / `acceptance_status` 真实详情。需要完整验收必须显式开启（建议 manifest `require_acceptance: true` 且命令行带 `--require-acceptance`）。
-- `profile_roots` 可选，键必须是已选中的 profile，值必须是 `--root` 内的相对目录（拒绝绝对路径、盘符、UNC、`..` 与符号链接逃逸）；未指定时默认 `.`。`examples/all-profiles/` 提供六 profile 合成示例（复制到工具仓之外运行）。
-- `backend` 是 RuoYi 风格 Java / Mapper XML / 建表迁移静态检查：SQL 只放 Mapper XML 是更严约束；历史表/非 MySQL 方言不强行套新库 DDL 规则（`--db-mode legacy` 或自动跳过，非 MySQL 方言在 `rules_skipped` 说明）；静态 findings 是待核查线索，不替代运行、数据库或人工验收。选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `api_latency` 与 `delivery`；预检（未开启正式验收）时仅代码静态预检，统一入口明确警告“非接口验收”且 `acceptance_satisfied=false`。
-- `pc` 是 Vue 3 + TypeScript PC 前端静态检查（API 分层、组件、权限、性能与安全等 14 条硬规则）；支持 `--baseline` 冻结识别后的存量债务，但 baseline 只是迁移工具，不把新增违规写入 baseline，也不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。
-- `performance` 目录是预算 + 结果，不是发流量；`baseline_established` 仅建立基线、可运行，**不是验收**。项目硬门要求验收时在 manifest 设 `require_acceptance: true` 或传 `--require-acceptance`，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（明确 acceptance 预算 + 达标结果）；baseline 单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。
-- `api_latency` 是 API-3S 后端接口性能硬门：先按已生效、可核对且适用的性能测试方案（范围/阈值/比较符/统计口径/条件，更严或更宽均照办），方案未规定响应时间且无人类逐接口授权时才按单次端到端 ≤3000ms；超时/HTTP 非 2xx/业务失败/漏测/待核实/例外分列，原始失败保留；逐接口中文报告。选择 `backend` 且正式验收时必须同时选择并通过。
-- `delivery` 是 O01–O10 通用工程交付输出清单（非 D16，不改 D1–D15）：核对索引结构、状态分列、证据路径、独立审核与 O10 上游回馈 patch/PR 索引；正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过。O10 未授权公开只制本地 patch 并诚实标待提交，不是完成；PR 发出即可记录为 `open`，不需要假装已合并；无须把 PR 编号预先写进待开 PR 的代码。
-- `miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积，真实包体需构建后用 `--dist` 复测。并行模式见 [`profiles/miniapp/README.md`](./profiles/miniapp/README.md) 第 1.1 节。
-- 六个正式模块均已集成：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`；模块自身测试与统一入口回归见 `tests/` 与各模块 `test_check.py`。
-- 输出固定 `production_acceptance: not_determined`；详见 [`docs/08-profile-entry.md`](./docs/08-profile-entry.md)、[`docs/performance-testing.md`](./docs/performance-testing.md) 与 [`docs/09-delivery-outputs.md`](./docs/09-delivery-outputs.md)。
-
-## CI（GitHub Actions）
-
-仓库自带 [`.github/workflows/fence-ci.yml`](./.github/workflows/fence-ci.yml)：`pull_request`、`push`（`main`）与 `workflow_dispatch` 触发，`permissions: contents: read`，Python 3.12，带 `concurrency` 取消同分支旧运行，依次执行：
+[`.github/workflows/fence-ci.yml`](./.github/workflows/fence-ci.yml)：`pull_request`、`push`（`main`）与 `workflow_dispatch` 触发；`permissions: contents: read`；Python 3.12；`concurrency` 取消同分支旧运行。执行：
 
 1. 统一测试：`python -m unittest discover -s tests -v`
-2. 六个 profile 各自测试：`profiles/{backend,pc,miniapp,performance,api_latency,delivery}` 的 `test_check.py`
-3. `examples/all-profiles` 正式验收正例：复制到工具仓之外后运行 `python tools/fence_profiles.py --root <tmp>/all-profiles --require-acceptance --json`
+2. 八个 profile 各自测试：`profiles/{backend,pc,miniapp,performance,api_latency,delivery,ui_compare,flow_verify}` 的 `test_check.py`
+3. `examples/all-profiles` 正式验收正例（复制到工具仓外运行 `--require-acceptance`）
 
-只用公开合成示例，不联网业务/私有数据，不引入付费或部署。本地验证：统一测试 135 通过；六个 profile 测试全部通过；`all-profiles --require-acceptance` 退出 `0`（`acceptance_satisfied=true`）；CI 实际结果以 GitHub Actions 为准。
+只用公开合成示例，不联网业务/私有数据，不引入付费或部署。
 
-## 怎么用（按角色）
+## 10. 边界与未完成项
 
-| 角色 | 先读 | 日常动作 |
-| --- | --- | --- |
-| 团队负责人 / Captain | [信任曲线](./docs/02-trust-curve.md)、[三道闸](./docs/03-three-gates.md)、[如何使用](./docs/07-how-to-use.md) | 定范围与验收合同、派发 worker、按 8 条清单审核、决定是否升级信任阶段 |
-| Worker（实现 / 验证） | [约束分层](./docs/01-constraint-layers.md)、[三道闸](./docs/03-three-gates.md)、[智能体调用](./docs/05-agent-invocation.md) | 开工前贴 S0–S8 快照、按小单元实现、交付前过 D1–D15 与质量门、写交接与决策日志 |
-| 审核者 / 独立验证 | [三道闸](./docs/03-three-gates.md)、[自循环](./docs/04-self-loop.md)、[如何使用](./docs/07-how-to-use.md) | 从零复审、核对证据与最新 head、写缺陷单、推动纠正固化 |
-
-完整说明见 [`docs/07-how-to-use.md`](./docs/07-how-to-use.md)。
-
-## 文档索引
-
-| 文档 | 内容 |
-| --- | --- |
-| [01 约束分层](./docs/01-constraint-layers.md) | 五层约束（代码库结构 / 静态分析 / rules / skills / style guide），哪些能让 CI 变红，如何投资 |
-| [02 信任曲线与信任阶梯](./docs/02-trust-curve.md) | 信任曲线、三根支柱、Stage 0–5 升级条件与证据、并行规模上限 |
-| [03 三道闸](./docs/03-three-gates.md) | 开工前 S0–S8、交付前 D1–D15（D1–D12 与 G1–G12 去重合并）、交付质量门流水线（本方案自建：验收合同 / 交付物清单 / 三路审查 / 分级 / 修复复审）、审核清单与视觉复审 |
-| [04 自循环机制](./docs/04-self-loop.md) | 纠正固化环、信任阶梯环、机制评审环、园丁巡检环 |
-| [05 智能体调用与工具](./docs/05-agent-invocation.md) | crew 线程、subagent、automation、incoming webhook、飞书通道、computer use、Ego Lite、Orca、OpenSkyDrive、模型路由 |
-| [06 参考工具与插件说明](./docs/06-reference-tools.md) | pstack 每个被采用的 skill / principle 做什么、怎么装、对应围栏哪条；WorkBuddy 三个技能（S0–S8 / D1–D12 / G1–G12）说明、G↔D 对照、采用/改写/舍弃清单与来源核实 |
-| [07 如何使用这套围栏](./docs/07-how-to-use.md) | 三种角色操作手册、新项目 7 步接入、最小可用路径、常见问题 |
-| [08 统一 profile 入口与适用性声明](./docs/08-profile-entry.md) | 材料门 vs 必跑 profile 入口、manifest 显式适用清单与 `profile_roots`、可信模块白名单、profile check.py 契约、无数据库纯前端首用验收、`require_acceptance`、六模块集成状态 |
-| [09 O01–O10 通用工程交付输出契约](./docs/09-delivery-outputs.md) | 任何接入项目默认执行的 O01–O10 交付清单、状态分列与不可绕过规则、O10 上游回馈流程（脱敏最小反例/回归用例→改规则/模板/检查器→复验→patch+公开 PR/fork→审核/版本/吸收）、模板与正反例 |
-| [性能测试实施与验收规范](./docs/performance-testing.md) | 性能预算、测试协议、原始样本、结果、基线、复测、报告与独立验收；API-3S 适用性能方案优先/3s 兜底；基线不等于验收 |
-
-## 来源与致谢
-
-这套方案不是凭空设计的，主要吸收了以下公开实践：
-
-- **Lauren Tan（@poteto）的信任曲线、三根支柱、信任阶梯、约束分层、skill eval、纠正→固化与园丁实践**：公开演讲与社区整理材料启发了本方案的信任模型与自循环设计。相关中文整理见 [信任曲线演讲全文中文版](https://blog.hyperindex.org/poteto-2000-prs-a-month-trust-agents/) 与 [信任阶梯图解](http://haolijie.yryc.wang/LaurenTan_TrustLevelToAgent_WithGrokBot.html)。
-- **[pstack](https://github.com/backnotprop/pstack)**（[cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) 的独立镜像，作者 Poteto / Lauren Tan）：提供 `principle-*` 工程原则与 `show-me-your-work`、`correct`、`no-prose`、`blast-radius`、`create-verification-skill`、`swarm` 等 skills。安装方式：`npx skills add backnotprop/pstack`。详见 [06 参考工具与插件说明](./docs/06-reference-tools.md)。
-- **WorkBuddy 技能市场三个行为级闸门技能**：
-  - `preflight-no-false-start`（AI开工前全自动自检技能，S0–S8 起飞快照，skillId `skill_2104111224655753216`，version 1.0.0，agent_created true，pay_mode 0）；
-  - `delivery-no-pseudoblock`（AI交付前全自动自检技能，D1–D12 闸门快照，skillId `skill_2095070772061040640`，version 1.0.0，agent_created true，pay_mode 0）；
-  - `delivery-quality-gate`（AI交付质量闸门，G1–G12 行为级交付闸门 + 36 组「反例→正例」改写库，skillId `skill_2118168090122452992`，version 1.0.0，agent_created true，pay_mode 0）。
-  三个技能的原文已收录在 [`skills/workbuddy/`](./skills/workbuddy/README.md)（第三方作品，仅作参考，版权归原作者，不在本仓库 MIT 许可范围内）。本方案把 D1–D12 与 G1–G12 去重合并为 **D1–D15**（保留 D1–D12，新增 D13–D15 吸收 G 的非重叠细节与豁免边界）。公开镜像参考：[080115l/preflight-no-false-start-skill](https://github.com/080115l/preflight-no-false-start-skill)、[smiling66652/workbuddy-skill-toolkits](https://github.com/smiling66652/workbuddy-skill-toolkits)、[skills.sh/seawork-labs/delivery-no-pseudoblock](https://skills.sh/seawork-labs/delivery-no-pseudoblock)。详见 [06 参考工具与插件说明](./docs/06-reference-tools.md)。
-- **交付质量门流水线（本方案自建）**：验收合同 → 交付物清单（RUN / RESULT / VISUAL / DOC / MODEL / PACKAGE）→ 三路审查 → BLOCKER / MAJOR / MINOR 分级 → 修复-复审 → 门控报告 / 决策 JSON。这条流水线源自真实项目打样沉淀，**不是** WorkBuddy `delivery-quality-gate` 的内容；后者是 G1–G12 行为级交付闸门。
+- **skills 不能自动强制门禁**：门禁由脚本退出码、CI 与人工审批共同执行；退出码 0 只表示材料/检查通过，不等于业务验收、合并批准或生产放行。
+- **静态检查 ≠ 完整验收**：backend / pc / miniapp / ui_compare / flow_verify 均为离线证据/静态门禁；真实接口测试、性能压测/发流量、浏览器回归、真机/微信开发者工具验收需独立执行环境。
+- **`$efe` 自动流水线边界**：自动完成 ≠ 自动审批；不伪造 pass，不自动合并/发布/改生产/写库；遇失败/缺测/缺证/凭据/真实外部系统/不可逆动作停在 `BLOCKED` 并输出原因；`quality-gate` 草稿恒 `pass=false`。
+- **PoC 边界**：`examples/miniapp-parallel-poc/` 只收录可复跑源码与脚本，不含 `node_modules`、`dist`、`workers`、`results` 或预生成截图/证据；为无头合成验证，不代表微信真机/开发者工具验收，本分支仅做语法校验，运行方式见其 `README.md`。
+- **第三方范围**：`skills/workbuddy/` 原文不在 MIT 范围；PoC 依赖的第三方许可见 `THIRD_PARTY_NOTICES.md`。
+- **待人工**：合并/发布审批、真实外部对接/设备签认、凭据/TLS、全局变量与范围变更、信任阶段升级、人类验收。
 
 ## License
 
 本项目采用 [MIT License](./LICENSE)，版权归 Yang Chen 所有（包括根 `plugin.json` 与 `skills/efe*/` 插件技能）。
 
-`skills/workbuddy/` 下收录的 WorkBuddy 三个技能（`delivery-quality-gate`、`delivery-no-pseudoblock`、`preflight-no-false-start`）为第三方作品，版权归原作者所有，**不在本仓库 MIT 许可范围内**；详见 [`skills/workbuddy/README.md`](./skills/workbuddy/README.md)。
+`skills/workbuddy/` 下收录的 WorkBuddy 三个技能为第三方作品，版权归原作者所有，**不在本仓库 MIT 许可范围内**；详见 [`skills/workbuddy/README.md`](./skills/workbuddy/README.md)。
