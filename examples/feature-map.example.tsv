@@ -1,0 +1,8 @@
+feature_id	module	feature	entry_or_route	reference_source	reference_evidence	ui_cases	behavior_cases	status	owner	notes
+AUTH-F01	AUTH	登录页	/login	legacy/login.srw:120-180	reference/auth/login.md	VUI-01	AUTH-01	verified	AUTH	同状态截图与布局 JSON 齐全
+AUTH-F02	AUTH	会话过期提示	/api/auth/session	legacy/login.srw:240-260	reference/auth/session.md	VUI-02	AUTH-02	verified	AUTH	401 状态已覆盖
+ORDER-F01	ORDER	订单列表	/orders	legacy/order_list.srw:80-210	reference/order/list.md	VUI-10	ORDER-01	verified	ORDER	列序与旧端一致
+ORDER-F02	ORDER	订单取消	POST /api/orders/{id}/cancel	legacy/order_list.srw:520-610	reference/order/cancel.md	VUI-11	ORDER-02	verified	ORDER	白名单写动作；事务 + 审计 + 回读
+ORDER-F03	ORDER	批量导出	/orders/export	legacy/order_list.srw:700-760	reference/order/export.md	VUI-12	ORDER-03	unverified	ORDER	旧端未取证；补采负责人 ORDER
+REPORT-F01	REPORT	日报查询	/reports/daily	legacy/report.srw:60-140	reference/report/daily.md	VUI-20	REPORT-01	verified	REPORT	空态 / 加载态 / 错误态已覆盖
+REPORT-F02	REPORT	外部接口同步	POST /api/reports/sync	legacy/report.srw:300-360	reference/report/sync.md	VUI-21	SIM-01	simulated	REPORT	模拟开关默认开启；API simulated=true + UI 标识

@@ -1,0 +1,2 @@
+feature_id	module	feature	entry_or_route	reference_source	reference_evidence	ui_cases	behavior_cases	status	owner	notes
+<MOD>-F01	<MOD>	<功能名>	<路由 / 入口>	<源码文件:行号>	<取证卡 / 点击盘点章节>	<VUI-xx>	<case_id>	<当前状态>	<lane>	<备注 / 未取证 / 模拟 / 需人工>

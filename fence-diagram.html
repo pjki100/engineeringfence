@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工程围栏全景（Engineering Fence）</title>
+<style>
+:root{--bg:#ffffff;--text:#1a1a1a;--muted:#666666;--border:#d0d0d0;--grid:#ececec;--surface:#fafafa;--accent:#2563eb;--c1:#2563eb;--c2:#0d9488;--c3:#7c3aed;--c4:#d97706;--c5:#dc2626;--c6:#0891b2;--c7:#4d7c0f;--c8:#be185d;}
+@media (prefers-color-scheme: dark){:root{--bg:#111111;--text:#e8e8e8;--muted:#9a9a9a;--border:#3a3a3a;--grid:#262626;--surface:#1a1a1a;--accent:#60a5fa;--c1:#60a5fa;--c2:#2dd4bf;--c3:#a78bfa;--c4:#fbbf24;--c5:#f87171;--c6:#22d3ee;--c7:#a3e635;--c8:#f472b6;}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.5}
+h1{font-size:16px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{font:inherit;font-size:12px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer}
+.tabs button.on{border-color:var(--accent);color:var(--accent)}
+#wrap{max-width:760px}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<h1>工程围栏全景（Engineering Fence）</h1>
+<div class="sub">通用工程围栏 · 含自循环 / 信任曲线 / 约束分层 / 智能体与工具</div>
+<div class="tabs" id="tabs"></div>
+<div id="wrap"><svg id="svg" viewBox="0 0 720 520" role="img" aria-label="工程围栏全景"></svg></div>
+<script>
+(function(){
+  var views = ['围栏全景','自循环','信任曲线','约束分层','多智能体与工具'];
+  var view = views[0];
+  var svg = document.getElementById('svg');
+  var tabs = document.getElementById('tabs');
+  function C(i){ return 'var(--c' + ((i%8)+1) + ')'; }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function txt(x,y,s,size,fill,anchor,weight){ return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+fill+'" text-anchor="'+(anchor||'start')+'" font-weight="'+(weight||400)+'">'+esc(s)+'</text>'; }
+  function viewPipeline(W){
+    var parts = [];
+    var stages = [
+      ['1','切片','lane/slice · feature_id · owner · 模型'],
+      ['2','开工前 S0–S8','读取快照 + 验收合同（无合同不开工）'],
+      ['3','实现','小单元 · 一变更一 owner · 硬约束先行'],
+      ['4','验证','CLI + feature map + 证据（截图/回读/审计）'],
+      ['5','交付质量门','D1–D12 + 三路审查 → 门控报告/决策'],
+      ['6','审核','Captain 8 条清单 + GLM-5.3-Flash 复审'],
+      ['7','人类验收 → 合并','main → 推送远程 · 事后抽检']
+    ];
+    var top = 30, rh = 50, gap = 16;
+    parts.push(txt(8, 14, '软约束（引导）：rules · skills · feature map · 验收合同', 10.5, 'var(--muted)'));
+    for (var i=0;i<stages.length;i++){
+      var y = top + i*(rh+gap);
+      parts.push('<rect x="8" y="'+y+'" width="'+(W-16)+'" height="'+rh+'" rx="6" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>');
+      parts.push('<circle cx="30" cy="'+(y+rh/2)+'" r="11" fill="'+C(i)+'"/>');
+      parts.push(txt(30, y+rh/2+4, stages[i][0], 12, 'var(--surface)', 'middle', 600));
+      parts.push(txt(50, y+20, stages[i][1], 12.5, 'var(--text)', 'start', 600));
+      parts.push(txt(50, y+37, stages[i][2], 10, 'var(--muted)'));
+      if (i < stages.length-1){
+        var ax = W/2, ay = y+rh, by = y+rh+gap-3;
+        parts.push('<line x1="'+ax+'" y1="'+ay+'" x2="'+ax+'" y2="'+by+'" stroke="var(--border)" stroke-width="1"/>');
+        parts.push('<polygon points="'+ax+','+(by+4)+' '+(ax-4)+','+(by-2)+' '+(ax+4)+','+(by-2)+'" fill="var(--border)"/>');
+      }
+    }
+    var fy = top + stages.length*(rh+gap) - gap + 16;
+    parts.push(txt(8, fy, '硬约束（CI 必红）：HC-01~HC-14', 10.5, 'var(--text)', 'start', 600));
+    parts.push(txt(8, fy+15, 'mvn test · npm run build · SQL 仅 mapper XML · 禁 DDL · 脱敏', 10, 'var(--muted)'));
+    parts.push(txt(8, fy+30, '自循环：缺陷 → 台账 → 固化 → 围栏更新 → 下一波', 10, 'var(--accent)'));
+    return { h: fy+42, parts: parts };
+  }
+  function viewLoop(W){
+    var parts = [];
+    var cx = W/2, cy = 128, r = Math.min(100, W/2 - 58);
+    var nodes = [
+      ['1 开发','切片 · 实现'],
+      ['2 验证','CLI · 证据'],
+      ['3 审核','8 条 · GLM'],
+      ['4 缺陷→台账','lessons-ledger'],
+      ['5 固化→围栏','CI · rules · skills']
+    ];
+    parts.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="var(--grid)" stroke-width="1" stroke-dasharray="3 4"/>');
+    var pts = [];
+    for (var i=0;i<5;i++){
+      var a = (-90 + i*72) * Math.PI/180;
+      pts.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]);
+    }
+    for (var i=0;i<5;i++){
+      var p = pts[i], q = pts[(i+1)%5];
+      var dx = q[0]-p[0], dy = q[1]-p[1];
+      var len = Math.sqrt(dx*dx+dy*dy) || 1;
+      var ux = dx/len, uy = dy/len;
+      var sx = p[0] + ux*40, sy = p[1] + uy*22;
+      var ex = q[0] - ux*40, ey = q[1] - uy*22;
+      parts.push('<line x1="'+sx.toFixed(1)+'" y1="'+sy.toFixed(1)+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" stroke="var(--border)" stroke-width="1.2"/>');
+      parts.push('<polygon points="'+ex.toFixed(1)+','+ey.toFixed(1)+' '+(ex-ux*7-uy*4).toFixed(1)+','+(ey-uy*7+ux*4).toFixed(1)+' '+(ex-ux*7+uy*4).toFixed(1)+','+(ey-uy*7-ux*4).toFixed(1)+'" fill="var(--border)"/>');
+    }
+    for (var j=0;j<5;j++){
+      var bx = pts[j][0]-52, by = pts[j][1]-16;
+      parts.push('<rect x="'+bx.toFixed(1)+'" y="'+by.toFixed(1)+'" width="104" height="32" rx="6" fill="var(--surface)" stroke="'+C(j)+'" stroke-width="1.5"/>');
+      parts.push(txt(pts[j][0], by+13, nodes[j][0], 10.5, 'var(--text)', 'middle', 600));
+      parts.push(txt(pts[j][0], by+26, nodes[j][1], 9, 'var(--muted)', 'middle'));
+    }
+    var y = cy + r + 34;
+    parts.push(txt(8, y, '机制评审（每波收尾）', 11, 'var(--text)', 'start', 600));
+    parts.push(txt(8, y+15, '重复缺陷？缺失检查？→ 新增 worker / 检查 / skill / 自动化 → 更新围栏', 10, 'var(--muted)'));
+    y += 34;
+    parts.push(txt(8, y, '园丁巡检（每天 09:00）', 11, 'var(--text)', 'start', 600));
+    parts.push(txt(8, y+15, '台账未闭环 · 证据存在性 · feature map · 镜像 · HC → 报告 Captain', 10, 'var(--muted)'));
+    y += 34;
+    parts.push(txt(8, y, '固化落点：①代码库结构 ②CI 硬约束 ③rules ④skills ⑤模板/feature map', 10, 'var(--muted)'));
+    y += 15;
+    parts.push(txt(8, y, '每纠正一次 → 固化成硬约束或 skill → 下一波自动受益', 10, 'var(--accent)'));
+    return { h: y+12, parts: parts };
+  }
+  function viewTrust(W){
+    var parts = [];
+    var ml = 36, mr = 14, mt = 16, mb = 26;
+    var cw = W - ml - mr, ch = 190;
+    parts.push('<line x1="'+ml+'" y1="'+(mt+ch)+'" x2="'+(ml+cw)+'" y2="'+(mt+ch)+'" stroke="var(--border)"/>');
+    parts.push('<line x1="'+ml+'" y1="'+mt+'" x2="'+ml+'" y2="'+(mt+ch)+'" stroke="var(--border)"/>');
+    for (var g=1; g<=4; g++){
+      var gy = mt + ch - (ch*g/4);
+      parts.push('<line x1="'+ml+'" y1="'+gy+'" x2="'+(ml+cw)+'" y2="'+gy+'" stroke="var(--grid)" stroke-width="1"/>');
+    }
+    parts.push(txt(ml-6, mt+6, '信任', 10, 'var(--muted)', 'end'));
+    parts.push(txt(ml+cw, mt+ch+22, '并行 agent 数量 →', 10, 'var(--muted)', 'end'));
+    var xs = ['1','1–5','5–10','10–20','数百','数千'];
+    var pts = [];
+    for (var i=0;i<6;i++){
+      var x = ml + cw*(i/5);
+      var t = 1 - Math.exp(-(i+0.6)/1.9);
+      var y = mt + ch - ch*t*0.92;
+      pts.push([x,y]);
+      parts.push(txt(x, mt+ch+14, xs[i], 9.5, 'var(--muted)', 'middle'));
+    }
+    var d = 'M ' + pts.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' L ');
+    parts.push('<path d="'+d+'" fill="none" stroke="'+C(0)+'" stroke-width="2"/>');
+    for (var j=0;j<6;j++){
+      parts.push('<circle cx="'+pts[j][0]+'" cy="'+pts[j][1]+'" r="4" fill="'+C(0)+'"/>');
+      parts.push(txt(pts[j][0], pts[j][1]-8, String(j), 10, 'var(--text)', 'middle', 600));
+    }
+    var cx = (pts[1][0]+pts[2][0])/2, cy = (pts[1][1]+pts[2][1])/2;
+    parts.push('<circle cx="'+cx+'" cy="'+cy+'" r="6" fill="none" stroke="var(--accent)" stroke-width="2"/>');
+    parts.push(txt(cx, cy+20, '当前阶段', 10, 'var(--accent)', 'middle', 600));
+    var ly = mt+ch+mb+14;
+    var lines = [
+      '信任阶梯：0 盯每一步 → 1 验证 → 2 Skills',
+      '→ 3 Evals → 4 云端规模化 → 5 自动合并',
+      '示例：Stage 1 验证 → Stage 2 Skills 过渡',
+      'Stage 3 Evals 未开始；Stage 4/5 禁止跳级',
+      '不信任一个 agent，就不要开一百个',
+      '每纠正一次 → 固化成 lint / 规则 / skill'
+    ];
+    for (var k=0;k<lines.length;k++){
+      parts.push(txt(8, ly+k*15, lines[k], 10, 'var(--muted)'));
+    }
+    return { h: ly + lines.length*15 + 6, parts: parts };
+  }
+  function viewLayers(W){
+    var parts = [];
+    var layers = [
+      ['⑤ Style guide','软约束 · 人工评审','示例：人工评审 + 8 条清单', 0.56],
+      ['④ Skills','软约束 · agent 可能忘记','示例：verification-review · 模板 · 脚本', 0.68],
+      ['③ Rules / Bugbot','软约束 · agent 可能忘记','示例：AGENTS.md · CREW.md · 门闸 01–07', 0.80],
+      ['② 静态分析','硬约束 · 能让 CI 变红','示例：mvn test · npm run build · SQL 仅 XML', 0.92],
+      ['① 代码库结构','硬约束 · 能让 CI 变红','示例：分层 / 模块边界 / 一 feature 一目录', 1.0]
+    ];
+    parts.push(txt(8, 14, '优先投资能让 CI 变红的硬约束（①②）', 11, 'var(--text)', 'start', 600));
+    var y = 24;
+    for (var i=0;i<layers.length;i++){
+      var L = layers[i];
+      var bw = (W-16)*L[3];
+      var bx = (W-bw)/2;
+      parts.push('<rect x="'+bx.toFixed(1)+'" y="'+y+'" width="'+bw.toFixed(1)+'" height="24" rx="4" fill="var(--surface)" stroke="'+C(i)+'" stroke-width="1.5"/>');
+      parts.push(txt(W/2, y+16, L[0], 11, 'var(--text)', 'middle', 600));
+      parts.push(txt(8, y+38, L[1], 10, 'var(--muted)'));
+      parts.push(txt(8, y+52, L[2], 10, 'var(--muted)'));
+      y += 62;
+    }
+    parts.push(txt(8, y+4, '只有 rules / skills / style guide，代码库变垃圾只是时间问题。', 10, 'var(--muted)'));
+    return { h: y+16, parts: parts };
+  }
+  function viewAgents(W){
+    var parts = [];
+    var y = 8;
+    function box(x,w,h,title,sub){
+      parts.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="var(--surface)" stroke="var(--border)"/>');
+      parts.push(txt(x+w/2, y+(sub? h/2-1 : h/2+4), title, 11, 'var(--text)', 'middle', 600));
+      if (sub) parts.push(txt(x+w/2, y+h/2+12, sub, 9.5, 'var(--muted)', 'middle'));
+    }
+    box(W/2-80, 160, 32, '用户', null); y += 32+10;
+    box(8, W-16, 40, '人机通道：飞书群 ⇄ 飞书桥 ⇄ webhook', '@larksuite/channel · watchdog 每分钟 · 兜底转发 5 分钟'); y += 40+10;
+    box(8, W-16, 40, 'Captain', '调度 · 审核 · 决策 · 汇报'); y += 40+10;
+    box(8, W-16, 32, '协调线程（COORD）', null); y += 32+10;
+    var ws = ['模块 A 实现','模块 B 实现','模块 C 实现','模块 D 实现','模块 E 实现','旧端取证','行为验证','UI 验证','证据','基线文档/园丁','通道/Drive','视觉复审'];
+    var gap = 6, cw = (W-16-gap)/2, ch = 22;
+    for (var i=0;i<ws.length;i++){
+      var col = i%2, row = Math.floor(i/2);
+      var x = 8 + col*(cw+gap), yy = y + row*(ch+gap);
+      parts.push('<rect x="'+x.toFixed(1)+'" y="'+yy+'" width="'+cw.toFixed(1)+'" height="'+ch+'" rx="4" fill="var(--surface)" stroke="var(--border)"/>');
+      parts.push(txt(x+cw/2, yy+15, ws[i], 9.5, 'var(--text)', 'middle'));
+    }
+    y += 6*(ch+gap) + 6;
+    parts.push(txt(8, y+4, '工具：git（main/feat）· Captain Drive · 证据（shots/evidence）', 10, 'var(--muted)')); y += 16;
+    parts.push(txt(8, y+4, 'DB（只读/受控写）· computer use · Ego Lite · Orca · OpenSkyDrive', 10, 'var(--muted)')); y += 16;
+    parts.push(txt(8, y+4, 'mvn/npm · lark-cli · webhook · automation（巡检）', 10, 'var(--muted)')); y += 16;
+    parts.push(txt(8, y+4, '模型：实现 DeepSeek 1214 · 研究/取证 Particle-1 · 视觉审核 GLM-5.3-Flash', 10, 'var(--muted)'));
+    return { h: y+16, parts: parts };
+  }
+  function draw(){
+    var W = 720;
+    var r;
+    if (view === '自循环') r = viewLoop(W);
+    else if (view === '信任曲线') r = viewTrust(W);
+    else if (view === '约束分层') r = viewLayers(W);
+    else if (view === '多智能体与工具') r = viewAgents(W);
+    else r = viewPipeline(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + r.h);
+    svg.innerHTML = r.parts.join('');
+  }
+  views.forEach(function(v){ var b=document.createElement('button'); b.textContent=v; b.onclick=function(){ view=v; renderTabs(); draw(); }; tabs.appendChild(b); });
+  function renderTabs(){ Array.prototype.forEach.call(tabs.children, function(b){ b.className = b.textContent===view ? 'on' : ''; }); }
+  renderTabs(); draw();
+})();
+</script>
+</body>
+</html>
