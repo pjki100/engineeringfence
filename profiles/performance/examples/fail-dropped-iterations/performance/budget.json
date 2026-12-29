@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "budgets": [
+    {
+      "id": "B1",
+      "metric": "latency_ms",
+      "stat": "p95",
+      "target": 120,
+      "unit": "ms",
+      "source": "team",
+      "owner": "checkout-team",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    },
+    {
+      "id": "B2",
+      "metric": "error_rate",
+      "stat": "rate",
+      "target": 0.02,
+      "unit": "ratio",
+      "source": "team",
+      "owner": "checkout-team",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    },
+    {
+      "id": "B3",
+      "metric": "dropped_ratio",
+      "stat": "rate",
+      "target": 0.0,
+      "unit": "ratio",
+      "source": "team",
+      "owner": "perf-lab",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    },
+    {
+      "id": "B4",
+      "metric": "loadgen_cpu_percent",
+      "stat": "value",
+      "target": 70,
+      "unit": "percent",
+      "source": "team",
+      "owner": "perf-lab",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    },
+    {
+      "id": "B5",
+      "metric": "loadgen_memory_percent",
+      "stat": "value",
+      "target": 80,
+      "unit": "percent",
+      "source": "team",
+      "owner": "perf-lab",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    }
+  ]
+}

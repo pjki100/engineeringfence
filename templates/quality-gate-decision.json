@@ -1,6 +1,12 @@
 {
   "pass": false,
   "gate_list": "D1-D15",
+  "applicability": {
+    "profile": "strict",
+    "scope": "全项目严格模式（默认）",
+    "na_items": []
+  },
+  "review_stage": "<handoff/acceptance>",
   "blocker_count": 0,
   "major_count": 0,
   "minor_count": 0,
@@ -10,13 +16,13 @@
     "verification/<lane>/<slice>/shots/",
     "verification/<lane>/<slice>/QUALITY_GATE_REPORT.md"
   ],
-  "timestamp": "2026-12-28T00:00:00+08:00",
+  "timestamp": "<ISO8601 +08:00>",
   "head": "<commit sha>",
   "lane": "<lane>",
   "slice": "<slice>",
   "contract": "verification/<lane>/<slice>/acceptance-contract.md",
   "reviewer": "<reviewer>",
-  "trust_stage": "Stage 1/2/3/4/5",
+  "trust_stage": "<Stage 0-5>",
   "hard_constraints_green": false,
   "eval_paths": [],
   "notes": ""

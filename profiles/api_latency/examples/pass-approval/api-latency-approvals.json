@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "approvals": [
+    {
+      "method": "GET",
+      "route": "/api/orders/{id}",
+      "approver": "human-reviewer",
+      "basis": "业务负责人确认该接口允许 5s 上限",
+      "approved_at": "2026-01-01T00:00:00+00:00",
+      "expires_at": "2099-12-31T23:59:59+00:00",
+      "max_ms": "5000"
+    }
+  ]
+}

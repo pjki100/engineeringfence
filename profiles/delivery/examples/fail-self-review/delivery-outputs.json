@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0",
+  "head": "a1b2c3d",
+  "generated_at": "2026-01-01T00:00:00+00:00",
+  "owner": "owner-a",
+  "reviewer": "owner-a",
+  "reviewed_at": "2026-01-02T00:00:00+00:00",
+  "review_status": "approved",
+  "scope": "合成示例交付范围",
+  "report_stage": "acceptance",
+  "outputs": [
+    {
+      "id": "O01",
+      "title": "系统模块功能（系统自身）",
+      "status": "pass",
+      "summary": "O01 合成示例摘要",
+      "evidence": [
+        "evidence/o01.md"
+      ],
+      "details": {
+        "module": {
+          "name": "example-module",
+          "version": "1.0.0",
+          "entry": "python -m example",
+          "repro": "python -m example --check",
+          "scope": "合成示例模块"
+        }
+      }
+    },
+    {
+      "id": "O02",
+      "title": "接口测试报告",
+      "status": "pass",
+      "summary": "O02 合成示例摘要",
+      "evidence": [
+        "evidence/o02-report.md"
+      ],
+      "details": {
+        "api_latency": {
+          "report_path": "evidence/o02-report.md",
+          "status": "pass",
+          "plan_priority": true,
+          "fallback_3s": true,
+          "per_interface": true,
+          "human_approvals": []
+        }
+      }
+    },
+    {
+      "id": "O03",
+      "title": "UI 原型/设计或旧版界面对比测试报告",
+      "status": "pass",
+      "summary": "O03 合成示例摘要",
+      "evidence": [
+        "evidence/o03-shot.txt"
+      ],
+      "details": {
+        "ui_comparison": {
+          "baseline": "已确认原型 v1",
+          "same_state": true,
+          "screenshots": [
+            "evidence/o03-shot.txt"
+          ],
+          "differences": [],
+          "unverified": []
+        }
+      }
+    },
+    {
+      "id": "O04",
+      "title": "流程验证测试报告",
+      "status": "pass",
+      "summary": "O04 合成示例摘要",
+      "evidence": [
+        "evidence/o04-flow.md"
+      ],
+      "details": {
+        "flows": [
+          {
+            "name": "主流程",
+            "preconditions": [
+              "已准备合成数据"
+            ],
+            "steps": [
+              "步骤一",
+              "步骤二"
+            ],
+            "expected": "流程完成",
+            "actual": "流程完成",
+            "result": "pass",
+            "evidence": [
+              "evidence/o04-flow.md"
+            ],
+            "unverified": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "O05",
+      "title": "系统功能可用性评估报告",
+      "status": "pass",
+      "summary": "O05 合成示例摘要",
+      "evidence": [
+        "evidence/o05-usability.md"
+      ],
+      "details": {
+        "usability": {
+          "assessment_method": "用户任务完成度走查（非仅 HTTP 200）",
+          "user_tasks": [
+            {
+              "task": "完成主任务",
+              "completed": true,
+              "blockers": [],
+              "limits": [
+                "合成示例限制"
+              ],
+              "evidence": [
+                "evidence/o05-usability.md"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "O06",
+      "title": "风险评估报告",
+      "status": "pass",
+      "summary": "O06 合成示例摘要",
+      "evidence": [
+        "evidence/o06-risk.md"
+      ],
+      "details": {
+        "risks": [
+          {
+            "risk": "合成示例风险",
+            "basis": "合成示例依据",
+            "impact": "合成示例影响",
+            "mitigation": "合成示例应对",
+            "owner": "owner-a",
+            "retest": "合成示例复验"
+          }
+        ]
+      }
+    },
+    {
+      "id": "O07",
+      "title": "模型信任曲线成长评估",
+      "status": "pass",
+      "summary": "O07 合成示例摘要",
+      "evidence": [
+        "evidence/o07-trust.md"
+      ],
+      "details": {
+        "trust_curve": {
+          "models": [
+            {
+              "model": "example-model",
+              "task": "example-task",
+              "stage": "Stage 2",
+              "sample_size": 20,
+              "data_sufficient": true,
+              "trend": "stable",
+              "upgrade_basis": "20 个样本无阻断",
+              "human_confirmed": false,
+              "auto_privilege_change": false,
+              "upgrade_applied": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "O08",
+      "title": "工程围栏 RSI 自循环优化建议",
+      "status": "pass",
+      "summary": "O08 合成示例摘要",
+      "evidence": [
+        "evidence/o08-rsi.md"
+      ],
+      "details": {
+        "rsi": [
+          {
+            "defect": "合成示例缺陷",
+            "root_cause": "合成示例根因",
+            "fence_change": "新增离线检查",
+            "retest": "正反例复验通过",
+            "state": "verified",
+            "evidence": [
+              "evidence/o08-rsi.md"
+            ],
+            "verified_by": "reviewer-b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "O09",
+      "title": "需要人类优化建议",
+      "status": "pass",
+      "summary": "O09 合成示例摘要",
+      "evidence": [
+        "evidence/o09-human.md"
+      ],
+      "details": {
+        "human_actions": [
+          {
+            "reason": "合成示例需人类确认",
+            "suggestion": "确认后更新规则",
+            "decision_needed": "是否采纳",
+            "owner": "owner-a",
+            "human_confirmed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "O10",
+      "title": "工程围栏优化 patch 补丁与公开仓 PR",
+      "status": "pass",
+      "summary": "O10 合成示例摘要",
+      "evidence": [
+        "patch.diff",
+        "evidence/minimal-repro.md",
+        "evidence/regression-case.md",
+        "evidence/o10-pr.md"
+      ],
+      "details": {
+        "patch": {
+          "local_patch": "patch.diff",
+          "public_repo": "example-org/example-repo",
+          "pr_url": "https://github.com/example-org/example-repo/pull/123",
+          "merge_status": "open",
+          "base": "main",
+          "head": "feat/example",
+          "version": "1.0.0",
+          "verification": "正反例与回归通过",
+          "local_patch_is_not_pr": true,
+          "pr_submitted": true,
+          "pr_url_backfill": "done",
+          "sanitization": {
+            "checked": true,
+            "notes": "已脱敏，不含私有实现、报告或原始数据"
+          },
+          "discovery": "合成示例发现",
+          "minimal_repro": "evidence/minimal-repro.md",
+          "regression_case": "evidence/regression-case.md",
+          "rule_change": "新增可复用检查与模板",
+          "retest": "正反例复验通过",
+          "upstream_access": "direct",
+          "review_status": "open",
+          "absorption": "后续项目按新模板接入"
+        }
+      }
+    }
+  ]
+}

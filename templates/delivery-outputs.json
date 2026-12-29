@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "version": "<version>",
+  "head": "<commit sha>",
+  "generated_at": "<ISO8601 +08:00>",
+  "owner": "<owner>",
+  "reviewer": "<independent reviewer>",
+  "reviewed_at": "<ISO8601 +08:00>",
+  "review_status": "pending",
+  "scope": "<delivery scope>",
+  "report_stage": "stage",
+  "outputs": [
+    {
+      "id": "O01",
+      "title": "系统模块功能（系统自身）",
+      "status": "not_run",
+      "summary": "<可运行模块版本、入口、复现与功能范围>",
+      "evidence": ["<evidence/o01.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "module": {
+          "name": "<module name>",
+          "version": "<version>",
+          "entry": "<entry command or path>",
+          "repro": "<repro command>",
+          "scope": "<feature scope>"
+        }
+      }
+    },
+    {
+      "id": "O02",
+      "title": "接口测试报告",
+      "status": "not_run",
+      "summary": "<API-3S 逐接口结果；适用性能方案优先、3s 兜底>",
+      "evidence": ["<evidence/o02-report.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "api_latency": {
+          "report_path": "<evidence/o02-report.md>",
+          "status": "not_run",
+          "plan_priority": true,
+          "fallback_3s": true,
+          "per_interface": true,
+          "human_approvals": []
+        }
+      }
+    },
+    {
+      "id": "O03",
+      "title": "UI 原型/设计或旧版界面对比测试报告",
+      "status": "not_run",
+      "summary": "<同状态对比、图证与差异>",
+      "evidence": ["<evidence/o03-shot.png>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "ui_comparison": {
+          "baseline": "<confirmed prototype/design or agreed legacy UI>",
+          "same_state": false,
+          "screenshots": ["<evidence/o03-shot.png>"],
+          "differences": [],
+          "unverified": ["<未验证项>"]
+        }
+      }
+    },
+    {
+      "id": "O04",
+      "title": "流程验证测试报告",
+      "status": "not_run",
+      "summary": "<逐流程前提、步骤、预期/实际、结果与未验证项>",
+      "evidence": ["<evidence/o04-flow.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "flows": [
+          {
+            "name": "<flow name>",
+            "preconditions": ["<precondition>"],
+            "steps": ["<step>"],
+            "expected": "<expected>",
+            "actual": "<actual>",
+            "result": "not_run",
+            "reason": "<未完成原因>",
+            "evidence": ["<evidence/o04-flow.md>"],
+            "unverified": ["<未验证分支>"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "O05",
+      "title": "系统功能可用性评估报告",
+      "status": "not_run",
+      "summary": "<用户任务完成度、阻塞与限制>",
+      "evidence": ["<evidence/o05-usability.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "usability": {
+          "assessment_method": "<用户任务完成度走查，不能只写 HTTP 200/页面有元素/系统在线>",
+          "user_tasks": [
+            {
+              "task": "<user task>",
+              "completed": false,
+              "blockers": ["<blocker>"],
+              "limits": ["<limit>"],
+              "evidence": ["<evidence/o05-usability.md>"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "O06",
+      "title": "风险评估报告",
+      "status": "not_run",
+      "summary": "<风险依据、影响、应对、负责人/复验>",
+      "evidence": ["<evidence/o06-risk.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "risks": [
+          {
+            "risk": "<risk>",
+            "basis": "<basis>",
+            "impact": "<impact>",
+            "mitigation": "<mitigation>",
+            "owner": "<owner>",
+            "retest": "<retest>"
+          }
+        ]
+      }
+    },
+    {
+      "id": "O07",
+      "title": "模型信任曲线成长评估",
+      "status": "not_run",
+      "summary": "<分模型/任务/阶段样本量、趋势与升级依据；缺数据直说>",
+      "evidence": ["<evidence/o07-trust.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "trust_curve": {
+          "models": [
+            {
+              "model": "<model>",
+              "task": "<task>",
+              "stage": "<Stage 0-5>",
+              "sample_size": 0,
+              "data_sufficient": false,
+              "trend": "<trend or insufficient_data>",
+              "upgrade_basis": "<basis>",
+              "human_confirmed": false,
+              "auto_privilege_change": false,
+              "upgrade_applied": false,
+              "insufficient_data_note": "<缺数据说明>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "O08",
+      "title": "工程围栏 RSI 自循环优化建议",
+      "status": "not_run",
+      "summary": "<缺陷→根因→围栏改动→复验；区分建议/已落地/已验证>",
+      "evidence": ["<evidence/o08-rsi.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "rsi": [
+          {
+            "defect": "<defect>",
+            "root_cause": "<root cause>",
+            "fence_change": "<rule/template/checker change>",
+            "retest": "<retest result>",
+            "state": "proposed",
+            "evidence": ["<evidence/o08-rsi.md>"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "O09",
+      "title": "需要人类优化建议",
+      "status": "not_run",
+      "summary": "<原因、建议、待确认决定；不虚构人类意见>",
+      "evidence": ["<evidence/o09-human.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "human_actions": [
+          {
+            "reason": "<reason>",
+            "suggestion": "<suggestion>",
+            "decision_needed": "<decision>",
+            "owner": "<owner>",
+            "human_confirmed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "O10",
+      "title": "工程围栏优化 patch 补丁与公开仓 PR",
+      "status": "not_run",
+      "summary": "<发现→脱敏最小反例/回归用例→改规则/模板/检查器→复验→patch+PR→审核状态/版本/吸收>",
+      "evidence": ["<patch.diff>", "<evidence/minimal-repro.md>", "<evidence/regression-case.md>"],
+      "reason": "<未完成原因>",
+      "details": {
+        "patch": {
+          "local_patch": "<patch.diff>",
+          "public_repo": "<owner/repo>",
+          "pr_url": "",
+          "merge_status": "not_submitted",
+          "base": "main",
+          "head": "<branch>",
+          "version": "<version>",
+          "verification": "<verification>",
+          "local_patch_is_not_pr": true,
+          "pr_submitted": false,
+          "pr_url_backfill": "pending",
+          "sanitization": {
+            "checked": false,
+            "notes": "<脱敏核对说明>"
+          },
+          "discovery": "<discovery>",
+          "minimal_repro": "<evidence/minimal-repro.md>",
+          "regression_case": "<evidence/regression-case.md>",
+          "rule_change": "<rule/template/checker change>",
+          "retest": "<retest>",
+          "upstream_access": "not_authorized",
+          "review_status": "not_submitted",
+          "absorption": "<后续项目如何吸收>"
+        }
+      }
+    }
+  ],
+  "notes": "O01–O10 是交付输出清单，不是 D16，不修改 D1–D15。模板占位符不能作为交付证据；请逐项填写真实证据与状态。"
+}

@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "plan_id": "checkout-acceptance-2026-12",
+  "mode": "acceptance",
+  "test_type": "load",
+  "target": {
+    "name": "checkout-api",
+    "subject_sha": "synthetic-abc1234",
+    "environment_id": "perf-lab-a",
+    "environment_fingerprint": "sha256:synthetic-env-a",
+    "data_fingerprint": "sha256:synthetic-data-v1"
+  },
+  "workload": {
+    "model": "open",
+    "scenario": "checkout",
+    "arrival_rate_rps": 10,
+    "duration_seconds": 10,
+    "warmup_seconds": 0,
+    "scheduled_iterations": 100,
+    "latency_scope": "all",
+    "cache_state": "warm"
+  },
+  "data": {
+    "volume": "1000 synthetic orders",
+    "distribution": "uniform synthetic",
+    "sanitized": true
+  },
+  "success_assertions": [
+    "HTTP 200 and business code 0",
+    "order persisted and readable"
+  ],
+  "guardrails": {
+    "min_samples": 100,
+    "max_error_rate": 0.01,
+    "max_dropped_ratio": 0.0,
+    "max_loadgen_cpu_percent": 70,
+    "max_loadgen_memory_percent": 80,
+    "require_loadgen_not_saturated": true
+  },
+  "isolation": {
+    "dedicated_environment": true,
+    "production": false,
+    "cleanup": "delete synthetic records after run",
+    "data_reset": "restore synthetic dataset snapshot"
+  },
+  "stop_conditions": {
+    "max_error_rate": 0.02,
+    "max_p99_ms": 500,
+    "max_loadgen_cpu_percent": 70,
+    "max_loadgen_memory_percent": 80,
+    "max_dropped_ratio": 0.0,
+    "on_breach": "abort"
+  },
+  "observability": {
+    "slow_sql_threshold_ms": 200,
+    "collect_system_metrics": true,
+    "metrics_source": "app-and-db-monitoring"
+  },
+  "thresholds": [
+    {
+      "id": "T1",
+      "budget_id": "B1",
+      "metric": "latency_ms",
+      "stat": "p95",
+      "op": "<=",
+      "value": 110,
+      "unit": "ms",
+      "source": "baseline",
+      "evidence": "baseline.json"
+    },
+    {
+      "id": "T2",
+      "budget_id": "B2",
+      "metric": "error_rate",
+      "stat": "rate",
+      "op": "<=",
+      "value": 0.01,
+      "unit": "ratio",
+      "source": "baseline",
+      "evidence": "baseline.json"
+    },
+    {
+      "id": "T3",
+      "budget_id": "B3",
+      "metric": "dropped_ratio",
+      "stat": "rate",
+      "op": "<=",
+      "value": 0.0,
+      "unit": "ratio",
+      "source": "team",
+      "note": "团队配置：开放模型不允许丢弃迭代。"
+    },
+    {
+      "id": "T4",
+      "budget_id": "B4",
+      "metric": "loadgen_cpu_percent",
+      "stat": "value",
+      "op": "<=",
+      "value": 70,
+      "unit": "percent",
+      "source": "team",
+      "note": "团队配置：压测机 CPU 上限。"
+    },
+    {
+      "id": "T5",
+      "budget_id": "B5",
+      "metric": "loadgen_memory_percent",
+      "stat": "value",
+      "op": "<=",
+      "value": 80,
+      "unit": "percent",
+      "source": "team",
+      "note": "团队配置：压测机内存上限。"
+    },
+    {
+      "id": "T6",
+      "budget_id": "B1",
+      "metric": "latency_ms",
+      "stat": "p95",
+      "op": "<=",
+      "value": 1.1,
+      "unit": "multiplier",
+      "comparison": "relative_to_baseline",
+      "source": "baseline",
+      "evidence": "baseline.json"
+    },
+    {
+      "id": "T7",
+      "budget_id": "B6",
+      "metric": "lcp_ms",
+      "stat": "p75",
+      "op": "<=",
+      "value": 2500,
+      "unit": "ms",
+      "source": "team",
+      "note": "团队示例：PC LCP 目标。"
+    },
+    {
+      "id": "T8",
+      "budget_id": "B7",
+      "metric": "inp_ms",
+      "stat": "p75",
+      "op": "<=",
+      "value": 200,
+      "unit": "ms",
+      "source": "team",
+      "note": "团队示例：PC INP 目标。"
+    },
+    {
+      "id": "T9",
+      "budget_id": "B8",
+      "metric": "miniapp_launch_ms",
+      "stat": "p75",
+      "op": "<=",
+      "value": 2600,
+      "unit": "ms",
+      "source": "team",
+      "note": "团队示例：小程序启动目标。"
+    },
+    {
+      "id": "T10",
+      "budget_id": "B9",
+      "metric": "setdata_kb",
+      "stat": "max",
+      "op": "<=",
+      "value": 256,
+      "unit": "kb",
+      "source": "team",
+      "note": "团队示例：setData 数据量上限。"
+    }
+  ],
+  "baseline": {
+    "required": true,
+    "path": "baseline.json"
+  },
+  "retest": {
+    "of_run_id": null,
+    "reason": null
+  },
+  "report": {
+    "required": true,
+    "path": "report.md"
+  }
+}

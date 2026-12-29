@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    "backend",
+    "pc",
+    "miniapp",
+    "performance",
+    "api_latency",
+    "delivery"
+  ],
+  "profile_roots": {
+    "backend": "backend",
+    "pc": "pc",
+    "miniapp": "miniapp",
+    "performance": ".",
+    "api_latency": "api_latency",
+    "delivery": "delivery"
+  },
+  "require_acceptance": true,
+  "notes": "六 profile 合成示例：backend/pc/miniapp 静态检查 + performance acceptance + api_latency API-3S + delivery O01–O10；不是生产证据。"
+}

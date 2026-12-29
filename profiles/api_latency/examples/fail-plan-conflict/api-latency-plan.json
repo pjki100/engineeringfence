@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "plan_id": "plan-a",
+  "version": "1.0",
+  "status": "effective",
+  "source": "docs/performance-testing.md#api-3s",
+  "approved_by": "human-reviewer",
+  "approved_at": "2026-01-01T00:00:00+00:00",
+  "expires_at": "2099-12-31T23:59:59+00:00",
+  "scope": {
+    "interfaces": [
+      {
+        "method": "GET",
+        "route": "/api/orders/{id}"
+      }
+    ]
+  },
+  "response_time": {
+    "threshold_ms": "3000",
+    "comparator": "<=",
+    "statistic": "p95"
+  }
+}

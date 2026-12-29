@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "budgets": [
+    {
+      "id": "B1",
+      "metric": "latency_ms",
+      "stat": "p95",
+      "target": 110,
+      "unit": "ms",
+      "source": "baseline",
+      "owner": "checkout-team",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。",
+      "evidence": "baseline.json"
+    },
+    {
+      "id": "B2",
+      "metric": "error_rate",
+      "stat": "rate",
+      "target": 0.01,
+      "unit": "ratio",
+      "source": "baseline",
+      "owner": "checkout-team",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。",
+      "evidence": "baseline.json"
+    },
+    {
+      "id": "B3",
+      "metric": "dropped_ratio",
+      "stat": "rate",
+      "target": 0.0,
+      "unit": "ratio",
+      "source": "team",
+      "owner": "perf-lab",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    },
+    {
+      "id": "B4",
+      "metric": "loadgen_cpu_percent",
+      "stat": "value",
+      "target": 70,
+      "unit": "percent",
+      "source": "team",
+      "owner": "perf-lab",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    },
+    {
+      "id": "B5",
+      "metric": "loadgen_memory_percent",
+      "stat": "value",
+      "target": 80,
+      "unit": "percent",
+      "source": "team",
+      "owner": "perf-lab",
+      "measurement": "performance/result.json",
+      "note": "团队初始预算，非行业标准；有 SLA 或实测基线后替换。"
+    },
+    {
+      "id": "B6",
+      "metric": "lcp_ms",
+      "stat": "p75",
+      "target": 2500,
+      "unit": "ms",
+      "source": "team",
+      "owner": "pc-team",
+      "measurement": "performance/result.json",
+      "note": "团队示例：PC LCP 目标，非 Google 标准；按业务调整。"
+    },
+    {
+      "id": "B7",
+      "metric": "inp_ms",
+      "stat": "p75",
+      "target": 200,
+      "unit": "ms",
+      "source": "team",
+      "owner": "pc-team",
+      "measurement": "performance/result.json",
+      "note": "团队示例：PC INP 目标，非 Google 标准；按业务调整。"
+    },
+    {
+      "id": "B8",
+      "metric": "miniapp_launch_ms",
+      "stat": "p75",
+      "target": 2600,
+      "unit": "ms",
+      "source": "team",
+      "owner": "miniapp-team",
+      "measurement": "performance/result.json",
+      "note": "团队示例：小程序启动目标，非微信通用标准；按业务调整。"
+    },
+    {
+      "id": "B9",
+      "metric": "setdata_kb",
+      "stat": "max",
+      "target": 256,
+      "unit": "kb",
+      "source": "team",
+      "owner": "miniapp-team",
+      "measurement": "performance/result.json",
+      "note": "团队示例：setData 数据量上限，参考微信体验评分口径，非通用标准。"
+    }
+  ]
+}

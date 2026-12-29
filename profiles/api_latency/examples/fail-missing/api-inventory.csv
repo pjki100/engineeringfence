@@ -1,0 +1,3 @@
+method,route,owner
+GET,/api/orders/{id},owner-a
+POST,/api/orders,owner-b

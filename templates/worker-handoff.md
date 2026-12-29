@@ -1,6 +1,7 @@
 # Worker 交接模板
 
-> 保存为 `verification/<lane>/<slice>/handoff.md`，随提交 / 合入 / 通知验证发送。
+> 保存为 `verification/<lane>/<slice>/handoff.md`，随提交 / 合入 / 通知验证发送。交付前运行 `tools/fence_gate.py` 核对交接与门控产物、改动文件所有权。
+> **被测 head 与报告提交分离**：先提交被测代码得到被测 head，再提交报告 / 证据 / 门控产物；`交付 head` 填被测 head，不要填报告提交自身 SHA（避免循环引用）。
 
 ## 1. 基本信息
 
@@ -12,16 +13,16 @@
 | 交付 head | `<commit sha>` |
 | 分支 / worktree | `<branch>` / `<path>` |
 | 交接时间 | `<ISO8601 +08:00>` |
-| 门控结论 | `pass=true/false`，BLOCKER=0，MAJOR=0，BLOCKED=0 |
+| 评审阶段 | `<handoff/acceptance>` |
+| 门控结论 | `<pass=true/false，BLOCKER=<n>，MAJOR=<n>，BLOCKED=<n>>` |
 
 ## 2. 改动文件
 
 ```text
-<git diff --name-only 输出，逐行列出>
+<git diff --name-only --no-renames <baseline>..<head> 输出，逐行列出>
 ```
 
-- [ ] 全部在所有权路径内
-- [ ] 未触碰公共文件 / 他人路径 / 历史报告 / 旧源码 / 既有测试
+> 改动文件清单为 `git diff --name-only --no-renames <baseline>..<被测 head>` 输出，由 `tools/fence_gate.py` 对照 `ownership.tsv` 校验：每个文件必须恰好匹配一个所有权模式且 owner 与报告 owner 一致；公共文件只能由其 owner 修改；git 仓库内还会与真实 diff 核对。不要只靠口头勾选。
 
 ## 3. 验证证据
 

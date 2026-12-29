@@ -1,0 +1,4 @@
+path_pattern	owner	kind	notes
+verification/AUTH/**	AUTH	lane	AUTH lane 的交付与证据目录
+src/auth/**	AUTH	lane	AUTH lane 源码
+docs/**	COORD	public	公共文档仅协调者维护

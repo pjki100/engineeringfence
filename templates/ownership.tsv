@@ -1,0 +1,4 @@
+path_pattern	owner	kind	notes
+verification/<lane>/<slice>/**	<lane>	lane	本 lane 的交付与证据目录
+<owned-path>/**	<lane>	lane	本 lane 所有权路径
+<public-path>	COORD	public	公共文件仅协调者可改

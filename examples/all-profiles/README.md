@@ -1,0 +1,42 @@
+# 六 profile 统一入口示例
+
+本目录是脱敏的合成示例，用于演示 `tools/fence_profiles.py` 在一个项目根下同时运行六个可信 profile：
+
+- `backend/`：后端 MVC / Mapper SQL / 数据库设计静态检查；
+- `pc/`：Vue 3 + TypeScript PC 前端静态检查；
+- `miniapp/`：uni-app → mp-weixin 静态检查；
+- `performance/`：性能预算 + 原始样本 + acceptance 结果离线判定（不发流量）；
+- `api_latency/`：API-3S 后端接口性能硬门（适用性能方案优先、3s 兜底、逐接口报告）；
+- `delivery/`：O01–O10 通用工程交付输出清单（含上游回馈 patch/PR 索引）；
+- `fence-profiles.json`：显式声明六个 profile 及各自的 `profile_roots`，并设置 `require_acceptance: true`。
+
+## 运行
+
+`tools/fence_profiles.py` 要求工具仓与被扫根分离，因此**不要**直接对本目录运行；先复制到工具仓之外的独立目录：
+
+```bash
+# Linux / macOS
+tmp="$(mktemp -d)"
+cp -R examples/all-profiles "$tmp/project"
+python3 tools/fence_profiles.py --root "$tmp/project" --json
+
+# Windows PowerShell
+$tmp = Join-Path $env:TEMP ("fence-all-" + [guid]::NewGuid())
+Copy-Item -Recurse examples/all-profiles $tmp
+python tools/fence_profiles.py --root $tmp --json
+```
+
+预期：退出码 `0`，`selected` 为 `["backend", "pc", "miniapp", "performance", "api_latency", "delivery"]`，六个 profile 均为 `pass`，`acceptance_required=true`、`acceptance_satisfied=true`、`api_latency_required=true`、`api_latency_satisfied=true`、`delivery_required=true`、`delivery_satisfied=true`；`production_acceptance` 仍固定为 `not_determined`。
+
+## 反例（均应非零）
+
+- 删除 `fence-profiles.json` 中任一 profile，或删除工具仓 `profiles/<name>/` 下的 `check.py` / `test_check.py` / `README.md`：缺包或未声明必跑项，不能通过。
+- 选择 `backend` 且 `require_acceptance: true` 但不选择 `api_latency`：统一入口报 `E_API_LATENCY_REQUIRED`，整体退出 `1`；`require_acceptance: false` 时 `backend` 仍可做代码静态预检，但会明确警告“非接口验收”。
+- `require_acceptance: true` 但不选择 `delivery`：统一入口报 `E_DELIVERY_REQUIRED`，整体退出 `1`；`delivery` 漏项、空模板、自审、O10 未提交或把本地 patch 当 PR 均不通过。
+- 将任一 profile 的 `profile_roots` 指向含违规样例的目录（如 `profiles/<name>/examples/violating` 的副本）：该 profile `fail`，整体退出 `1`。
+- 将任一 `profile_roots` 指向空目录：该 profile `not_applicable`，整体退出 `3`，不能记为通过。
+- 将 `performance/` 换成 `profiles/performance/examples/baseline/performance` 的副本并保留 `require_acceptance: true`：`baseline_established` 仅建立基线，整体退出 `1`（`E_ACCEPTANCE_REQUIRED`）。
+- 将 `api_latency/` 换成 `profiles/api_latency/examples/fail-fallback-slow` 的副本：API-3S 失败，整体退出 `1`。
+- 将 `delivery/` 换成 `profiles/delivery/examples/fail-pending-pr` 的副本：O10 仅本地 patch、未提交 PR，整体退出 `1`。
+
+本目录只用于示例与回归，不是生产证据；`tools/fence_gate.py` 会拒绝把 `examples/` 下的文件当作生产证据。

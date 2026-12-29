@@ -1,0 +1,22 @@
+{
+  "profile": "no_database_frontend",
+  "scope": "纯 PC 前端，无数据库、无写集、无 DELETE、无模拟对接",
+  "na_items": [
+    {
+      "item": "写集 / 事务 / 回读",
+      "reason": "无数据库写入"
+    },
+    {
+      "item": "DELETE 白名单",
+      "reason": "无数据库删除"
+    },
+    {
+      "item": "模拟标记",
+      "reason": "无第三方模拟对接"
+    },
+    {
+      "item": "硬约束 HC-01～HC-14",
+      "reason": "通用前端项目未定义 HC-01～HC-14 约束集"
+    }
+  ]
+}

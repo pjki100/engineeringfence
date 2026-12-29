@@ -1,0 +1,92 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "首页"
+      }
+    },
+    {
+      "path": "pages/detail/detail",
+      "style": {
+        "navigationBarTitleText": "详情"
+      }
+    },
+    {
+      "path": "pages/detail/detail",
+      "style": {
+        "navigationBarTitleText": "重复详情"
+      }
+    },
+    {
+      "path": "pages/missing/missing",
+      "style": {
+        "navigationBarTitleText": "缺失页面"
+      }
+    },
+    {
+      "path": "pages/sub/inside",
+      "style": {
+        "navigationBarTitleText": "主包页面落入分包"
+      }
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "pages/sub",
+      "pages": [
+        {
+          "path": "list/list",
+          "style": {
+            "navigationBarTitleText": "列表"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/sub/nested",
+      "pages": [
+        {
+          "path": "deep/page",
+          "style": {
+            "navigationBarTitleText": "嵌套分包"
+          }
+        }
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/unknown/index": {
+      "network": "3g",
+      "packages": [
+        "pages/unknown"
+      ]
+    }
+  },
+  "globalStyle": {
+    "navigationBarTitleText": "示例",
+    "usingComponents": {
+      "demo-button": "./wxcomponents/demo/button/button",
+      "demo-missing": "./wxcomponents/demo/missing/missing"
+    }
+  },
+  "tabBar": {
+    "color": "#666666",
+    "selectedColor": "#1677ff",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/sub/list/list",
+        "text": "分包页",
+        "iconPath": "static/tabs/missing.png",
+        "selectedIconPath": "static/tabs/big.png"
+      },
+      {
+        "pagePath": "pages/detail/detail",
+        "text": "详情",
+        "iconPath": "static/tabs/detail.png",
+        "selectedIconPath": "static/tabs/detail.png"
+      }
+    ]
+  }
+}
