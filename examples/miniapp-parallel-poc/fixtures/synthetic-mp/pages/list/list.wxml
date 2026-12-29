@@ -1,0 +1,17 @@
+<view class="page">
+  <view class="header">
+    <text class="title">合成演示 · 列表筛选</text>
+    <text class="session" id="session-badge">当前登录态：{{nickname}}（{{role}}）</text>
+    <text class="cache" id="cache-owner">缓存归属：{{cacheOwner}}</text>
+  </view>
+  <view class="filters">
+    <view wx:for="{{filters}}" wx:key="key" class="filter {{activeFilter === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="onTapFilter" id="filter-{{item.key}}">{{item.label}}</view>
+  </view>
+  <view class="list">
+    <view wx:for="{{items}}" wx:key="id" class="item" data-id="{{item.id}}" bindtap="onTapItem" id="item-{{item.id}}">
+      <text class="item-title">{{item.title}}</text>
+      <text class="item-status">{{item.statusLabel}}</text>
+    </view>
+    <view wx:if="{{!loading && items.length === 0}}" class="empty">暂无数据</view>
+  </view>
+</view>

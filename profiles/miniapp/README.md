@@ -21,6 +21,7 @@
 - `mp-headless-runtime@1.6.0` 是**可选**工具（非微信官方）；合成 uni-app Vue 2 → mp-weixin 双进程已跑通，但不等于真实客户工程或微信验收。
 - 原生能力、真实渲染、登录支付等仍在开发者工具和真机另验；无头运行时结果不能替代真机/开发者工具验收。
 - 不新增默认依赖或必须使用该工具的硬要求；不引入内部路径和项目资料；不修改 ego（ego 继续用于浏览器，并非替换）。
+- 可复跑合成 PoC 源码：[`examples/miniapp-parallel-poc/`](../../examples/miniapp-parallel-poc/README.md)（纯合成双 worker 并发/隔离/负例/并行重放，`npm run poc:all`）。仓库只收录源码与脚本，不含 `node_modules`、`dist`、`workers`、`results` 或预生成截图；结果与截图由本地复跑生成并核对，不能冒充微信真机/开发者工具验收。
 
 ## 2. 文件说明
 

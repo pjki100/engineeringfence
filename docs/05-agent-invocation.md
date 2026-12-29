@@ -80,6 +80,8 @@ flowchart TD
 
 ## 6. 桌面 / 浏览器取证工具
 
+> 对应可安装技能：[`skills/efe-tools/SKILL.md`](../skills/efe-tools/SKILL.md)（`$efe-tools`），涵盖本节与第 5、7 节的工具/执行层围栏约束。
+
 | 工具 | 用途 | 注意事项 |
 | --- | --- | --- |
 | computer use | 桌面截图 / 点击 / 键盘 | 操作前确认窗口与状态；截图脱敏；失败保留原始错误 |

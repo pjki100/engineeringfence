@@ -145,7 +145,7 @@ cp -R examples/all-profiles /tmp/all-profiles
 python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --json
 ```
 
-CI 调用示例（**不随仓库启用，不改真实 CI**）：
+目标项目的 CI 调用示例（由项目 owner 决定是否接入；**本仓库自身测试 CI** 见 `.github/workflows/fence-ci.yml`，只跑公开合成示例，不联网业务/私有数据）：
 
 ```yaml
 # 示例片段：由项目 owner 决定是否接入
@@ -220,6 +220,7 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
 - 只读静态检查 Vue 3 + TypeScript PC 管理端：API 分层（页面不直接发请求、API 模块统一走 `@/utils/request`、页面不直接引入 request）、SFC 脚本 TypeScript、样式 scoped、`v-for` key、`v-if` 与 `v-for` 互斥、路由懒加载、定时器/监听清理、ECharts/Lodash 按需引入、禁止动态执行与直接 HTML 注入、禁止 `@ts-nocheck`、权限指令非空数组等 14 条硬规则。
 - 支持 `--baseline <baseline.json>` 按 `(rule, path)` 计数冻结识别后的存量债务，只拦截新增违规；baseline 是迁移工具，不应把新代码违规写入 baseline，也不能替代 `vue-tsc`、ESLint/Prettier/Stylelint、构建包体、浏览器性能与真实接口联调。
 - `--root` 可指向单个 PC 工程根，或包含 PC 子工程的父目录（自动发现深度 2 层）；根目录本身是 uni-app/小程序、Vue 2 或无法识别时返回 `not_applicable`（退出 `3`），不会假绿。多模块项目建议用 manifest `profile_roots` 明确指向 PC 工程根。
+- **并行模式**：多个 agent 并行时，每个 agent 使用独立 `git worktree`/分支与页面/模块所有权；`src/router/**`、API client、共享 `types`、`package.json` 与依赖锁文件等共享文件单写端或串行协调；独立 dev server 端口与严格端口模式、独立构建输出与 Vite 缓存、独立浏览器 profile/上下文与测试账号或 mock（Ego 仅作浏览器工具，不同 Space 不等于登录/Profile 隔离）；各自运行 `pc/check.py`、typecheck、lint、单测、build 与浏览器回归并保留独立证据；汇合后重建同一版本跑全量检查、交叉回归与 UI 同状态对比，任一失败整体不通过。`pc/check.py` 是静态预检，`--baseline` 只冻结存量、不能掩盖新增违规，不等于真实接口/浏览器/性能验收。详见 [`profiles/pc/README.md`](../profiles/pc/README.md) 第 2.3 节与 [`skills/efe-pc-parallel/SKILL.md`](../skills/efe-pc-parallel/SKILL.md)。
 
 #### performance（预算 + 结果，不发流量）
 
@@ -253,7 +254,7 @@ CI 调用示例（**不随仓库启用，不改真实 CI**）：
 - 默认调用 `python check.py --root <项目根> --json` 不传 `--dist`：`MINI-RES-01` 只是开发目录静态资源估算，**不能当作真实发布包体积**；`MINI-RES-03` 需要构建产物 `--dist <dist/build/mp-weixin>` 才会执行，`MANUAL-11` 会提示未测量构建产物包体。
 - `fence_profiles.py` 对 miniapp `pass` 会输出警告，提醒未提供 `--dist` 时开发目录估算不能当作真实发布包体积；真实发布包体需由项目在构建后用 `--dist` 复测。
 - 静态检查不替代真机验证、接口联调、隐私协议配置、业务验收、性能实测与视觉验收。
-- **并行模式**：多个 agent 并行时，每个 agent 使用隔离工作区、独立构建输出、独立无头运行时、独立模拟登录及存储、独立网络 mock 与各自证据；汇合后必须重建同一版本做交叉回归，任一失败整体不通过。`mp-headless-runtime@1.6.0` 是可选工具（非微信官方），合成 uni-app Vue 2 → mp-weixin 双进程已跑通，但不等于真实客户工程或微信验收；原生能力、真实渲染、登录支付仍在开发者工具和真机另验。不新增默认依赖或必须使用该工具的硬要求，不引入内部路径和项目资料，不修改 ego（ego 继续用于浏览器，并非替换）。详见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md)。
+- **并行模式**：多个 agent 并行时，每个 agent 使用隔离工作区、独立构建输出、独立无头运行时、独立模拟登录及存储、独立网络 mock 与各自证据；汇合后必须重建同一版本做交叉回归，任一失败整体不通过。`mp-headless-runtime@1.6.0` 是可选工具（非微信官方），合成 uni-app Vue 2 → mp-weixin 双进程已跑通，但不等于真实客户工程或微信验收；原生能力、真实渲染、登录支付仍在开发者工具和真机另验。不新增默认依赖或必须使用该工具的硬要求，不引入内部路径和项目资料，不修改 ego（ego 继续用于浏览器，并非替换）。可复跑合成 PoC 源码见 [`examples/miniapp-parallel-poc/`](../examples/miniapp-parallel-poc/README.md)（仓库只收录源码与脚本，运行产物与截图由本地复跑生成）。详见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md) 第 1.1 节。
 
 ## 5. 无数据库纯前端首用验收（显式 N/A）
 
@@ -323,4 +324,7 @@ decision JSON 增加可选对象 `applicability`：
 - 每个模块均带 `check.py`、`test_check.py`、`README.md` 与合成正反例，满足本文第 3 节契约；模块自身回归：backend 51、pc 43、miniapp 50、performance 46、api_latency 85、delivery 42 个用例。
 - 统一入口回归：`python -m unittest discover -s tests -v` 当前 135 个用例（材料门 61 + profile 入口 74；以实际运行输出为准）；六 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md) 覆盖 backend/pc/miniapp/performance/api_latency/delivery 同时通过、各自违规失败、空目录零覆盖不通过、缺包/缺根失败、performance baseline-only 在正式验收下拒绝、backend 正式验收缺 api_latency 拒绝、缺 delivery 拒绝、delivery 阶段报告/待提交 PR 拒绝；并覆盖“省略 require_acceptance / 删除 delivery 的 perf-only 与 perf+backend 预检不误报验收”及 `--require-acceptance` 防降级正反例。
 - 选中模块缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；不得把未跑/缺包写成通过。
+- 仓库自身 CI：[`.github/workflows/fence-ci.yml`](../.github/workflows/fence-ci.yml) 在 `pull_request`、`push`（`main`）与 `workflow_dispatch` 下用 Python 3.12 运行统一测试、六个 profile 各自测试与 `examples/all-profiles` 的 `--require-acceptance` 正式验收正例；权限 `contents: read`，只用公开合成示例，不联网业务/私有数据、不部署。
+- 小程序并行合成 PoC 源码见 [`examples/miniapp-parallel-poc/`](../examples/miniapp-parallel-poc/README.md)；仓库不附带预生成截图或运行产物，证据由本地复跑生成。
+- 并行模式说明：PC 端见 [`profiles/pc/README.md`](../profiles/pc/README.md) 第 2.3 节与 [`skills/efe-pc-parallel/SKILL.md`](../skills/efe-pc-parallel/SKILL.md)；小程序端见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md) 第 1.1 节与 [`skills/efe-miniapp-parallel/SKILL.md`](../skills/efe-miniapp-parallel/SKILL.md)。
 - 最小合成正反例见 [`tests/test_fence_profiles.py`](../tests/test_fence_profiles.py)：覆盖 pass/fail/error/not_applicable、空扫、声明矛盾、缺包、未知 profile、路径越界、`profile_roots` 路由/越界/缺目录、工具与目标分离、目标脚本不执行、超时、材料门集成、`require_acceptance` / `--require-acceptance`、预检不误报验收与未跑 `*_satisfied=false`、performance baseline 不算验收、backend 正式验收强制 api_latency、delivery O01–O10 强制、miniapp 适用栈/开发目录估算边界、backend/pc/api_latency/delivery 真实模块集成与六 profile 组合等。

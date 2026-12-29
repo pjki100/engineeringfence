@@ -1,0 +1,45 @@
+name: Engineering Fence CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unified tests, six profiles, all-profiles acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unified tests (fence_gate + fence_profiles)
+        run: python -m unittest discover -s tests -v
+
+      - name: Profile tests
+        run: |
+          for profile in backend pc miniapp performance api_latency delivery; do
+            echo "::group::profile $profile"
+            (cd "profiles/$profile" && python -m unittest -v test_check)
+            echo "::endgroup::"
+          done
+
+      - name: all-profiles acceptance positive example
+        run: |
+          tmp="$(mktemp -d)"
+          cp -R examples/all-profiles "$tmp/all-profiles"
+          python tools/fence_profiles.py --root "$tmp/all-profiles" --require-acceptance --json

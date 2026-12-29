@@ -13,12 +13,41 @@
 - **同一个错误反复出现**：用纠正固化台账把每次纠正落到代码库结构、CI 硬约束、rules、skills 或模板，而不是只口头提醒。
 - **软约束靠不住**：优先投资能让 CI 变红的硬约束；rules / skills / style guide 只是补充。
 
+## 安装为 Capy 插件 / Agent Skills（EFE）
+
+本仓库是标准 Agent Plugins 布局：根目录 [`plugin.json`](./plugin.json)（`name: "efe"`）+ 根 `skills/<name>/SKILL.md`。**真正使用的调用名是 `efe`（`$efe`）**，Engineering Fence 是全称说明。
+
+- **Capy 插件（从 GitHub 仓库安装）**：打开 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>，或在 Settings → MCP & plugins → Add your own → GitHub repository 粘贴仓库 URL；安装后调用 `$efe`。
+- **分支预览（插件开发分支）**：<https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence/tree/feat/capy-plugin>
+- **skills.sh CLI（Claude Code / Codex / Cursor / Pi / OpenCode / Antigravity 等）**：
+
+  ```bash
+  npx skills add pjki100/engineeringfence
+  ```
+
+- **技能一览（短小、可单独调用，覆盖完整开发测试流程，不只是小程序）**：
+
+| 技能 | 调用 | 覆盖内容 |
+| --- | --- | --- |
+| 入口/索引 | `$efe` | 全流程地图、最小步骤、必须运行的脚本与人工审批边界 |
+| 六项 profiles | `$efe-profiles` | backend（Java/RuoYi/Mapper XML/DB）、pc（Vue 3+TS）、miniapp（uni-app→mp-weixin）、performance、api_latency、delivery |
+| 交付闸门与 O01–O10 | `$efe-delivery` | S0–S8、D1–D15、质量门、O01–O10 交付输出、上游回馈 |
+| 接口与性能 | `$efe-api-performance` | API-3S（适用方案优先/逐接口授权/3s 兜底）、性能测试与原始样本 |
+| PC 并行 | `$efe-pc-parallel` | 独立 worktree/端口/缓存/浏览器会话、共享组件与锁文件串行协调、汇合交叉回归与 UI 同状态对比 |
+| 小程序并行 | `$efe-miniapp-parallel` | 并行隔离/汇合交叉回归、uni-app 静态门禁、合成 PoC 复跑 |
+| 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书人机通道、模型路由及 BLOCKED_TOOL/脱敏/串行/人工审批约束 |
+| 审核与 RSI | `$efe-review-rsi` | 8 条清单+视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 |
+
+> 边界：这些 skill 是流程指引，**不能自动强制门禁**；真正拦截靠 `tools/fence_gate.py`、`tools/fence_profiles.py`、CI 与人工审批。`skills/workbuddy/` 为第三方技能原文（不在 MIT 范围），不是本插件技能。
+
 ## 目录结构
 
 ```text
 .
 ├── README.md                     # 本文件
 ├── LICENSE                       # MIT
+├── plugin.json                   # Agent Plugins 清单（name: efe；skills/ 下为插件技能）
+├── .github/workflows/fence-ci.yml # 仓库自身 CI：统一测试 + 六 profile 测试 + all-profiles 正式验收正例
 ├── fence-diagram.html            # 单文件 6 页签交互图示（浅/深色自适应；第六页签含 API-3S 与 O01–O10）
 ├── docs/
 │   ├── 01-constraint-layers.md   # 约束分层：五层，优先投资硬约束
@@ -67,12 +96,22 @@
 │   ├── fence-profiles.example.json
 │   ├── fence-profiles.performance.example.json
 │   ├── all-profiles/             # 六 profile 统一入口合成示例（复制到工具仓外运行）
+│   ├── miniapp-parallel-poc/     # 小程序双 worker 并发/隔离/并行重放合成 PoC 源码（产物本地复跑生成）
 │   └── applicability.no-database-frontend.example.json
-└── skills/workbuddy/             # 第三方技能原文收录（不在 MIT 许可范围）
-    ├── README.md
-    ├── delivery-quality-gate/    # G1–G12 行为级交付闸门 + 36 组改写库
-    ├── delivery-no-pseudoblock/  # D1–D12 交付前闸门
-    └── preflight-no-false-start/ # S0–S8 开工前闸门
+└── skills/                       # Agent Skills（根 skills/<name>/SKILL.md，插件技能）
+    ├── efe/                      # 总入口（$efe）：全流程地图、脚本与人工审批边界
+    ├── efe-profiles/             # 六项 profile 检查入口
+    ├── efe-delivery/             # D1–D15、质量门与 O01–O10
+    ├── efe-api-performance/      # API-3S 与性能验收
+    ├── efe-pc-parallel/          # PC 端并行开发隔离与汇合交叉回归
+    ├── efe-miniapp-parallel/     # 小程序并行模式与 PoC 复跑
+    ├── efe-tools/                # 工具与执行层：桌面/浏览器取证、自动化、人机通道、模型路由
+    ├── efe-review-rsi/           # 审核、对比验证、信任曲线与 RSI
+    └── workbuddy/                # 第三方技能原文收录（不在 MIT 许可范围）
+        ├── README.md
+        ├── delivery-quality-gate/    # G1–G12 行为级交付闸门 + 36 组改写库
+        ├── delivery-no-pseudoblock/  # D1–D12 交付前闸门
+        └── preflight-no-false-start/ # S0–S8 开工前闸门
 ```
 
 ## 30 秒快速开始
@@ -127,6 +166,16 @@ python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --requir
 - 六个正式模块均已集成：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`；模块自身测试与统一入口回归见 `tests/` 与各模块 `test_check.py`。
 - 输出固定 `production_acceptance: not_determined`；详见 [`docs/08-profile-entry.md`](./docs/08-profile-entry.md)、[`docs/performance-testing.md`](./docs/performance-testing.md) 与 [`docs/09-delivery-outputs.md`](./docs/09-delivery-outputs.md)。
 
+## CI（GitHub Actions）
+
+仓库自带 [`.github/workflows/fence-ci.yml`](./.github/workflows/fence-ci.yml)：`pull_request`、`push`（`main`）与 `workflow_dispatch` 触发，`permissions: contents: read`，Python 3.12，带 `concurrency` 取消同分支旧运行，依次执行：
+
+1. 统一测试：`python -m unittest discover -s tests -v`
+2. 六个 profile 各自测试：`profiles/{backend,pc,miniapp,performance,api_latency,delivery}` 的 `test_check.py`
+3. `examples/all-profiles` 正式验收正例：复制到工具仓之外后运行 `python tools/fence_profiles.py --root <tmp>/all-profiles --require-acceptance --json`
+
+只用公开合成示例，不联网业务/私有数据，不引入付费或部署。本地验证：统一测试 135 通过；六个 profile 测试全部通过；`all-profiles --require-acceptance` 退出 `0`（`acceptance_satisfied=true`）；CI 实际结果以 GitHub Actions 为准。
+
 ## 怎么用（按角色）
 
 | 角色 | 先读 | 日常动作 |
@@ -167,6 +216,6 @@ python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --requir
 
 ## License
 
-本项目采用 [MIT License](./LICENSE)，版权归 Yang Chen 所有。
+本项目采用 [MIT License](./LICENSE)，版权归 Yang Chen 所有（包括根 `plugin.json` 与 `skills/efe*/` 插件技能）。
 
 `skills/workbuddy/` 下收录的 WorkBuddy 三个技能（`delivery-quality-gate`、`delivery-no-pseudoblock`、`preflight-no-false-start`）为第三方作品，版权归原作者所有，**不在本仓库 MIT 许可范围内**；详见 [`skills/workbuddy/README.md`](./skills/workbuddy/README.md)。

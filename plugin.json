@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "efe",
+  "version": "1.0.0",
+  "description": "EFE (Engineering Fence): full-lifecycle engineering guardrails for AI-assisted development — preflight S0–S8, delivery D1–D15, quality gate and human review, static profiles for backend (Java/RuoYi Mapper XML/DB), PC (Vue 3 + TypeScript), miniapp (uni-app → mp-weixin), performance and API-3S latency gates, O01–O10 delivery outputs, UI comparison, flow verification, usability, risk, model trust curve, RSI and human optimization suggestions, plus parallel PC and miniapp development isolation workflows and a tool/execution layer (computer use, browser automation, automation/webhooks, human channels, model routing). Skills are workflow guidance; gates are enforced by offline Python checks and human approval.",
+  "author": {
+    "name": "Yang Chen"
+  },
+  "homepage": "https://github.com/pjki100/engineeringfence",
+  "repository": "https://github.com/pjki100/engineeringfence",
+  "license": "MIT",
+  "keywords": [
+    "engineering-fence",
+    "efe",
+    "guardrails",
+    "code-review",
+    "delivery-gate",
+    "api-latency",
+    "performance",
+    "miniapp",
+    "skills"
+  ],
+  "extensions": {
+    "ai.capy": {
+      "displayName": "EFE · Engineering Fence"
+    }
+  }
+}
