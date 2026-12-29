@@ -72,7 +72,7 @@ WorkBuddy 是 AI 助手 / Agent 技能生态。本方案参考的是其中三道
 | --- | --- | --- |
 | `preflight-no-false-start` | 开工前伪启动闸门：S0–S8 起飞快照 | **已核实**：[080115l/preflight-no-false-start-skill](https://github.com/080115l/preflight-no-false-start-skill) |
 | `delivery-no-pseudoblock` | 交付前伪阻断 / 缓干闸门：D1–D12 闸门快照 | **已核实**：[smiling66652/workbuddy-skill-toolkits/delivery-no-pseudoblock](https://github.com/smiling66652/workbuddy-skill-toolkits/tree/main/delivery-no-pseudoblock)、[080115l/delivery-no-pseudoblock-skill](https://github.com/080115l/delivery-no-pseudoblock-skill)、[skills.sh/seawork-labs/delivery-no-pseudoblock](https://skills.sh/seawork-labs/delivery-no-pseudoblock) |
-| `delivery-quality-gate` | 交付质量门：验收合同 → 交付物清单 → 三路审查 → 分级 → 修复复审 → 门控产物 | **来源待核实**：本方案参考的是本地副本 `delivery-quality-gate/SKILL.md`，未在公开仓库核实到原始出处；其方法论已改写为通用模板 |
+| `delivery-quality-gate` | G1–G12 行为级交付闸门（附 36 组「反例→正例」改写库）；**不是**本方案 §3 的交付质量门流水线 | **已核实**：WorkBuddy 技能市场元数据（skillId `skill_2118168090122452992`，version 1.0.0）；本地副本 `delivery-quality-gate/SKILL.md` 与 `references/rewrite-library.md` 已核对 |
 
 **WorkBuddy 技能库**（已核实）：[smiling66652/workbuddy-skill-toolkits](https://github.com/smiling66652/workbuddy-skill-toolkits) 收录 61 个技能，包含 `delivery-no-pseudoblock`、`工程方法论工具箱`（系统化调试 / TDD / 完成前验证 / 代码审查 / 需求澄清）、`评审委员会`（工程 / 产品 / 设计 / QA / 复盘五视角）等。`preflight-no-false-start` 不在该仓库中，而在 `080115l/preflight-no-false-start-skill`。
 
@@ -80,7 +80,7 @@ WorkBuddy 是 AI 助手 / Agent 技能生态。本方案参考的是其中三道
 
 - `delivery-no-pseudoblock`：`npx skills add seawork-labs/delivery-no-pseudoblock`（skills.sh 页面已核实），或从 `smiling66652/workbuddy-skill-toolkits` 复制 `delivery-no-pseudoblock/` 目录到你的 agent skills 目录。
 - `preflight-no-false-start`：从 [080115l/preflight-no-false-start-skill](https://github.com/080115l/preflight-no-false-start-skill) 克隆 / 复制 `SKILL.md` 与 `references/` 到你的 agent skills 目录。
-- `delivery-quality-gate`：来源待核实；可直接使用本仓库 [`templates/`](../templates/) 中的验收合同、门控报告、门控决策 JSON 模板复现其流程。
+- `delivery-quality-gate`：从 WorkBuddy 技能市场安装（skillId `skill_2118168090122452992`，version 1.0.0），或复制 `delivery-quality-gate/` 目录（含 `SKILL.md` 与 `references/rewrite-library.md`）到你的 agent skills 目录。本仓库已将其 G1–G12 与 D1–D12 合并为 D1–D15；本仓库 [`templates/`](../templates/) 中的验收合同、门控报告、门控决策 JSON 模板对应**本方案自建**的交付质量门流水线，不是该技能原文。
 
 ### 2.2 `preflight-no-false-start`：S0–S8
 
@@ -119,13 +119,36 @@ WorkBuddy 是 AI 助手 / Agent 技能生态。本方案参考的是其中三道
 | D11 | 语言后门审计 | 审计约束性文本是否嵌入「读起来正常、功能是留后门」的逃逸口 | 保留并扩展：扫描报告 / 交接中的模糊豁免措辞，每处必须有证据或人类签认 |
 | D12 | 闸门加载时机 | 禁止先盖章后干活；闸门加载必须发生在决定发送的那一刻 | **改写**：明确 S0 在开工前、D / 质量门在交付前、负责人审核在人类验收前；不得预填 `pass=true` |
 
-**采用方式**：采用并适配。D7 原场景舍弃并改写；D4 与主动排查合并；D6 与人工签认红线对齐；D12 改写为三道闸时机。
+**采用方式**：采用并适配。D7 原场景舍弃并改写；D4 与主动排查合并；D6 与人工签认红线对齐；D12 改写为三道闸时机。本方案已将 G1–G12 与 D1–D12 逐项对照合并为 **D1–D15**（见 §2.4 与 `docs/03-three-gates.md` 第 2.1 节）。
 
-### 2.4 `delivery-quality-gate`：交付质量门
+### 2.4 `delivery-quality-gate`：G1–G12 行为级交付闸门
 
-**原技能做什么**（来源待核实，依据本地副本摘要）：在给客户展示 / 交付前做一次硬门控，防止「看起来完成但细节翻车」。核心原则：期望先行、证据优先、失败闭环、全交付物覆盖、并行审查。
+**原技能做什么**（已核实，依据 WorkBuddy 技能市场元数据与本地副本）：在向用户交付结果前执行 **G1–G12 行为级交付闸门**，并附 36 组「反例→正例」改写库（`references/rewrite-library.md`）。它检查的是交付行为纪律（责任转嫁、半途交付、最优步隐藏、伪阻断提问、尾巴豁免、自主闭环、正确性不外推、确定性实现、验证可信、沟通零翻译、文本后门审计、加载时机正确），**不是**验收合同 → 交付物清单 → 三路审查 → 分级 → 修复复审 → 门控产物的流水线。
 
-**流程**（已改写为通用版）：
+**G1–G12 与 D1–D15 对照**（本方案合并结果）：
+
+| G（WorkBuddy delivery-quality-gate） | 名称 | 对应 D | 关系 | 补入 / 新增内容 |
+| --- | --- | --- | --- | --- |
+| G1 | 责任转嫁 | D1 | 重叠 | 豁免边界（2 步自取 vs 只能从用户获得）补入 D1 / D15 |
+| G2 | 半途交付 | D2 | 重叠 | 外部动作豁免（后台改配置 / 本人签字 / 提供实物）补入 D2 / D15 |
+| G3 | 最优步隐藏 | D3 | 重叠 | 包装信号词、逐字检查最后一句补入 D3 |
+| G4 | 伪阻断提问 | D4 | 重叠 | 真分叉豁免（成本相当 / 都合理 / 改选代价高或不可逆）补入 D4 / D15 |
+| G5 | 尾巴豁免 | D5 | 重叠 | 整条含尾巴扫描、挡箭牌识别补入 D5 |
+| G6 | 自主闭环 | D6 | 重叠 | 不把可自决的活包装成需授权、自拟豁免叙事补入 D6 / D11 |
+| G7 | 正确性不外推 | D7 + **D13** | 重叠 + 新增 | 可核验依据、默认假设、源头物理不含信息建映射 / 说明影响范围 → 新增 D13 |
+| G8 | 确定性实现 | D8 + **D14** | 重叠 + 新增 | 隐含口径（阈值 / 四舍五入 / 时区 / 币种 / 日期边界 / NULL）写进代码或说明 → 新增 D14 |
+| G9 | 验证可信 | D9 | 重叠 | 报「全部通过」前确认覆盖完整、报「有问题」前先证伪自己补入 D9 |
+| G10 | 沟通零翻译 | D10 | 重叠 | 禁用含糊隐喻、术语一致、英文键名配中文、整条中文补入 D10 |
+| G11 | 文本后门审计 | D11 | 重叠 | 动机条件式禁止、预埋开脱钩子、自拟豁免叙事、伪装陈述后门补入 D11 |
+| G12 | 加载时机正确 | D12 | 重叠 | 发送前最后加载 / 执行、禁止回合开头盖章补入 D12 |
+
+**采用方式**：采用并合并。G1–G12 与 D1–D12 标题高度重叠，可二选一或叠加；本方案逐项对照后合并为 D1–D15：重叠保留 D 编号，不重叠细节新增 D13–D15，G 的豁免条件补入 D1/D2/D4。默认用 D1–D15；若团队已用 G1–G12，可叠加（G 提供 36 组改写库），但不得两套都漏项。第三方技能仅作参考，版权归原作者。
+
+### 2.5 交付质量门流水线（本方案自建）
+
+**定位**：本方案自建的通用交付质量门流水线（v1.0.1 打样沉淀），**不是** WorkBuddy `delivery-quality-gate`。两者可同时使用：D1–D15 管行为纪律，本流水线管交付物质量门。
+
+**流程**：
 
 1. 锁定验收合同（Acceptance Contract）：指标名称、目标阈值、证据来源文件、判定规则；无法映射到证据文件的指标直接 `BLOCKED`。
 2. 建立交付物清单（Inventory）：`RUN` / `RESULT` / `VISUAL` / `DOC` / `MODEL` / `PACKAGE` 六类。
@@ -134,9 +157,9 @@ WorkBuddy 是 AI 助手 / Agent 技能生态。本方案参考的是其中三道
 5. 修复-复审闭环：先修 BLOCKER 再修 MAJOR；修复后重新跑三路审查；对改动文件 + 受影响文件做回归复查；循环直到通过。
 6. 输出门控结论：`QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json`（`pass`、`blocker_count`、`major_count`、`evidence_paths`、`timestamp` 等）。
 
-**采用方式**：采用并通用化。原技能的图表 / 文档 / 模型专项检查保留为可选扩展；本方案补充了 `minor_count`、`blocked_count`、`head`、`lane`、`slice`、`contract`、`reviewer`、`trust_stage`、`hard_constraints_green`、`eval_paths` 等字段。
+**采用方式**：本方案自建并通用化。图表 / 文档 / 模型专项检查保留为可选扩展；本方案补充了 `minor_count`、`blocked_count`、`head`、`lane`、`slice`、`contract`、`reviewer`、`gate_list`、`trust_stage`、`hard_constraints_green`、`eval_paths` 等字段。
 
-### 2.5 采用 / 改写 / 舍弃总表
+### 2.6 采用 / 改写 / 舍弃总表
 
 | 来源条目 | 采用方式 | 落在哪里 | 说明 |
 | --- | --- | --- | --- |
@@ -156,10 +179,11 @@ WorkBuddy 是 AI 助手 / Agent 技能生态。本方案参考的是其中三道
 | pstack `create-verification-skill` | 采用 | 审核、verification-review 技能 | 审核流程固化为清单与打回闭环 |
 | pstack `swarm` | 采用并改写 | 调度 | 分片 / 扇出 / 汇总，但受桌面锁、单写端、页面串行约束 |
 | WorkBuddy `preflight-no-false-start` S0–S8 | 采用并适配 | 三道闸第 1 节 | S0「技能真加载」改为「实际读取文件并在消息贴快照」；S1–S8 保留并落到项目场景 |
-| WorkBuddy `delivery-no-pseudoblock` D1–D12 | 采用并适配 | 三道闸第 2 节 | D7 电商录入 / 审核 / 上架改为「实现 → 验证 → 报告 → 人类验收」；D4 伪阻断与主动排查合并 |
-| WorkBuddy `delivery-quality-gate` | 采用 | 三道闸第 3 节、templates/ | 验收合同 → 交付物清单 → 三路审查 → BLOCKER / MAJOR / MINOR → 修复复审 → 门控报告 / 决策 |
+| WorkBuddy `delivery-no-pseudoblock` D1–D12 | 采用并适配 | 三道闸第 2 节 | D7 电商录入 / 审核 / 上架改为「实现 → 验证 → 报告 → 人类验收」；D4 伪阻断与主动排查合并；已与 G1–G12 合并为 D1–D15 |
+| WorkBuddy `delivery-quality-gate`（G1–G12 行为级交付闸门，来源 WorkBuddy 技能市场，skillId `skill_2118168090122452992`，version 1.0.0） | 采用并合并 | 三道闸第 2 / 2.1 节 | G1–G12 与 D1–D12 逐项对照：重叠保留 D 编号，不重叠细节新增 D13–D15，豁免补入 D1/D2/D4；附 36 组改写库；第三方仅作参考，版权归原作者 |
+| 交付质量门流水线（验收合同 → 交付物清单 → 三路审查 → 分级 → 修复复审 → 门控产物） | 本方案自建 | 三道闸第 3 节、templates/ | v1.0.1 打样沉淀；不是 WorkBuddy `delivery-quality-gate`；与 D1–D15 可同时使用 |
 | WorkBuddy D7 电商上架流程 | 舍弃原场景 | 三道闸 D7 | 与通用工程交付无关，改写为「实现 → 验证 → 报告 → 人类验收」 |
-| WorkBuddy 通用「先干活后过闸」 | 改写 | 三道闸 D12 | 保留「不得先盖章」，明确 S0 在开工前、D / 质量门在交付前、负责人审核在人类验收前 |
+| WorkBuddy 通用「先干活后过闸」 | 改写 | 三道闸 D12（G12） | 保留「不得先盖章」，明确 S0 在开工前、D / 质量门在交付前、负责人审核在人类验收前 |
 | pstack 泛化「无人工阻塞」 | 改写 | D4 / D6、升级条件 | 与人工签认红线冲突的部分以项目红线为准：凭据 / TLS / 全局变量 / 临床 / 设备 / 发布必须人工 |
 | poteto 信任曲线 / 三根支柱 | 采用并映射 | 信任曲线文档 | 不信任一个不开一百个；验证 CLI + feature map、skills + evals、agent 友好架构 + 硬约束 |
 | poteto 信任阶梯 Stage 0–5 | 采用并本地化 | 信任曲线文档、派发规则 | Stage 1→2 起步；Stage 3 才可扩到 4–8；Stage 4 / 5 禁止跳级 |
@@ -181,6 +205,6 @@ WorkBuddy 是 AI 助手 / Agent 技能生态。本方案参考的是其中三道
 | `delivery-no-pseudoblock` 另一来源 | <https://github.com/080115l/delivery-no-pseudoblock-skill> | 已核实（仓库存在） |
 | `delivery-no-pseudoblock` skills.sh | <https://skills.sh/seawork-labs/delivery-no-pseudoblock> | 已核实（页面存在，1 skill） |
 | `preflight-no-false-start` | <https://github.com/080115l/preflight-no-false-start-skill> | 已核实（读取 SKILL.md） |
-| `delivery-quality-gate` | 本地副本 `delivery-quality-gate/SKILL.md` | **来源待核实**：未在公开仓库核实到原始出处 |
+| `delivery-quality-gate` | WorkBuddy 技能市场（skillId `skill_2118168090122452992`，version 1.0.0）；本地副本 `delivery-quality-gate/SKILL.md` | **已核实**：WorkBuddy 技能市场元数据与本地副本（含 `references/rewrite-library.md`） |
 | 信任曲线中文整理 | <https://blog.hyperindex.org/poteto-2000-prs-a-month-trust-agents/> | 已核实（链接存在） |
 | 信任阶梯图解 | <http://haolijie.yryc.wang/LaurenTan_TrustLevelToAgent_WithGrokBot.html> | 已核实（链接存在） |

@@ -15,6 +15,7 @@
   "slice": "<slice>",
   "contract": "verification/<lane>/<slice>/acceptance-contract.md",
   "reviewer": "<reviewer>",
+  "gate_list": "D1-D15",
   "trust_stage": "Stage 1/2/3/4/5",
   "hard_constraints_green": false,
   "eval_paths": [],
