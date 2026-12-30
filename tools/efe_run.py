@@ -39,11 +39,10 @@ PREFLIGHT_TOOL = TOOL_ROOT / "tools" / "efe_preflight.py"
 SOLUTION_TOOL = TOOL_ROOT / "tools" / "efe_solution_review.py"
 PLAN_TOOL = TOOL_ROOT / "tools" / "efe_plan.py"
 PROFILES_ROOT = TOOL_ROOT / "profiles"
-PROFILE_ORDER = (
-    "backend", "pc", "miniapp", "performance",
-    "api_latency", "delivery", "ui_compare", "flow_verify",
-)
-SKIP_DIRS = {".git", "node_modules", "dist", "build", "efe-output", "verification", "results", "workers", "__pycache__"}
+if __package__:
+    from .efe_layout import PROFILE_ORDER, detect_project
+else:
+    from efe_layout import PROFILE_ORDER, detect_project
 
 
 class EfeRunError(Exception):
@@ -80,109 +79,6 @@ def normalize_out_arg(value: str) -> str:
     if not parts or ".." in parts:
         raise EfeRunError("E_OUT", "--out 必须是 --root 内的相对子目录（不允许 .. 或 .）")
     return "/".join(parts)
-
-
-def top_dirs(root: Path) -> List[Path]:
-    out: List[Path] = []
-    try:
-        entries = sorted(root.iterdir(), key=lambda p: p.name)
-    except OSError:
-        return out
-    for p in entries:
-        if p.is_dir() and p.name not in SKIP_DIRS and not p.name.startswith("."):
-            out.append(p)
-    return out
-
-
-def candidate_dirs(root: Path) -> List[Path]:
-    return [root] + top_dirs(root)
-
-
-def has_vue_file(d: Path) -> bool:
-    src = d / "src"
-    if not src.is_dir():
-        return False
-    try:
-        for p in src.rglob("*.vue"):
-            if p.is_file():
-                return True
-    except OSError:
-        return False
-    return False
-
-
-def detect_project(root: Path) -> Tuple[Dict[str, Optional[str]], Dict[str, Any]]:
-    """Return (profile_roots, signals). Values are relative POSIX roots."""
-    roots: Dict[str, Optional[str]] = {name: None for name in PROFILE_ORDER}
-    signals: Dict[str, Any] = {}
-
-    # miniapp: pages.json + manifest.json at dir or dir/src
-    for d in candidate_dirs(root):
-        if ((d / "pages.json").is_file() and (d / "manifest.json").is_file()) or (
-            (d / "src" / "pages.json").is_file() and (d / "src" / "manifest.json").is_file()
-        ):
-            rel = "." if d == root else d.relative_to(root).as_posix()
-            roots["miniapp"] = rel
-            signals["miniapp"] = {"root": rel}
-            break
-
-    # backend: pom.xml or src/main/java
-    for d in candidate_dirs(root):
-        if (d / "pom.xml").is_file() or (d / "src" / "main" / "java").is_dir():
-            rel = "." if d == root else d.relative_to(root).as_posix()
-            roots["backend"] = rel
-            signals["backend"] = {"root": rel, "pom": (d / "pom.xml").is_file()}
-            break
-
-    # pc: package.json + vue files (excluding miniapp roots)
-    for d in candidate_dirs(root):
-        rel = "." if d == root else d.relative_to(root).as_posix()
-        if roots.get("miniapp") == rel:
-            continue
-        if (d / "package.json").is_file() and has_vue_file(d):
-            roots["pc"] = rel
-            signals["pc"] = {"root": rel}
-            break
-
-    # performance: <root>/performance/plan.json or budget.json
-    for d in candidate_dirs(root):
-        perf = d / "performance"
-        if perf.is_dir() and ((perf / "plan.json").is_file() or (perf / "budget.json").is_file()):
-            rel = "." if d == root else d.relative_to(root).as_posix()
-            roots["performance"] = rel
-            signals["performance"] = {"root": rel}
-            break
-
-    # api_latency: inventory/samples csv
-    for d in candidate_dirs(root):
-        if (d / "api-inventory.csv").is_file() or (d / "api-samples.csv").is_file():
-            rel = "." if d == root else d.relative_to(root).as_posix()
-            roots["api_latency"] = rel
-            signals["api_latency"] = {"root": rel}
-            break
-    if roots["api_latency"] is None and roots["backend"] is not None:
-        roots["api_latency"] = roots["backend"]
-        signals["api_latency"] = {"root": roots["backend"], "inferred_from_backend": True}
-
-    # delivery: delivery-outputs.json at dir
-    for d in candidate_dirs(root):
-        if (d / "delivery-outputs.json").is_file():
-            rel = "." if d == root else d.relative_to(root).as_posix()
-            roots["delivery"] = rel
-            signals["delivery"] = {"root": rel}
-            break
-
-    # ui_compare / flow_verify: fixed manifest locations under root
-    if (root / "ui-compare" / "manifest.json").is_file():
-        roots["ui_compare"] = "."
-        signals["ui_compare"] = {"manifest": "ui-compare/manifest.json"}
-    if (root / "flow-verification" / "plan.json").is_file() or (
-        root / "flow-verification" / "flow-evidence.json"
-    ).is_file():
-        roots["flow_verify"] = "."
-        signals["flow_verify"] = {"manifest": "flow-verification/"}
-
-    return roots, signals
 
 
 def build_generated_manifest(roots: Dict[str, Optional[str]], require_acceptance: bool) -> Dict[str, Any]:

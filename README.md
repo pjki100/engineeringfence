@@ -6,6 +6,12 @@
 
 ![工程围栏全景：从切片、开工前 S0–S8、开发与检查、验证、交付质量门、O01–O10、独立审核到人类验收](docs/assets/fence-diagram/01-overview.png)
 
+## 新项目默认脚手架
+
+按 [本地双包说明](scaffold/README.md) 准备 ZIP，在工具仓执行 `python tools/efe_init.py --root ../my-app`。默认将 `ruoyi-tdesign-main.zip` 展开为 `ruoyi-tdesign/`（Java、SQL、`ruoyi-ui/`），将 `unibest.zip` 展开为 `unibest/`，并写入[项目清单](templates/ruoyi-unibest.json)。原包不入库；也可传 `--archives <本地目录>`。初始化只做离线准备，两棵树默认被 Git 隔离，审计敏感配置后才能解除忽略。
+
+开发规范：[PC · Vue 3 / TDesign](docs/standards/pc.md) · [Java 后端](docs/standards/backend.md) · [数据库](docs/standards/database.md) · [微信小程序 · unibest](docs/standards/miniapp.md)。在项目根准备需求或技术方案，再从工具仓运行 `python tools/efe_run.py --root ../my-app`。须通过方案审核并获人类确认才能实施；现有项目不覆盖，`examples/` 不是初始化模板。
+
 ## 1. 它解决什么问题
 
 - **agent 说“做完了”但证据不可信**：用验收合同、交付物清单、三路审查和门控 JSON 把“完成”变成可核对证据。
@@ -220,7 +226,7 @@ flowchart LR
 | [Lauren Tan / Poteto 信任曲线](https://blog.hyperindex.org/poteto-2000-prs-a-month-trust-agents/) 与 [信任阶梯图解](http://haolijie.yryc.wang/LaurenTan_TrustLevelToAgent_WithGrokBot.html) | 信任曲线、三根支柱、Stage 0–5 信任阶梯、约束分层、skill eval、纠正固化、园丁 | 信任升级需人类确认，不自动放权 |
 | WorkBuddy 三个行为级技能 | `preflight-no-false-start`（S0–S8）、`delivery-no-pseudoblock`（D1–D12）、`delivery-quality-gate`（G1–G12）；G 已并入 **D1–D15**（只跑一遍） | 原文收录在 [`skills/workbuddy/`](./skills/workbuddy/README.md)，**版权归原作者，不在本仓库 MIT 范围**；本方案只做通用化整合 |
 | Boris Cherny《This is how I use Claude Code today》（X 长帖 2135821781680509089） | 目标式验收、verify 负例、显式非目标、量化巡检、独立复现（映射见 `docs/01` §7） | 不照搬放权/自动合并等做法 |
-| Dromara RuoYi-Vue-Plus / plus-ui 文档 | backend / pc profile 的规范依据（分层、API 封装、权限、性能与安全规则） | 规则不绑定具体 UI 组件库 |
+| [RuoYi-TDesign](https://gitee.com/yixiacoco/ruoyi-tdesign)、[RuoYi-Vue-Plus](https://plus-doc.dromara.org/#/ruoyi-vue-plus/home)、[unibest](https://unibest.tech/base/2-start) | 新项目默认使用本地 RuoYi-TDesign 和 unibest 包 | [版本和差异](scaffold/README.md)；通用规则仍兼容已有栈 |
 | [mp-headless-runtime](https://www.npmjs.com/package/mp-headless-runtime) 1.6.0 | 可选无头小程序运行时（合成 PoC 使用；非微信官方） | 不随仓库分发第三方源码/二进制；许可见 PoC `THIRD_PARTY_NOTICES.md` |
 | 其他公开实践 | GitHub required checks、Anthropic evals、OpenAI Harness、Google SRE 有界重试、OWASP Complete mediation | 只采用与现有门闸兼容的增量 |
 
@@ -229,12 +235,16 @@ flowchart LR
 ```text
 .
 ├── plugin.json                   # Agent Plugins 清单（name: efe）
+├── scaffold/README.md            # 本地原包校验与离线初始化
 ├── fence-diagram.html            # 6 页签交互图示（与 docs/assets/fence-diagram/*.png 同版本）
 ├── docs/
 │   ├── 01–09 专题文档            # 约束分层 / 信任曲线 / 三道闸 / 自循环 / 工具 / 参考 / 使用 / profile / 交付输出
 │   ├── performance-testing.md    # 性能测试与 API-3S 规范
+│   ├── standards/                # PC、后端、数据库、小程序代码规范
 │   └── assets/fence-diagram/     # README 6 张图示截图
 ├── tools/
+│   ├── efe_init.py               # 新项目默认脚手架（本地双包，显式执行）
+│   ├── efe_layout.py             # 前置检查、方案、分工、流水线共用的项目探测
 │   ├── fence_gate.py             # 材料门校验器（只看材料）
 │   ├── fence_profiles.py         # 统一 profile 入口（固定白名单 8 profiles）
 │   ├── efe_preflight.py          # 工具前置检查表（Markdown + JSON；离线只读、不安装、不打印凭据）

@@ -15,6 +15,8 @@ description: "EFE 小程序端并行开发与测试：uni-app→mp-weixin 静态
 
 ## 静态检查（必须运行）
 
+新项目使用 `unibest/`，见 `docs/standards/miniapp.md`。根 `pages.config.ts`、`manifest.config.ts` 是配置源；缺生成 JSON 时先保留 `MINI-GEN-01`，不手写占位配置。获准并审计脚本后，按包内 pnpm 版本执行 `pnpm type-check`、`pnpm lint`、`pnpm build:mp` 并重跑门禁；`pnpm dev:mp` 用于微信调试。下方 Vue 2 合成 PoC 仅验证隔离机制，不能作为新项目模板。
+
 ```bash
 python3 profiles/miniapp/check.py --root <uni-app 项目根> --json
 python3 profiles/miniapp/check.py --root <项目根> --dist <dist/build/mp-weixin> --json

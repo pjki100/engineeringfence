@@ -33,11 +33,10 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 TOOL_NAME = "efe_preflight"
 TOOL_VERSION = "1.0.0"
 
-PROFILE_ORDER = (
-    "backend", "pc", "miniapp", "performance",
-    "api_latency", "delivery", "ui_compare", "flow_verify",
-)
-SKIP_DIRS = {".git", "node_modules", "dist", "build", "efe-output", "verification", "results", "workers", "__pycache__"}
+if __package__:
+    from .efe_layout import PROFILE_ORDER, candidate_dirs, detect_stack
+else:
+    from efe_layout import PROFILE_ORDER, candidate_dirs, detect_stack
 
 STATUS_AVAILABLE = "可用"
 STATUS_UNAVAILABLE = "不可用"
@@ -146,93 +145,6 @@ def run_version_probe(path: str, args: List[str], timeout: int = 4) -> Tuple[str
     except OSError:
         return "", "os_error"
     return parse_version(proc.stdout or ""), ""
-
-
-def top_dirs(root: Path) -> List[Path]:
-    out: List[Path] = []
-    try:
-        entries = sorted(root.iterdir(), key=lambda p: p.name)
-    except OSError:
-        return out
-    for p in entries:
-        if p.is_dir() and p.name not in SKIP_DIRS and not p.name.startswith("."):
-            out.append(p)
-    return out
-
-
-def candidate_dirs(root: Path) -> List[Path]:
-    return [root] + top_dirs(root)
-
-
-def has_vue_file(d: Path) -> bool:
-    src = d / "src"
-    if not src.is_dir():
-        return False
-    try:
-        for p in src.rglob("*.vue"):
-            if p.is_file():
-                return True
-    except OSError:
-        return False
-    return False
-
-
-def detect_stack(root: Path) -> Tuple[List[str], Dict[str, Any]]:
-    roots: Dict[str, Optional[str]] = {name: None for name in PROFILE_ORDER}
-    signals: Dict[str, Any] = {"profile_roots": {}, "build_files": [], "lockfiles": [], "has_package_json": False}
-
-    for d in candidate_dirs(root):
-        if ((d / "pages.json").is_file() and (d / "manifest.json").is_file()) or (
-            (d / "src" / "pages.json").is_file() and (d / "src" / "manifest.json").is_file()
-        ):
-            roots["miniapp"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        if (d / "pom.xml").is_file() or (d / "src" / "main" / "java").is_dir():
-            roots["backend"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        rel = "." if d == root else d.relative_to(root).as_posix()
-        if roots.get("miniapp") == rel:
-            continue
-        if (d / "package.json").is_file() and has_vue_file(d):
-            roots["pc"] = rel
-            signals["has_package_json"] = True
-            break
-    for d in candidate_dirs(root):
-        perf = d / "performance"
-        if perf.is_dir() and ((perf / "plan.json").is_file() or (perf / "budget.json").is_file()):
-            roots["performance"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        if (d / "api-inventory.csv").is_file() or (d / "api-samples.csv").is_file():
-            roots["api_latency"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    if roots["api_latency"] is None and roots["backend"] is not None:
-        roots["api_latency"] = roots["backend"]
-    for d in candidate_dirs(root):
-        if (d / "delivery-outputs.json").is_file():
-            roots["delivery"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    if (root / "ui-compare" / "manifest.json").is_file():
-        roots["ui_compare"] = "."
-    if (root / "flow-verification" / "plan.json").is_file() or (root / "flow-verification" / "flow-evidence.json").is_file():
-        roots["flow_verify"] = "."
-
-    for d in candidate_dirs(root):
-        rel = "" if d == root else d.relative_to(root).as_posix() + "/"
-        for fname in ("pom.xml", "build.gradle", "build.gradle.kts"):
-            if (d / fname).is_file():
-                signals["build_files"].append(rel + fname)
-        for fname in ("package-lock.json", "pnpm-lock.yaml", "yarn.lock"):
-            if (d / fname).is_file():
-                signals["lockfiles"].append(rel + fname)
-        if (d / "package.json").is_file():
-            signals["has_package_json"] = True
-
-    selected = [n for n in PROFILE_ORDER if roots.get(n) is not None]
-    signals["profile_roots"] = {n: roots[n] for n in selected}
-    return selected, signals
 
 
 def standard_install_paths(tool_id: str) -> List[str]:
@@ -397,16 +309,17 @@ def command_row(
 def build_tools(root: Path, stack: List[str], signals: Dict[str, Any], timeout: int) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
     frontend = any(p in stack for p in ("pc", "miniapp"))
-    lockfiles = " ".join(signals.get("lockfiles") or [])
-    if frontend:
-        if "pnpm-lock.yaml" in lockfiles:
-            pm = "pnpm"
-        elif "yarn.lock" in lockfiles:
-            pm = "yarn"
-        else:
-            pm = "npm"
-    else:
-        pm = ""
+    lockfiles = set(signals.get("lockfiles") or [])
+    managers = set()
+    for profile in ("pc", "miniapp"):
+        if profile not in stack:
+            continue
+        rel = (signals.get("profile_roots") or {}).get(profile, ".")
+        locks = {Path(p).name for p in lockfiles if Path(p).parent.as_posix() == rel}
+        if not locks:
+            locks = {p for p in lockfiles if "/" not in p}
+        managers.add("pnpm" if "pnpm-lock.yaml" in locks else "yarn" if "yarn.lock" in locks else "npm")
+    pm = "、".join(sorted(managers))
     build_files = " ".join(signals.get("build_files") or [])
     maven_required = "backend" in stack and "pom.xml" in build_files
     gradle_required = "backend" in stack and ("build.gradle" in build_files)
@@ -447,7 +360,7 @@ def build_tools(root: Path, stack: List[str], signals: Dict[str, Any], timeout: 
         ["node"], ["--version"],
         "PC 前端/小程序构建、typecheck、单测与浏览器自动化运行时",
         "PC/小程序无法构建与运行；静态 profile 仍可运行但真实开发/回归 BLOCKED",
-        "安装 Node.js LTS（如 20/22）并确保 node 在 PATH",
+        "按项目 engines 安装 Node.js（ruoyi-ui ≥22，unibest ≥20）并确保 node 在 PATH",
         required_now=frontend, timeout=timeout,
     ))
     rows.append(command_row(
@@ -456,7 +369,7 @@ def build_tools(root: Path, stack: List[str], signals: Dict[str, Any], timeout: 
         "安装依赖、运行项目测试/构建脚本（由 Agent 在授权范围内执行）",
         "无法安装依赖或运行 npm 脚本；可改用 pnpm/yarn（若项目匹配）",
         "随 Node.js 安装 npm；或按项目锁文件改用 pnpm/yarn",
-        required_now=(pm == "npm"), timeout=timeout,
+        required_now=("npm" in managers), timeout=timeout,
         note="按锁文件选择包管理器：当前默认 %s" % (pm or "无前端栈"),
     ))
     rows.append(command_row(
@@ -465,7 +378,7 @@ def build_tools(root: Path, stack: List[str], signals: Dict[str, Any], timeout: 
         "pnpm 锁文件项目的依赖安装与脚本执行",
         "pnpm 项目无法安装依赖/运行脚本；可改用 npm/yarn（需人工确认）",
         "安装 pnpm（如 corepack enable pnpm）；或人工确认改用其他包管理器",
-        required_now=(pm == "pnpm"), timeout=timeout,
+        required_now=("pnpm" in managers), timeout=timeout,
         note="按锁文件选择包管理器：当前默认 %s" % (pm or "无前端栈"),
     ))
     rows.append(command_row(
@@ -474,7 +387,7 @@ def build_tools(root: Path, stack: List[str], signals: Dict[str, Any], timeout: 
         "yarn 锁文件项目的依赖安装与脚本执行",
         "yarn 项目无法安装依赖/运行脚本；可改用 npm/pnpm（需人工确认）",
         "安装 yarn；或人工确认改用其他包管理器",
-        required_now=(pm == "yarn"), timeout=timeout,
+        required_now=("yarn" in managers), timeout=timeout,
         note="按锁文件选择包管理器：当前默认 %s" % (pm or "无前端栈"),
     ))
 

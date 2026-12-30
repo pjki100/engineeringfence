@@ -4,6 +4,8 @@
 
 ## 0. 默认一键用法：`$efe` 自动流水线
 
+新项目先按 [本地脚手架说明](../scaffold/README.md) 在工具仓执行 `python tools/efe_init.py --root ../my-app`，只读固定的两个 ZIP，目标必须在工具仓外。清理敏感配置后准备需求或已有方案，`--root` 指向 `../my-app`。实施前按范围阅读 [PC](standards/pc.md)、[Java](standards/backend.md)、[数据库](standards/database.md)、[小程序](standards/miniapp.md) 四份规范。已有项目直接识别，不重建。初始化不是方案签认，也不自动安装或运行应用。
+
 安装插件（Capy 安装后输入 `$efe`；或 `npx skills add pjki100/engineeringfence`）后，直接调用 `$efe` 即按默认模式自动执行完整流程，无需额外参数。用户只需准备需求/业务流程/环境（以及可选的人类技术方案）；worker 分工调度方案由 `$efe` 自动生成。
 
 0. **工具前置检查（preflight）**：先运行 `tools/efe_preflight.py`，输出 `efe-output/preflight.md`（表格）与 `preflight.json`：逐项列出工具/类别/必要性（必需/按栈需要/可选/平台确认）/检测方式/状态（可用/不可用/未检测到/可选或平台限制/需平台/人工确认）/版本/说明/缺失时影响/安装或替代建议。在 `efe-summary.md` 与控制台提醒缺失工具；必需或按栈需要工具缺失时明确 `BLOCKED_TOOL`/降级说明与回退建议（工具缺失不是业务失败，不伪造 PASS），继续可执行的离线步骤。

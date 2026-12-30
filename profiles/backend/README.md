@@ -1,5 +1,7 @@
 # 后端 MVC / Mapper SQL / 数据库设计硬门禁（profile=backend）
 
+默认根为 `ruoyi-tdesign/`，按 [Java 规范](../../docs/standards/backend.md) 与 [数据库规范](../../docs/standards/database.md) 开发。原包版本以根 POM 为准，下方上游资料不决定版本。`script/sql/{mysql,postgres,oracle}/` 及 `script/sql/update/` 下相同方言目录优先按路径区分，其他 SQL 按内容判断；MySQL `sysdate()` 不等于 Oracle `SYSDATE`。含历史 ALTER 的全仓还要对新建表脚本单独运行 `--db-mode new`。
+
 本目录是一个**离线、只读、仅依赖 Python 3.10+ 标准库**的静态门禁模块，面向 Spring Boot + MyBatis / MyBatis-Plus 风格的后端工程（尤其参考 RuoYi-Vue-Plus 的 MVC 分层、BO/VO、统一响应、Sa-Token、分页与数据库约定）。它只检查**机器可判的高置信事实**，不启动应用、不连接数据库、不执行 SQL、不做压测。
 
 - `check.py`：门禁 CLI，`profile="backend"`。
@@ -128,7 +130,7 @@ python -m unittest -v
 
 ### 2.6 数据库 DDL（MySQL，新设计）
 
-> 这些规则只在 `--db-mode new`（或 `auto` 且未检测到 `ALTER TABLE`）时对 `CREATE TABLE` 生效。`legacy` 模式跳过历史表结构设计规则，不要求修改历史表。非 MySQL 方言（Oracle/PostgreSQL/SQL Server 特征）的 SQL 文件会跳过并在 `rules_skipped["DB-DIALECT"]` 说明。
+> `--db-mode new` 对所有 MySQL `CREATE TABLE` 生效；`auto` 遇历史 `ALTER TABLE` 会推断 `db_mode=legacy`，但仍检查 `script/sql/update/mysql/` 增量目录内的新建表，避免历史脚本掩盖新增违规。显式 `--db-mode legacy` 跳过表结构设计规则，仍查迁移安全。非 MySQL 方言文件跳过并在 `rules_skipped["DB-DIALECT"]` 说明。
 
 | ID | 触发场景 | 失败定位与修复 | 性质 |
 | --- | --- | --- | --- |

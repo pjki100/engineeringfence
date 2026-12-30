@@ -6,6 +6,8 @@
 
 ## 1. 两个入口的分工
 
+新建项目用 [双包清单](../templates/ruoyi-unibest.json)，由 [初始化器](../scaffold/README.md) 写入项目根。`backend` 和 `api_latency` 指向 `ruoyi-tdesign`，`pc` 指向 `ruoyi-tdesign/ruoyi-ui`，`miniapp` 指向 `unibest`，`delivery` 指向 `.`。数据库由 `backend` 检查，不新增 profile。通用空模板和合成示例不是应用脚手架。
+
 | 入口 | 作用 | 是否执行必跑项 | 退出码 |
 | --- | --- | --- | --- |
 | [`tools/fence_gate.py`](../tools/fence_gate.py) | **只看材料**：校验 decision / report / contract / handoff / decision-log / ledger / ownership / evidence / head / 阈值 / 适用性声明 | 否；不执行任何 profile 或目标项目脚本 | `0` 材料自洽且声明 `pass=true`；`1` 门禁拒绝；`2` 输入/用法/路径越界；`3` 声明 `pass=false` 且材料自洽 |
@@ -266,7 +268,7 @@ python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --
 
 #### miniapp（仅 uni-app → mp-weixin）
 
-- 只适用于 `pages.json` + `manifest.json` 结构的 uni-app 工程且目标包含 `mp-weixin`；微信原生小程序、其他小程序平台、纯 H5/App、uni-app x、空目录或无法识别目录返回 `not_applicable`（退出 `3`），不是通过。
+- 适用 `mp-weixin` 目标的 uni-app 工程。常规入口为 `pages.json` + `manifest.json`；[unibest](standards/miniapp.md) 原包只有 `pages.config.ts` + `manifest.config.ts` 时运行源码检查，缺生成配置报 `MINI-GEN-01`（退出 1），授权构建后须重跑全部规则。微信原生、纯 H5/App、其他平台、uni-app x 或无法识别的目录退出 `3`，不是通过。
 - 默认调用 `python check.py --root <项目根> --json` 不传 `--dist`：`MINI-RES-01` 只是开发目录静态资源估算，**不能当作真实发布包体积**；`MINI-RES-03` 需要构建产物 `--dist <dist/build/mp-weixin>` 才会执行，`MANUAL-11` 会提示未测量构建产物包体。
 - `fence_profiles.py` 对 miniapp `pass` 会输出警告，提醒未提供 `--dist` 时开发目录估算不能当作真实发布包体积；真实发布包体需由项目在构建后用 `--dist` 复测。
 - 静态检查不替代真机验证、接口联调、隐私协议配置、业务验收、性能实测与视觉验收。

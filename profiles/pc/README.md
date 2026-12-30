@@ -1,6 +1,6 @@
 # PC Web 前端开发规范门禁（profile: pc）
 
-自包含、离线、仅依赖 Python 3.10+ 标准库的 PC Web 前端静态门禁。面向 **Vue 3 + TypeScript 的 PC 管理端**（参考技术栈：Vue 3 + Vite + TypeScript + Pinia + Axios + TDesign Vue Next；规则本身不绑定具体 UI 组件库，Element Plus / Ant Design Vue 等同样适用）。
+自包含、离线、仅依赖 Python 3.10+ 标准库的 PC Web 前端静态门禁。面向 **Vue 3 + TypeScript 的 PC 管理端**（新项目默认 [ruoyi-ui](../../docs/standards/pc.md)：Vue 3 + Vite + TypeScript + Pinia + Axios + TDesign Vue Next；规则本身不绑定具体 UI 组件库，Element Plus / Ant Design Vue 等同样适用）。
 
 本模块只做“可客观静态判定”的硬约束；类型检查、ESLint/Prettier/Stylelint、构建体积、运行时性能、表单/加载/空态/权限联调、性能压测等单列为人工或实测项，不靠 grep 冒充已覆盖。
 
@@ -101,15 +101,16 @@ python profiles/pc/check.py --root profiles/pc/examples/violating --json   # exi
 ```bash
 # 每个 agent：各自 worktree、固定端口、独立 outDir/cacheDir、独立 browser profile
 python3 <fence-repo>/profiles/pc/check.py --root . --json > evidence/<agent>/pc-check.json
-npx vue-tsc --noEmit > evidence/<agent>/typecheck.log 2>&1
-npx eslint . > evidence/<agent>/eslint.log 2>&1
-npm test > evidence/<agent>/test.log 2>&1
-npm run build > evidence/<agent>/build.log 2>&1
+yarn build:type > evidence/<agent>/typecheck.log 2>&1
+yarn lint > evidence/<agent>/eslint.log 2>&1
+yarn stylelint > evidence/<agent>/stylelint.log 2>&1
+# 另跑项目真实单测并记录断言数；原包 test 是占位命令，不算通过
+yarn build > evidence/<agent>/build.log 2>&1
 # 浏览器回归/截图：独立 profile/上下文与固定端口，输出到 evidence/<agent>/shots/
 
 # 汇合后：同一集成提交与锁文件，重建同一版本并跑全量检查
 python3 <fence-repo>/profiles/pc/check.py --root . --json
-npx vue-tsc --noEmit && npx eslint . && npm test && npm run build
+yarn build:type && yarn lint && yarn stylelint && yarn build
 # 全量浏览器回归 + UI 同状态对比；任一失败整体拒绝
 ```
 
@@ -119,7 +120,7 @@ npx vue-tsc --noEmit && npx eslint . && npm test && npm run build
 
 | 主题 | 有依据的要求 | 本模块处理 |
 | --- | --- | --- |
-| 目录与分层 | 页面放 `src/pages`（或 `src/views`），接口放 `src/api`，公共组件放 `src/components`，组合式函数放 `src/hooks`/`src/composables`，状态放 `src/store`/`src/stores`，路由放 `src/router`；页面专属组件/工具放当前业务目录 | 硬门禁：`PC-API-001/002/003`、`PC-PERF-001`；目录命名/放置由人工评审 |
+| 目录与分层 | 页面放 `src/pages`（已有项目兼容 `src/views`），接口放 `src/api`，公共组件放 `src/components`，组合式函数放 `src/hooks`/`src/composables`，状态放 `src/store`/`src/stores`，路由放 `src/router`；页面专属组件/工具放当前业务目录 | 硬门禁：`PC-API-001/002/003`、`PC-PERF-001`；目录命名/放置由人工评审 |
 | 组件 | SFC 使用 TypeScript；`<script setup>` 优先；样式 `scoped`；`v-for` 带 key；不同元素同时用 `v-if` 与 `v-for` | 硬门禁：`PC-VUE-001/002/003/004`；组件命名、props/emits、公共组件抽取由人工评审 |
 | 类型 | 使用 TypeScript，不整文件 `@ts-nocheck`；API 入参/返回类型清晰（`VO/Query/Form` 等） | 硬门禁：`PC-VUE-001`、`PC-TS-001`；`any`/`@ts-ignore`/类型精度由 `vue-tsc` 与人工评审 |
 | API 封装 | 页面只调用 `src/api/**` 接口函数；API 模块统一走 `@/utils/request` 的 `request` 封装；不在页面直接 axios/fetch/request | 硬门禁：`PC-API-001/002/003`；响应码/错误提示/重试/幂等/取消由人工与契约测试 |
@@ -138,11 +139,11 @@ npx vue-tsc --noEmit && npx eslint . && npm test && npm run build
 
 | 规则编号 | 规则 | 触发场景 | 失败定位与修复 | 依据 |
 | --- | --- | --- | --- | --- |
-| `PC-API-001` | 页面/组件禁止直接发起 HTTP 请求 | `src/pages`、`src/components`、`src/layouts`、`src/views`、`src/hooks`、`src/composables` 下直接 `import axios`、调用 `axios.*`、`fetch(...)`、`window.fetch(...)`、`new XMLHttpRequest()` | 定位到 `path:line`；改为在 `src/api/**` 定义接口函数，页面通过 `@/api/...` 调用；统一走 `@/utils/request` 的鉴权、错误提示、取消/重试/加密逻辑 | [plus-ui 开发规范](https://plus-doc.dromara.org/6.X/plus-ui/dev_norm.md)（API 目录与 request 封装）；[Vue 3 文档](https://vuejs.org/guide/introduction.html) |
-| `PC-API-002` | API 模块必须使用统一请求封装 | `src/api/**` 下直接 `import axios`、`axios.*`、`fetch(...)`、`new XMLHttpRequest()`；或调用 `request(...)`/`request.get(...)` 等但未从 `@/utils/request`（或相对 `utils/request`）导入 `request` | 定位到 `path:line`；统一 `import { request } from '@/utils/request'`（或项目约定的默认导出），通过 `request.get/post/put/delete` 调用；不要在 API 模块里绕过封装 | [plus-ui 开发规范](https://plus-doc.dromara.org/6.X/plus-ui/dev_norm.md)（`src/api/模块/index.ts` + `request`）；[plus-ui 项目简介](https://plus-doc.dromara.org/6.X/plus-ui/home.md) |
-| `PC-API-003` | 页面/组件禁止直接引入 request 封装 | 页面/组件/布局/组合式函数直接 `import { request } from '@/utils/request'` 或 `import request from '@/utils/request'`（允许只导入 `download` 等非 request 工具） | 定位到 `path:line`；把请求下沉到 `src/api/**` 的接口函数，页面只调用接口函数 | [plus-ui 开发规范](https://plus-doc.dromara.org/6.X/plus-ui/dev_norm.md)（页面与 API 分层） |
-| `PC-VUE-001` | SFC 脚本块必须使用 TypeScript | `.vue` 中存在 `<script>` 但未声明 `lang="ts"` 或 `lang="tsx"`（如 `<script setup>`、`<script lang="jsx">`）；纯模板 SFC（无 `<script>`）允许 | 定位到 `<script>` 标签行；改为 `<script setup lang="ts">` 或 `<script setup lang="tsx">`；纯展示组件可保留无脚本 | [Vue `<script setup>`](https://vuejs.org/api/sfc-script-setup.html)；[Vue TypeScript](https://vuejs.org/guide/typescript/overview.html)；[plus-ui 开发规范](https://plus-doc.dromara.org/6.X/plus-ui/dev_norm.md)（typed API） |
-| `PC-VUE-002` | SFC 样式块必须 scoped | `src/pages/**`、`src/components/**` 等业务 SFC 的 `<style>` 未声明 `scoped` 或 `module`；`src/App.vue`、`src/layouts/**`、`src/views/layouts/**`、`src/style/**`、`src/styles/**` 作为全局入口例外 | 定位到 `<style>` 标签行；加 `scoped`（如 `<style scoped lang="less">`）；覆盖第三方组件内部结构用局部 `:deep()`；全局样式只放全局入口 | [Vue SFC CSS Features](https://vuejs.org/api/sfc-css-features.html)；[plus-ui 开发规范](https://plus-doc.dromara.org/6.X/plus-ui/dev_norm.md)（页面内聚样式、不要全局覆盖） |
+| `PC-API-001` | 页面/组件禁止直接发起 HTTP 请求 | `src/pages`、`src/components`、`src/layouts`、`src/views`、`src/hooks`、`src/composables` 下直接 `import axios`、调用 `axios.*`、`fetch(...)`、`window.fetch(...)`、`new XMLHttpRequest()` | 定位到 `path:line`；改为在 `src/api/**` 定义接口函数，页面通过 `@/api/...` 调用；统一走 `@/utils/request` 的鉴权、错误提示、取消/重试/加密逻辑 | [RuoYi-TDesign 规范](../../docs/standards/pc.md)（API 目录与 request 封装）；[Vue 3 文档](https://vuejs.org/guide/introduction.html) |
+| `PC-API-002` | API 模块必须使用统一请求封装 | `src/api/**` 下直接 `import axios`、`axios.*`、`fetch(...)`、`new XMLHttpRequest()`；或调用 `request(...)`/`request.get(...)` 等但未从 `@/utils/request`（或相对 `utils/request`）导入 `request` | 定位到 `path:line`；统一 `import { request } from '@/utils/request'`（或项目约定的默认导出），通过 `request.get/post/put/delete` 调用；不要在 API 模块里绕过封装 | [RuoYi-TDesign 规范](../../docs/standards/pc.md)（`src/api/system/notice.ts` + `request`） |
+| `PC-API-003` | 页面/组件禁止直接引入 request 封装 | 页面/组件/布局/组合式函数直接 `import { request } from '@/utils/request'` 或 `import request from '@/utils/request'`（允许只导入 `download` 等非 request 工具） | 定位到 `path:line`；把请求下沉到 `src/api/**` 的接口函数，页面只调用接口函数 | [RuoYi-TDesign 规范](../../docs/standards/pc.md)（页面与 API 分层） |
+| `PC-VUE-001` | SFC 脚本块必须使用 TypeScript | `.vue` 中存在 `<script>` 但未声明 `lang="ts"` 或 `lang="tsx"`（如 `<script setup>`、`<script lang="jsx">`）；纯模板 SFC（无 `<script>`）允许 | 定位到 `<script>` 标签行；改为 `<script setup lang="ts">` 或 `<script setup lang="tsx">`；纯展示组件可保留无脚本 | [Vue `<script setup>`](https://vuejs.org/api/sfc-script-setup.html)；[Vue TypeScript](https://vuejs.org/guide/typescript/overview.html)；[RuoYi-TDesign 规范](../../docs/standards/pc.md)（typed API） |
+| `PC-VUE-002` | SFC 样式块必须 scoped | `src/pages/**`、`src/components/**` 等业务 SFC 的 `<style>` 未声明 `scoped` 或 `module`；`src/App.vue`、`src/layouts/**`、`src/views/layouts/**`、`src/style/**`、`src/styles/**` 作为全局入口例外 | 定位到 `<style>` 标签行；加 `scoped`（如 `<style scoped lang="less">`）；覆盖第三方组件内部结构用局部 `:deep()`；全局样式只放全局入口 | [Vue SFC CSS Features](https://vuejs.org/api/sfc-css-features.html)；[RuoYi-TDesign 规范](../../docs/standards/pc.md)（页面内聚样式、不要全局覆盖） |
 | `PC-VUE-003` | `v-for` 必须提供 key | 模板中非 `<template>` 元素使用 `v-for` 但同一标签没有 `:key`、`v-bind:key` 或 `key` 属性 | 定位到标签行；加稳定唯一 `:key="item.id"`（不要用随机数/不稳定值）；`<template v-for>` 的 key 由 ESLint `vue/require-v-for-key` 覆盖，本静态规则为避免误报不检查 | [Vue Style Guide Priority A: Use keyed v-for](https://vuejs.org/style-guide/rules-essential.html) |
 | `PC-VUE-004` | 禁止 `v-if` 与 `v-for` 同元素 | 同一标签（含 `<template>`）同时出现 `v-if` 与 `v-for` | 定位到标签行；用 `computed` 先过滤列表，或把 `v-if` 移到外层容器；不要依赖 `v-if` 优先级 | [Vue Style Guide Priority A: Avoid v-if with v-for](https://vuejs.org/style-guide/rules-essential.html) |
 | `PC-PERF-001` | 路由页面必须懒加载 | `src/router/**`、`src/store/**`、`src/stores/**`、`src/permission.ts` 中静态 `import ... from '@/pages/...'` 或 `@/views/...`；或 `import.meta.glob`/`globEager` 对 `pages`/`views` 使用 `eager: true` | 定位到 `path:line`；改为 `component: () => import('@/pages/...')`，或 `import.meta.glob('./pages/**/*.vue')`（不要 `eager: true`）；页面级代码分割，避免首屏打包全部页面 | [Vue Router Lazy Loading](https://router.vuejs.org/guide/advanced/lazy-loading.html)；[Vite Performance](https://vite.dev/guide/performance.html) |
@@ -151,13 +152,13 @@ npx vue-tsc --noEmit && npx eslint . && npm test && npm run build
 | `PC-PERF-004` | Lodash 禁止整包引入 | `import ... from 'lodash'`（值导入）、`import 'lodash'` 或 `require('lodash')`；`lodash/merge` 等按方法路径、`lodash-es` 按需导入、`import type` 允许 | 定位到 `path:line`；改为 `import merge from 'lodash/merge'` 或 `import { merge } from 'lodash-es'`；避免整包进入产物 | [Lodash 文档](https://lodash.com/docs/)；[Vite Performance](https://vite.dev/guide/performance.html) |
 | `PC-SEC-001` | 禁止动态执行与直接 HTML 注入 | 代码中出现 `eval(...)`、`new Function(...)`、`document.write(...)`、`.innerHTML =`/`.outerHTML =` 赋值、`.insertAdjacentHTML(...)`；只读 `innerHTML` 不报 | 定位到 `path:line`；移除动态执行；用模板/文本节点/受控组件渲染；确需富文本时使用可信净化库并做白名单 | [Vue Security](https://vuejs.org/guide/best-practices/security.html)；[MDN eval](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval)；[OWASP XSS Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html) |
 | `PC-TS-001` | 禁止 `@ts-nocheck` | 文件顶部使用 `// @ts-nocheck` 或 `/* @ts-nocheck */` 整文件跳过类型检查；`// @ts-ignore` 不在本规则内（由人工/ESLint 评审） | 定位到 `path:line`；修复类型或使用局部 `@ts-expect-error` 并写明原因；不要把整文件类型检查关掉 | [TypeScript 3.7 `@ts-nocheck`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-7.html#-ts-nocheck-in-typescript-files)；[Vue TypeScript](https://vuejs.org/guide/typescript/overview.html) |
-| `PC-PERM-001` | 权限指令必须传入非空权限数组 | 模板中 `v-hasPermi`/`v-hasRole` 无值、值为空、为 `[]`/`[ ]`、或不是以 `[` 开头的数组表达式（如裸字符串 `'admin'`） | 定位到标签行；改为 `v-hasPermi="['system:user:add']"` 或 `v-hasPermi="[item.hasPermi]"`；权限标识使用冒号分段并与菜单/按钮权限配置一致 | [plus-ui 项目简介](https://plus-doc.dromara.org/6.X/plus-ui/home.md)（RuoYi-Vue-Plus 前端权限指令约定）；[Vue 自定义指令](https://vuejs.org/guide/reusability/custom-directives.html) |
+| `PC-PERM-001` | 权限指令必须传入非空权限数组 | 模板中 `v-hasPermi`/`v-hasRole` 无值、值为空、为 `[]`/`[ ]`、或不是以 `[` 开头的数组表达式（如裸字符串 `'admin'`） | 定位到标签行；改为 `v-hasPermi="['system:user:add']"` 或 `v-hasPermi="[item.hasPermi]"`；权限标识使用冒号分段并与菜单/按钮权限配置一致 | [RuoYi-TDesign 规范](../../docs/standards/pc.md)（ruoyi-ui 权限指令约定）；[Vue 自定义指令](https://vuejs.org/guide/reusability/custom-directives.html) |
 
 ## 5. 人工/实测项（不在静态硬门禁内）
 
 以下内容需要真实工具链、浏览器或业务环境，**不要**把本门禁的通过当作这些项已通过：
 
-1. **项目自带静态工具**：`eslint`（含 `simple-import-sort`、`vue-scoped-css`、`no-var`、`prefer-const`、`no-unused-vars` 等）、`prettier`、`stylelint`、`commitlint`、`vue-tsc --noEmit`。本门禁不替代它们；建议 CI 同时执行项目脚本（如 `npm run lint`、`npm run stylelint`、`npm run build:lint`）。
+1. **项目自带静态工具**：`eslint`（含 `simple-import-sort`、`vue-scoped-css`、`no-var`、`prefer-const`、`no-unused-vars` 等）、`prettier`、`stylelint`、`commitlint`、`vue-tsc --noEmit`。本门禁不替代它们；建议 CI 同时执行项目脚本（如 `yarn lint`、`yarn stylelint`、`yarn build:type`、`yarn build`）。
 2. **类型安全**：`any`、`@ts-ignore`、`as any`、接口返回类型、`VO/Query/Form` 命名、API 函数入参/返回类型；需 `vue-tsc` 与人工评审。
 3. **构建与包体预算**：`vite build` 产物大小、chunk 拆分（`manualChunks`）、gzip/brotli、首屏 JS/CSS、Lighthouse/Web Vitals；需真实构建与浏览器测量。
 4. **运行时性能**：首屏/路由切换耗时、长列表渲染、虚拟滚动、重复请求/防抖节流、内存与监听器泄漏、图表实例 `dispose`、大对象 `shallowRef` 等；需浏览器 Performance/Memory 实测。
@@ -217,8 +218,8 @@ npx vue-tsc --noEmit && npx eslint . && npm test && npm run build
 - Vue 3 安全指南：<https://vuejs.org/guide/best-practices/security.html>
 - Vue Router 路由懒加载：<https://router.vuejs.org/guide/advanced/lazy-loading.html>
 - Vite 性能指南：<https://vite.dev/guide/performance.html>
-- RuoYi-Vue-Plus plus-ui 项目简介：<https://plus-doc.dromara.org/6.X/plus-ui/home.md>
-- RuoYi-Vue-Plus plus-ui 开发规范（页面/API 分层、request 封装、样式与组件组织）：<https://plus-doc.dromara.org/6.X/plus-ui/dev_norm.md>
+- RuoYi-TDesign：<https://gitee.com/yixiacoco/ruoyi-tdesign>
+- [本地包的路由、类型、请求与验收规则](../../docs/standards/pc.md)
 - ECharts NPM 按需引入：<https://echarts.apache.org/handbook/en/basics/import/>
 - Lodash 文档：<https://lodash.com/docs/>
 - MDN `removeEventListener`：<https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/removeEventListener>

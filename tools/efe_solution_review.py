@@ -42,11 +42,10 @@ from typing import Any, Dict, List, Optional, Tuple
 TOOL_NAME = "efe_solution_review"
 TOOL_VERSION = "1.0.0"
 
-PROFILE_ORDER = (
-    "backend", "pc", "miniapp", "performance",
-    "api_latency", "delivery", "ui_compare", "flow_verify",
-)
-SKIP_DIRS = {".git", "node_modules", "dist", "build", "efe-output", "verification", "results", "workers", "__pycache__"}
+if __package__:
+    from .efe_layout import PROFILE_ORDER, baseline_modules, detect_stack
+else:
+    from efe_layout import PROFILE_ORDER, baseline_modules, detect_stack
 
 CHECKLIST = (
     ("S1", "范围", "scope"),
@@ -108,87 +107,6 @@ def is_within(child: Path, parent: Path) -> bool:
         return True
     except ValueError:
         return False
-
-
-def top_dirs(root: Path) -> List[Path]:
-    out: List[Path] = []
-    try:
-        entries = sorted(root.iterdir(), key=lambda p: p.name)
-    except OSError:
-        return out
-    for p in entries:
-        if p.is_dir() and p.name not in SKIP_DIRS and not p.name.startswith("."):
-            out.append(p)
-    return out
-
-
-def candidate_dirs(root: Path) -> List[Path]:
-    return [root] + top_dirs(root)
-
-
-def has_vue_file(d: Path) -> bool:
-    src = d / "src"
-    if not src.is_dir():
-        return False
-    try:
-        for p in src.rglob("*.vue"):
-            if p.is_file():
-                return True
-    except OSError:
-        return False
-    return False
-
-
-def detect_stack(root: Path) -> Tuple[List[str], Dict[str, Any]]:
-    roots: Dict[str, Optional[str]] = {name: None for name in PROFILE_ORDER}
-    signals: Dict[str, Any] = {"profile_roots": {}, "build_files": [], "lockfiles": []}
-    for d in candidate_dirs(root):
-        if ((d / "pages.json").is_file() and (d / "manifest.json").is_file()) or (
-            (d / "src" / "pages.json").is_file() and (d / "src" / "manifest.json").is_file()
-        ):
-            roots["miniapp"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        if (d / "pom.xml").is_file() or (d / "src" / "main" / "java").is_dir():
-            roots["backend"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        rel = "." if d == root else d.relative_to(root).as_posix()
-        if roots.get("miniapp") == rel:
-            continue
-        if (d / "package.json").is_file() and has_vue_file(d):
-            roots["pc"] = rel
-            break
-    for d in candidate_dirs(root):
-        perf = d / "performance"
-        if perf.is_dir() and ((perf / "plan.json").is_file() or (perf / "budget.json").is_file()):
-            roots["performance"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        if (d / "api-inventory.csv").is_file() or (d / "api-samples.csv").is_file():
-            roots["api_latency"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    if roots["api_latency"] is None and roots["backend"] is not None:
-        roots["api_latency"] = roots["backend"]
-    for d in candidate_dirs(root):
-        if (d / "delivery-outputs.json").is_file():
-            roots["delivery"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    if (root / "ui-compare" / "manifest.json").is_file():
-        roots["ui_compare"] = "."
-    if (root / "flow-verification" / "plan.json").is_file() or (root / "flow-verification" / "flow-evidence.json").is_file():
-        roots["flow_verify"] = "."
-    for d in candidate_dirs(root):
-        rel = "" if d == root else d.relative_to(root).as_posix() + "/"
-        for fname in ("pom.xml", "build.gradle", "build.gradle.kts"):
-            if (d / fname).is_file():
-                signals["build_files"].append(rel + fname)
-        for fname in ("package-lock.json", "pnpm-lock.yaml", "yarn.lock"):
-            if (d / fname).is_file():
-                signals["lockfiles"].append(rel + fname)
-    selected = [n for n in PROFILE_ORDER if roots.get(n) is not None]
-    signals["profile_roots"] = {n: roots[n] for n in selected}
-    return selected, signals
 
 
 def read_text_file(path: Path) -> str:
@@ -475,12 +393,13 @@ def generate_draft(root: Path, stack: List[str], signals: Dict[str, Any], reqs: 
             "- 不自动合并/发布/改生产/写库；不处理未授权的真实外部系统与凭据。",
         ]
     roots = signals.get("profile_roots") or {}
+    modules = baseline_modules(root, roots)
     module_lines = []
     for profile in stack:
         rel = roots.get(profile, ".")
-        module_lines.append("- `%s` 模块（root: `%s`）——边界与接口待人类确认。" % (profile, rel))
+        module_lines.append("- `%s` 模块（root: `%s`）%s——边界与接口待人类确认。" % (profile, rel, modules.get(profile, "")))
     if not module_lines:
-        module_lines = ["- 待人类确认架构、模块划分与模块边界。"]
+        module_lines = ["- 新建项目默认参考 ruoyi-tdesign（Java 17 / ruoyi-ui TDesign / script/sql）与 unibest（mp-weixin）；适用端和模块边界待人类确认，不自动解包或创建应用。"]
     data_lines = extract_lines(all_texts, r"接口|api|数据|表|字段|模型|数据库|契约")
     if data_lines:
         data_lines = ["- " + ln for ln in data_lines]

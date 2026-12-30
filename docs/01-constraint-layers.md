@@ -7,7 +7,7 @@
 | 层 | 内容 | 性质 | 能否让 CI 变红 | 典型例子 |
 | --- | --- | --- | --- | --- |
 | ① 代码库结构 | 目录、模块边界、一个 feature 一个目录、最短路径就是正确路径 | 硬约束 | 能（结构 / import 检查） | 分层目录、纯函数边界、命名约定、禁止跨层 import、公共文件单一 owner |
-| ② 静态分析 | lint / 编译 / 测试 / CI | 硬约束 | 能 | `mvn test`、`npm run build`、SQL 只在 mapper XML、禁止 DDL、敏感信息扫描、证据存在性检查、`feature_id` 覆盖检查 |
+| ② 静态分析 | lint / 编译 / 测试 / CI | 硬约束 | 能 | `mvn -DskipTests=false verify`、`yarn build`、`pnpm build:mp`、SQL 只在 mapper XML、禁止 DDL、敏感信息扫描、证据存在性检查、`feature_id` 覆盖检查 |
 | ③ Rules / 自动审查 | 规则文件、AI 代码审查、审核清单 | 软约束 | 不一定 | `AGENTS.md`、`CREW.md`、门闸文档、PR 审查、Captain 审核 |
 | ④ Skills | markdown 流程 / playbook / 模板 | 软约束 | 不一定 | 审核 skill、验收合同模板、门控报告模板、检查脚本 |
 | ⑤ Style guide | 人工评审风格指南 | 软约束 | 不能 | 审核清单、人工验收、代码风格偏好 |
@@ -39,11 +39,11 @@
 
 | ID | 硬约束 | 检查命令 / 方式 | 变红条件 |
 | --- | --- | --- | --- |
-| HC-01 | 后端单测通过 | `mvn -B test`（或项目测试命令） | 退出码非 0 / 测试失败 / 零断言 |
-| HC-02 | 前端构建通过 | `npm run build`（含类型检查） | 退出码非 0 / 类型错误 |
-| HC-03 | SQL 只在数据访问层 | `grep -rnE "\b(SELECT\|INSERT\|UPDATE\|DELETE)\b" src/main/java` | 业务代码出现 SQL |
-| HC-04 | 禁止 DDL | `grep -rniE "\b(CREATE\|ALTER\|DROP\|TRUNCATE)\b" resources/mapper` | 命中 DDL |
-| HC-05 | 禁止字符串拼接 SQL | `grep -rn '\${' resources/mapper` | 用户输入 / 动态表列拼接 |
+| HC-01 | 后端单测通过 | Maven 根 `mvn -B -pl ruoyi-admin -am -DskipTests=false verify` | 退出码非 0 / 测试失败 / 零断言 / 跳过测试 |
+| HC-02 | 前端构建通过 | PC 根 `yarn build:type && yarn build`；小程序根 `pnpm type-check && pnpm build:mp` | 退出码非 0 / 类型错误 |
+| HC-03 | SQL 只在数据访问层 | `python profiles/backend/check.py --root ../my-app/ruoyi-tdesign --json` | 业务代码出现 SQL |
+| HC-04 | 禁止 Mapper DDL | 同上并人工复核各模块 `src/main/resources/mapper/` | 命中 DDL |
+| HC-05 | 禁止字符串拼接 SQL | 同上并复核各 Mapper XML 的 `${}` | 用户输入 / 动态表列拼接 |
 | HC-06 | DELETE 白名单 | 列出 `<delete` 语句与调用点 | 非白名单 / 通用删除路由 |
 | HC-07 | 敏感信息扫描 | 扫描凭据、连接串、私有网络地址、敏感个人 / 客户字段 | 命中任一敏感模式 |
 | HC-08 | 文件所有权 | `git diff --name-only --no-renames <baseline>..<被测 head>` 对照 `ownership.tsv`；`python3 tools/fence_gate.py ...` 校验每个改动文件恰好匹配一个 owner 且无多 owner 冲突 | 越界 / 公共文件非 owner / 多人同路径冲突 |

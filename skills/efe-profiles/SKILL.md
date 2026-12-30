@@ -15,6 +15,8 @@ description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/
 
 ## 八个 profile（固定白名单）
 
+新项目按 `scaffold/README.md` 初始化，使用 `templates/ruoyi-unibest.json`，不是空白 manifest。`backend` 扫 `ruoyi-tdesign`（含 `script/sql`），`pc` 扫 `ruoyi-tdesign/ruoyi-ui`，`miniapp` 扫 `unibest`。`MINI-GEN-01` 表示缺少构建生成的 JSON，不能改判不适用；新表另跑 `--db-mode new`。开发基线见 `docs/standards/` 四份规范。
+
 | profile | 适用 | 关键边界 | 文档 |
 | --- | --- | --- | --- |
 | `backend` | RuoYi 风格 Java / Mapper XML / 建表迁移静态检查 | SQL 只放 Mapper XML；历史表/非 MySQL 方言自动跳过；正式验收时必须同时选 `api_latency` 与 `delivery` | `profiles/backend/README.md` |
