@@ -37,7 +37,7 @@ flowchart TD
 | S3 | 产出形态未定 | 明确交付物形态与路径：代码 / 证据 JSON / 报告 MD / 门控 JSON / TSV / 截图；写清验收合同 | `产出：代码 <paths>；证据 <dir>；报告 <path>；门控 <path>` | 先定形态与路径再动手 |
 | S4 | 依赖未识别 | 列出依赖：数据库 / access 文件、桌面锁、浏览器页面、其他 lane 接口、公共文件 owner、外部设备 / 接口；标注 owner 与阻塞风险 | `依赖：DB（已注入 / 待注入）、桌面锁（COORD）、页面 p2、公共文件 pom（COORD）` | 识别并协调；阻塞项提前上报 |
 | S5 | 成本未判断 | 估算 token / 时间 / 工具调用 / 并发槽 / 数据库写入成本；优先拆成小可验证单元；高影响写动作单独评估 | `预计：N 个单元、M 次工具调用、写动作 K 次（受控记录）` | 拆小单元；避免一次性大改 / 大范围扫描 |
-| S6 | 铁律冲突未查 | 对照约束文档检查：DDL、DELETE 白名单、模拟标记、凭据、脱敏、全局变量、单写端、文件所有权、非目标与必要边界 | `已核对：DB-01/02/03/04/06/07、TR-03、SC-01/04、非目标 / 必要边界，无冲突` | 有冲突先改方案或上报，不得带冲突开工 |
+| S6 | 铁律冲突未查 | 对照约束文档检查：严格 MVC、手写/自定义 SQL 只在 Mapper XML（单表使用脚手架 MyBatis-Plus 封装）、新业务表八字段（含 `del_flag`/`tenant_id NOT NULL`）、DDL、逻辑删除与物理 DELETE 白名单、模拟标记、凭据、脱敏、全局变量、单写端、文件所有权、非目标与必要边界 | `已核对：DB-01/02/03/04/06/07、TR-03、SC-01/04、非目标 / 必要边界，无冲突` | 有冲突先改方案或上报，不得带冲突开工 |
 | S7 | 完成定义未定 | 验收合同已填：目标 + 信号源 + 阈值 + 频率（触发时机）、指标、证据来源、判定规则、范围外事项、非目标与必要边界；涉及 skill / CLI 的写明 eval 要求 | 链接 `acceptance-contract.md`（含 §3.1 目标与信号） | 无验收合同不开工 |
 | S8 | 上下节点未关联 | 上游输入（行为卡 / 合约 / 基线）与下游（集成 / 验证 / 报告 / 人类验收）已关联；写清交接对象 | `上游：<path>；下游：COORD 集成 → 独立验证 → 负责人审核` | 补齐关联再开工 |
 
@@ -160,7 +160,7 @@ grep -rnE "基本一致|大致|应该|大概|允许|低差异|暂不|后续|除�
 | `RESULT` | 行为 / 接口 / 数据库结果：请求响应、写集、回读、审计日志、断言结果；至少一条环境终态回读（DB/API），不能只有截图或自述 | 接口响应、DB before / after 脱敏摘要、事务回滚证据 |
 | `VISUAL` | 截图与布局：同状态旧端 / 新端并排图、实测布局 JSON、五档视口 / resize 记录 | `shots/compare/*.jpg`、`evidence/*layout*.json` |
 | `DOC` | 报告与说明：对比报告、差异单、模拟清单、需人工清单、交接 | `报告/*.md`、`handoff.md` |
-| `MODEL` | 数据 / 状态模型与写集：表 / 字段 / 状态映射、写集清单、DELETE 白名单核对、模拟开关 | 写集清单、状态映射表、配置项说明 |
+| `MODEL` | 数据 / 状态模型与写集：表 / 字段 / 状态映射、写集清单、逻辑删除/物理 DELETE 白名单核对、新业务表八字段核对、模拟开关 | 写集清单、状态映射表、配置项说明、表结构八字段核对 |
 | `PACKAGE` | 可交付包：commit SHA、分支 / worktree、构建指纹、门控报告 / JSON、证据目录清单 | `QUALITY_GATE_REPORT.md`、`QUALITY_GATE_DECISION.json`、SHA |
 
 ### 3.3 三路审查
@@ -248,7 +248,7 @@ python3 tools/fence_profiles.py --root . \
 
 - `fence_gate.py` 退出码：`0` 材料自洽且声明 `pass=true`（仅表示可进入人工审核，不代表业务验收/合并批准）；`1` 门禁拒绝；`2` 输入 / 用法 / 路径越界；`3` 声明 `pass=false` 且材料自洽。
 - `fence_profiles.py` 退出码：`0` 全部选中 profile 通过且材料门（若配置）通过；`1` profile fail / 空扫 / 声明与结果矛盾 / 无效输出，或材料门拒绝/关闭；`2` 输入/配置/安全错误、缺可信模块、材料门输入错误；`3` 未声明适用 profile，或选中 profile 返回 `not_applicable`。选中后缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零。
-- 项目硬门要求验收时，manifest 设 `require_acceptance: true` 或命令行传 `--require-acceptance`：只接受有明确 acceptance 预算与达标结果的 profile 通过（如 performance 的 `actual_conclusion=pass` 且 `expected_conclusion=pass`）；`baseline_established` 仅建立基线、可运行，不是验收，单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。预检（未开启正式验收）可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied=false`；正式验收不得靠省略字段降级。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积。`backend` 的 SQL 只放 Mapper XML 是更严约束，历史表/非 MySQL 方言不强行套新库 DDL 规则；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。`ui_compare`（O03）做真实 PNG 像素差异/显式阈值/签认差异门禁（不启动浏览器），`flow_verify`（O04）做流程计划/结果/证据/hash 门禁（不执行目标项目代码）；二者可选，选择后必须通过。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）。
+- 项目硬门要求验收时，manifest 设 `require_acceptance: true` 或命令行传 `--require-acceptance`：只接受有明确 acceptance 预算与达标结果的 profile 通过（如 performance 的 `actual_conclusion=pass` 且 `expected_conclusion=pass`）；`baseline_established` 仅建立基线、可运行，不是验收，单独跑会被拒绝（`E_ACCEPTANCE_REQUIRED`）。预检（未开启正式验收）可退出 `0` 并保留单 profile 的 `acceptance_ok` / `acceptance_status`，但 `acceptance_satisfied=false`，未要求的 `api_latency_satisfied` / `delivery_satisfied=false`；正式验收不得靠省略字段降级。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积。`backend` 要求严格 MVC、**手写/自定义 SQL 只在 Mapper XML；单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装（BaseMapperPlus/IService/ServiceImpl/Wrapper/PageQuery）**、禁止注解/Provider/Java 字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除、新业务表八字段（含 `del_flag char(1) NOT NULL DEFAULT '0'` 与 `tenant_id varchar(20) NOT NULL`，默认强制租户字段）；历史表/非 MySQL 方言不强行套新库 DDL 规则，但新增业务表不因历史表豁免；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。`ui_compare`（O03）做真实 PNG 像素差异/显式阈值/签认差异门禁（不启动浏览器），`flow_verify`（O04）做流程计划/结果/证据/hash 门禁（不执行目标项目代码）；二者可选，选择后必须通过。多模块项目可用 manifest `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）。
 - 被测 head 与报告提交分离：`head` 填被测代码版本（先提交被测代码得到被测 head，再提交报告 / 证据 / 门控产物）；不要填报告提交自身 SHA，避免循环引用。git 仓库内会校验被测 head 是当前 HEAD 的祖先、其后只有报告/证据改动、且被测 head 不等于当前提交。
 - 完整字段与退出码见 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md)、[`docs/08-profile-entry.md`](./08-profile-entry.md) 与两个工具的 `--help`。
 
@@ -296,7 +296,7 @@ python3 tools/fence_profiles.py --root . \
 - 门控产物齐全：`QUALITY_GATE_REPORT.md`、`QUALITY_GATE_DECISION.json`、验收合同、决策日志、交接、`ownership.tsv`、`lessons-ledger.tsv`；`pass` 与计数一致，`evidence_paths` 真实存在；`gate_list` 为 `D1-D15`。
 - 闸门快照：D1–D15 逐项有实际核对内容（不是只写「未命中」）；D13–D15 与豁免边界见第 2 节；G↔D 对照见第 2.1 节。
 - 硬约束前置：HC-01～HC-14 必须全绿；任一红直接打回，不进入内容审核。
-- 红线核对：无 DDL、无非白名单 DELETE、无双端写入、无伪造成功、无未标记模拟、无全局变量未确认、无越界改动。
+- 红线核对：无手写 SQL 在 Java/注解/字符串/原始 JDBC 中、无 Wrapper 原始 SQL 片段或无条件 Wrapper 更新/删除、无 Mapper XML DDL、无非白名单物理 DELETE、新业务表八字段齐全（含 `del_flag`/`tenant_id NOT NULL`）、无双端写入、无伪造成功、无未标记模拟、无全局变量未确认、无越界改动。
 - 构建 / 测试：构建与测试命令通过；证据对应最新被测 head。
 - feature map 覆盖：范围内功能在 `feature-map.tsv` 有记录且关联证据 / 用例；新增功能已登记。
 - eval 记录：涉及 skill / CLI 的交付附 eval 结果（rubric / 盲测 / 异构裁判 / 10/10）；未 eval 不得宣称可靠或用于自动放行。

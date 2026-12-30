@@ -35,6 +35,8 @@ python tools/efe_init.py --root ../my-app --archives ../local-archives
 | 数据库 | `ruoyi-tdesign/script/sql`，并入 backend 检查 | [MySQL 与迁移](../docs/standards/database.md) |
 | 微信小程序 | `unibest`，不是 `unibest/src` | [unibest / uni-app](../docs/standards/miniapp.md) |
 
+**原包是事实基线，不是合规模板。** 新业务必须按四份规范执行：后端严格 MVC（Controller → Service 接口 → ServiceImpl → Mapper 接口 → MyBatis-Plus 单表封装 / Mapper XML）、单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装（BaseMapperPlus/IService/ServiceImpl/Wrapper/PageQuery），手写/自定义 SQL 只在 Mapper XML，禁止注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除、新业务表八字段（`id bigint NOT NULL` 主键禁自增、`tenant_id varchar(20) NOT NULL` 默认强制、`create_dept/create_by/create_time/update_by/update_time`、`del_flag char(1) NOT NULL DEFAULT '0'`）；PC 按 `ruoyi-ui` 真实请求返回契约与 UI 交互规范；小程序按 unibest 真实请求层/分包/隐私规范，注意原包 `http.ts` 业务错误仍 resolve、RuoYi `TableDataInfo` 与原包取 `data` 的差异、`useUpload.ts` 直接 `uni.uploadFile` 会被 `MINI-REQ-01` 报出、`login.ts` logout 方法与后端 POST 不一致、缺生成 JSON 报 `MINI-GEN-01`。原包已有表/代码的违规只作存量记录，不复制、不豁免新业务。
+
 在 `../my-app` 放需求、流程、环境说明或已有技术方案。按 [EFE 流程](../docs/07-how-to-use.md) 先审核；初始化不产生审批。以下命令从工具仓执行：
 
 ```bash

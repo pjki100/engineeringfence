@@ -66,6 +66,39 @@ SQL_ANNOTATIONS = {
     "Select", "Update", "Insert", "Delete",
     "SelectProvider", "UpdateProvider", "InsertProvider", "DeleteProvider",
 }
+SQL_PROVIDER_ANNOTATIONS = {
+    "SelectProvider", "UpdateProvider", "InsertProvider", "DeleteProvider",
+}
+
+BUILTIN_MAPPER_METHODS = {
+    "insert", "delete", "deleteById", "deleteByIds", "deleteByMap",
+    "deleteBatchIds", "update", "updateById", "selectById", "selectByIds",
+    "selectBatchIds", "selectByMap", "selectOne", "selectCount", "selectList",
+    "selectMaps", "selectObjs", "selectPage", "selectMapsPage",
+    "selectVoById", "selectVoByIds", "selectVoByMap", "selectVoOne",
+    "selectVoList", "selectVoPage", "selectVoMaps", "selectVoObjs",
+    "insertBatch", "insertOrUpdateBatch", "updateBatchById",
+    "selectJoinList", "selectJoinPage", "selectJoinMaps", "selectJoinMapsPage",
+    "exists", "lambdaQuery", "lambdaUpdate",
+}
+
+SERVICE_UNQUALIFIED_WRITE_METHODS = {
+    "save", "saveBatch", "saveOrUpdate", "saveOrUpdateBatch", "update",
+    "updateById", "updateBatchById", "remove", "removeById", "removeByIds",
+    "removeByMap",
+}
+
+WRAPPER_CONSTRUCTORS = {
+    "QueryWrapper", "LambdaQueryWrapper", "UpdateWrapper", "LambdaUpdateWrapper",
+}
+
+WRAPPER_CONDITION_METHODS = {
+    "eq", "ne", "gt", "ge", "lt", "le", "between", "notBetween",
+    "like", "notLike", "likeLeft", "likeRight", "notLikeLeft", "notLikeRight",
+    "isNull", "isNotNull", "in", "notIn", "inSql", "notInSql",
+    "exists", "notExists", "apply", "eqSql", "gtSql", "geSql", "ltSql",
+    "leSql", "neSql", "allEq",
+}
 
 SQL_XML_ALLOWLIST = {
     "ew.customSqlSegment", "ew.sqlSegment", "ew.getCustomSqlSegment",
@@ -112,11 +145,12 @@ SQL_STRING_RE = re.compile(
         select\s+.+?\s+from\s+[`"]?[A-Za-z_][\w.]*[`"]?
       | insert\s+into\s+[`"]?[A-Za-z_][\w.]*[`"]?
       | update\s+[`"]?[A-Za-z_][\w.]*[`"]?\s+set\s+
-      | delete\s+from\s+[`"]?[A-Za-z_][\w.]*[`"]?\s+where\b
+      | delete\s+from\s+(?:[`"][^`"]+[`"]|[A-Za-z_]\w*_[A-Za-z0-9_]*)(?:\s+where\b)?
+      | replace\s+into\s+[`"]?[A-Za-z_][\w.]*[`"]?
       | truncate\s+table\s+[`"]?[A-Za-z_][\w.]*[`"]?
-      | create\s+table\s+[`"]?[A-Za-z_][\w.]*[`"]?
+      | create\s+(?:temporary\s+)?table\s+[`"]?[A-Za-z_][\w.]*[`"]?
       | alter\s+table\s+[`"]?[A-Za-z_][\w.]*[`"]?
-      | drop\s+table\s+[`"]?[A-Za-z_][\w.]*[`"]?
+      | drop\s+(?:temporary\s+)?table\s+[`"]?[A-Za-z_][\w.]*[`"]?
     )
     """
 )
@@ -1063,6 +1097,60 @@ def first_arg_is_string(arg_tokens: list[Tok]) -> Optional[str]:
     return None
 
 
+def find_matching_token(tokens: list[Tok], open_idx: int) -> int:
+    depth = 0
+    for i in range(open_idx, len(tokens)):
+        value = tokens[i].value
+        if value in ("(", "[", "{"):
+            depth += 1
+        elif value in (")", "]", "}"):
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def split_call_args(tokens: list[Tok], open_idx: int) -> list[list[Tok]]:
+    args: list[list[Tok]] = []
+    cur: list[Tok] = []
+    depth = 0
+    i = open_idx + 1
+    while i < len(tokens):
+        t = tokens[i]
+        if t.value in ("(", "[", "{"):
+            depth += 1
+        elif t.value in (")", "]", "}"):
+            if depth == 0 and t.value == ")":
+                break
+            depth = max(0, depth - 1)
+        elif t.value == "," and depth == 0:
+            args.append(cur)
+            cur = []
+            i += 1
+            continue
+        cur.append(t)
+        i += 1
+    args.append(cur)
+    return args
+
+
+def wrapper_expr_has_condition(arg_tokens: list[Tok]) -> bool:
+    return any(t.kind == "id" and t.value in WRAPPER_CONDITION_METHODS for t in arg_tokens)
+
+
+def arg_is_empty_wrapper(arg_tokens: list[Tok]) -> bool:
+    if not arg_tokens:
+        return False
+    if len(arg_tokens) == 1 and arg_tokens[0].value == "null":
+        return True
+    ids = {t.value for t in arg_tokens if t.kind == "id"}
+    has_wrapper_ctor = "new" in ids and bool(ids & WRAPPER_CONSTRUCTORS)
+    has_wrappers_factory = bool(ids & {"Wrappers", "lambdaQuery", "lambdaUpdate", "emptyWrapper"})
+    if not (has_wrapper_ctor or has_wrappers_factory):
+        return False
+    return not wrapper_expr_has_condition(arg_tokens)
+
+
 # ---------------------------------------------------------------------------
 # XML parsing
 # ---------------------------------------------------------------------------
@@ -1512,7 +1600,7 @@ class BackendGate:
         self,
         root: Path,
         db_mode: str = "auto",
-        require_tenant: bool = False,
+        require_tenant: bool = True,
         excludes: Optional[list[str]] = None,
         max_file_bytes: int = 2_000_000,
     ):
@@ -1666,6 +1754,7 @@ class BackendGate:
         if not self.java_files:
             return
         self.evaluate("BE-SQL-001")
+        self.evaluate("BE-SQL-003")
         if self.uses_mybatis_plus:
             self.evaluate("BE-SQL-002")
         else:
@@ -1689,7 +1778,7 @@ class BackendGate:
             self.applicable = True
         if controllers:
             for r in ("BE-LAYER-001", "BE-LAYER-002", "BE-LAYER-006", "BE-LAYER-007",
-                      "BE-VAL-001", "BE-VAL-002", "BE-VAL-003", "BE-RESP-001"):
+                      "BE-LAYER-008", "BE-VAL-001", "BE-VAL-002", "BE-VAL-003", "BE-RESP-001"):
                 self.evaluate(r)
             if self.uses_satoken:
                 self.evaluate("BE-AUTH-001")
@@ -1754,6 +1843,28 @@ class BackendGate:
                 self.add("BE-LAYER-002", cls.path, tok.line,
                          "Controller 不得包含数据访问逻辑（Wrapper/JdbcTemplate/QueryBuilder）；请下沉到 Service/Mapper。")
                 break
+
+        # BE-LAYER-008: controller -> service implementation
+        impl_line = import_matches(cls.imports, r"(?:^|\.)service\.impl\.")
+        if impl_line is None:
+            for f in cls.fields:
+                if any(x.endswith("ServiceImpl") for x in type_identifiers(f.type)):
+                    impl_line = f.line
+                    break
+        if impl_line is None:
+            for m in cls.methods:
+                for p in m.params:
+                    if any(x.endswith("ServiceImpl") for x in type_identifiers(p.type)):
+                        impl_line = p.line
+                        break
+                if impl_line is not None:
+                    break
+                if any(x.endswith("ServiceImpl") for x in type_identifiers(m.return_type)):
+                    impl_line = m.line
+                    break
+        if impl_line is not None:
+            self.add("BE-LAYER-008", cls.path, impl_line,
+                     "Controller 不得依赖 Service 实现类；请注入 Service 接口（Controller -> Service 接口 -> ServiceImpl）。")
 
         # BE-LAYER-007: controller transaction
         tline = annotation_line(cls.annotations, {"Transactional", "DSTransactional"})
@@ -1848,6 +1959,10 @@ class BackendGate:
                      "Service 不得依赖 Controller；请保持 Controller -> Service -> Mapper 单向依赖。")
 
         class_tx = has_ann(cls.annotations, {"Transactional", "DSTransactional"})
+        service_impl = (
+            any(x in ("IService", "ServiceImpl") for x in cls.extends + cls.implements)
+            or any(x.endswith("ServiceImpl") for x in cls.extends)
+        )
         for m in cls.methods:
             if m.is_constructor or m.body is None:
                 continue
@@ -1855,12 +1970,12 @@ class BackendGate:
                 continue
             if class_tx or has_ann(m.annotations, {"Transactional", "DSTransactional"}):
                 continue
-            writes = self._count_write_calls(m.body)
+            writes = self._count_write_calls(m.body, service_impl)
             if writes >= 2:
                 self.add("BE-TX-001", cls.path, m.line,
                          "Service 方法包含多次写操作但未声明事务；请添加 @Transactional(rollbackFor = Exception.class) 或 @DSTransactional。")
 
-    def _count_write_calls(self, body: list[Tok]) -> int:
+    def _count_write_calls(self, body: list[Tok], service_impl: bool = False) -> int:
         count = 0
         n = len(body)
         for i, t in enumerate(body):
@@ -1874,6 +1989,18 @@ class BackendGate:
                 continue
             if name in WRITE_GENERIC_METHODS:
                 # require receiver hint: previous token '.' and identifier before it
+                if i >= 2 and body[i - 1].value == "." and body[i - 2].kind == "id":
+                    recv = body[i - 2].value
+                    if any(h in recv for h in WRITE_RECEIVER_HINTS):
+                        count += 1
+                elif service_impl and name in SERVICE_UNQUALIFIED_WRITE_METHODS:
+                    count += 1
+                continue
+            if service_impl and name in SERVICE_UNQUALIFIED_WRITE_METHODS:
+                if not (i >= 1 and body[i - 1].value == "."):
+                    count += 1
+                continue
+            if re.match(r"^(?:insert|update|delete|remove|save|restore)[A-Z_]", name):
                 if i >= 2 and body[i - 1].value == "." and body[i - 2].kind == "id":
                     recv = body[i - 2].value
                     if any(h in recv for h in WRITE_RECEIVER_HINTS):
@@ -1953,6 +2080,8 @@ class BackendGate:
                              "权限标识格式应为 module:business:action（小写，三段，允许 * 通配）。")
 
     def _check_java_sql(self, jf: JavaFile) -> None:
+        ann_token_ids = {id(jf.tokens[i]) for i in jf.ann_indices if i < len(jf.tokens)}
+
         # BE-SQL-001: JDBC / SqlSession
         jdbc_line = None
         for imp, line in jf.imports:
@@ -1965,22 +2094,22 @@ class BackendGate:
                     jdbc_line = tok.line
                     break
         if jdbc_line is not None:
-            is_config = any(has_ann(cls.annotations, {"Configuration"}) for cls in jf.classes)
             has_sql_use = any(
                 tok.kind == "id" and tok.value in (
                     "queryForObject", "queryForList", "queryForMap", "queryForRowSet",
-                    "batchUpdate", "execute", "selectOne", "selectList",
+                    "query", "batchUpdate", "execute", "selectOne", "selectList",
+                    "selectMap", "selectCursor", "select", "insert", "update", "delete",
                 )
                 for tok in jf.tokens
             ) or any(
                 tok.kind == "str" and i not in jf.ann_indices and SQL_STRING_RE.search(tok.value)
                 for i, tok in enumerate(jf.tokens)
             )
-            if not is_config or has_sql_use:
+            if has_sql_use:
                 self.add("BE-SQL-001", jf.path, jdbc_line,
-                         "SQL 必须写在 Mapper XML；禁止在 Java 中使用 JdbcTemplate/SqlSession。")
+                         "手写 SQL 必须写在 Mapper XML；禁止在 Java 中使用 JdbcTemplate/SqlSession 执行 SQL。")
 
-        # BE-SQL-001: MyBatis annotation SQL
+        # BE-SQL-001: MyBatis annotation SQL / Provider
         mybatis_import = any("org.apache.ibatis.annotations" in imp for imp, _ in jf.imports)
         for cls in jf.classes:
             is_mapper = class_is_mapper(cls)
@@ -1989,9 +2118,9 @@ class BackendGate:
                     continue
                 lits = ann_string_literals(ann)
                 sql_like = any(SQL_STRING_RE.search(s) for s in lits)
-                if mybatis_import or is_mapper or sql_like:
+                if ann.simple in SQL_PROVIDER_ANNOTATIONS or mybatis_import or is_mapper or sql_like:
                     self.add("BE-SQL-001", jf.path, ann.line,
-                             "SQL 必须写在 Mapper XML；禁止使用 MyBatis 注解 SQL（@Select/@Update/@Insert/@Delete）。")
+                             "手写 SQL 必须写在 Mapper XML；禁止使用 MyBatis 注解 SQL/Provider（@Select/@Update/@Insert/@Delete/@*Provider）。")
 
         # BE-SQL-001: SQL string literals in Java (skip annotation args)
         toks = jf.tokens
@@ -2008,7 +2137,7 @@ class BackendGate:
                 joined = " ".join(parts)
                 if SQL_STRING_RE.search(joined):
                     self.add("BE-SQL-001", jf.path, t.line,
-                             "SQL 必须写在 Mapper XML；禁止在 Java 字符串中拼接 SQL。")
+                             "手写 SQL 必须写在 Mapper XML；禁止在 Java 字符串中拼接 SQL。")
                 i = j
                 continue
             i += 1
@@ -2022,17 +2151,150 @@ class BackendGate:
                     continue
                 if i + 1 >= n or toks[i + 1].value != "(":
                     continue
-                arg = find_call_first_arg(toks, i + 1)
-                s = first_arg_is_string(arg)
-                if s is None:
-                    continue
+                args = split_call_args(toks, i + 1)
                 name = t.value
-                if name in ("last", "inSql", "notInSql", "having", "setSql"):
+                flagged = False
+                if name in ("last", "having", "setSql"):
+                    s = first_arg_is_string(args[0]) if args else None
+                    flagged = s is not None
+                elif name in ("inSql", "notInSql"):
+                    s = first_arg_is_string(args[1]) if len(args) >= 2 else None
+                    flagged = s is not None
+                else:
+                    for arg in args:
+                        s = first_arg_is_string(arg)
+                        if s is not None and SQL_ISH_RE.search(s):
+                            flagged = True
+                            break
+                if flagged:
                     self.add("BE-SQL-002", jf.path, t.line,
-                             "禁止在 Java 中拼接 SQL 片段（last/apply/inSql/exists/having/setSql）；请移入 Mapper XML 并使用 #{} 参数。")
-                elif name in ("apply", "exists", "notExists") and SQL_ISH_RE.search(s):
-                    self.add("BE-SQL-002", jf.path, t.line,
-                             "禁止在 Java 中拼接 SQL 片段（last/apply/inSql/exists/having/setSql）；请移入 Mapper XML 并使用 #{} 参数。")
+                             "禁止在 Wrapper 中拼接原始 SQL 片段（last/apply/inSql/notInSql/exists/having/setSql）；复杂或自定义 SQL 请写 Mapper XML 并使用 #{} 参数。")
+
+        # BE-SQL-003: unconditional wrapper / built-in update or delete
+        self._check_unconditional_writes(jf, ann_token_ids)
+
+    def _resolve_mp_receiver(self, recv_tok: Tok, var_types: dict[str, str], is_service_class: bool) -> str:
+        if recv_tok.kind != "id":
+            return ""
+        if recv_tok.value in ("this", "super"):
+            return "SERVICE" if is_service_class else ""
+        t = var_types.get(recv_tok.value, "")
+        if t:
+            idents = type_identifiers(t)
+            if any(x in ("BaseMapper", "BaseMapperPlus", "MPJBaseMapper") for x in idents) or any(x.endswith("Mapper") for x in idents):
+                return "MAPPER"
+            if any(x in ("IService", "ServiceImpl") for x in idents) or any(x.endswith(("Service", "ServiceImpl")) for x in idents):
+                return "SERVICE"
+            if any(x.endswith("Wrapper") or x == "Wrappers" for x in idents):
+                return "WRAPPER"
+        name = recv_tok.value
+        if name in ("baseMapper", "mapper") or name.endswith("Mapper") or "Mapper" in name:
+            return "MAPPER"
+        if name in ("service", "baseService") or name.endswith(("Service", "ServiceImpl")) or "Service" in name:
+            return "SERVICE"
+        if "wrapper" in name.lower() or "Wrapper" in name:
+            return "WRAPPER"
+        return ""
+
+    def _check_unconditional_writes(self, jf: JavaFile, ann_token_ids: set[int]) -> None:
+        for cls in jf.classes:
+            field_types = {f.name: f.type for f in cls.fields}
+            is_service_class = (
+                any(x in ("ServiceImpl", "IService") for x in cls.extends + cls.implements)
+                or cls.name.endswith(("ServiceImpl", "Service"))
+            )
+            for m in cls.methods:
+                if m.body is None:
+                    continue
+                body = m.body
+                var_types = dict(field_types)
+                for p in m.params:
+                    var_types[p.name] = p.type
+                for i in range(len(body) - 1):
+                    if body[i].kind == "id" and body[i + 1].kind == "id":
+                        prev = body[i - 1].value if i > 0 else None
+                        if prev in (None, ";", "{", "}", "(", ",", "final"):
+                            if body[i].value not in (
+                                "return", "throw", "else", "case", "new", "instanceof",
+                                "public", "private", "protected", "static", "final",
+                            ):
+                                var_types.setdefault(body[i + 1].value, body[i].value)
+                n = len(body)
+                i = 0
+                while i < n:
+                    t = body[i]
+                    if id(t) in ann_token_ids or t.kind != "id" or t.value not in ("delete", "remove", "update"):
+                        i += 1
+                        continue
+                    if i + 1 >= n or body[i + 1].value != "(":
+                        i += 1
+                        continue
+                    method = t.value
+                    prev = body[i - 1] if i > 0 else None
+                    kind = ""
+                    if prev is not None and prev.value == ".":
+                        if i >= 2 and body[i - 2].kind == "id":
+                            kind = self._resolve_mp_receiver(body[i - 2], var_types, is_service_class)
+                    elif is_service_class and method in ("remove", "update"):
+                        kind = "SERVICE"
+                    if not kind:
+                        i += 1
+                        continue
+                    if method == "remove" and kind != "SERVICE":
+                        i += 1
+                        continue
+                    if method == "update" and kind not in ("MAPPER", "SERVICE"):
+                        i += 1
+                        continue
+                    if method == "delete" and kind not in ("MAPPER", "SERVICE"):
+                        i += 1
+                        continue
+                    args = split_call_args(body, i + 1)
+                    wrapper_arg: Optional[list[Tok]] = None
+                    if method in ("delete", "remove"):
+                        if len(args) == 1:
+                            wrapper_arg = args[0]
+                    elif method == "update":
+                        if len(args) == 2:
+                            wrapper_arg = args[1]
+                        elif len(args) == 1:
+                            wrapper_arg = args[0]
+                    if wrapper_arg is not None and arg_is_empty_wrapper(wrapper_arg):
+                        self.add("BE-SQL-003", jf.path, t.line,
+                                 "禁止无条件的 Wrapper/内置更新或删除（delete/remove/update 传入 null 或空 Wrapper）；请补业务键、租户和前置状态条件，或改为 Mapper XML 显式 WHERE。")
+                    i += 1
+
+                # chained lambdaUpdate()/lambdaQuery() ... .update()/.remove()/.delete() without condition
+                i = 0
+                while i < n:
+                    t = body[i]
+                    if id(t) in ann_token_ids or t.kind != "id" or t.value not in ("lambdaUpdate", "lambdaQuery"):
+                        i += 1
+                        continue
+                    if i + 1 >= n or body[i + 1].value != "(":
+                        i += 1
+                        continue
+                    close = find_matching_token(body, i + 1)
+                    if close < 0:
+                        break
+                    has_condition = False
+                    write_tok: Optional[Tok] = None
+                    j = close + 1
+                    while j + 2 < n and body[j].value == "." and body[j + 1].kind == "id" and body[j + 2].value == "(":
+                        mname = body[j + 1].value
+                        mclose = find_matching_token(body, j + 2)
+                        if mclose < 0:
+                            break
+                        if mname in WRAPPER_CONDITION_METHODS:
+                            has_condition = True
+                        if mname in ("update", "remove", "delete"):
+                            write_tok = body[j + 1]
+                            break
+                        j = mclose + 1
+                    if write_tok is not None and not has_condition:
+                        self.add("BE-SQL-003", jf.path, write_tok.line,
+                                 "禁止无条件的 Wrapper/内置更新或删除（lambdaUpdate()/lambdaQuery() 链未加条件就 update/remove）；请补业务键、租户和前置状态条件，或改为 Mapper XML 显式 WHERE。")
+                    i = close + 1
 
     def _check_pagehelper(self, jf: JavaFile) -> None:
         for cls in jf.classes:
@@ -2046,13 +2308,22 @@ class BackendGate:
     # -- XML checks ---------------------------------------------------------
 
     def check_xml(self) -> None:
-        if not self.xml_files:
+        mapper_interfaces = [
+            cls for jf in self.java_files for cls in jf.classes
+            if cls.kind == "interface" and class_is_mapper(cls)
+        ]
+        if not self.xml_files and not mapper_interfaces:
             return
-        self.applicable = True
-        for r in ("SQL-XML-001", "SQL-XML-002", "SQL-XML-003", "SQL-XML-004"):
-            self.evaluate(r)
+        if self.xml_files:
+            self.applicable = True
+            for r in ("SQL-XML-001", "SQL-XML-002", "SQL-XML-003", "SQL-XML-004", "SQL-XML-005"):
+                self.evaluate(r)
+        else:
+            for r in ("SQL-XML-001", "SQL-XML-002", "SQL-XML-003", "SQL-XML-004", "SQL-XML-005"):
+                self.skip(r, "未扫描到 Mapper XML 文件")
         java_fqns = {f"{cls.package}.{cls.name}": cls for jf in self.java_files for cls in jf.classes}
         has_java = bool(self.java_files)
+        xml_ids_by_ns: dict[str, set[str]] = {}
         for rel, text, root in self.xml_files:
             masked = mask_xml_comments(text)
             # SQL-XML-001: ${}
@@ -2068,6 +2339,18 @@ class BackendGate:
                 line = masked[:m.start()].count("\n") + 1
                 self.add("SQL-XML-002", rel, line,
                          "Mapper XML 避免 SELECT *；请显式列出所需列，减少 IO 并避免表结构变更影响。")
+            # SQL-XML-005: DDL in mapper XML
+            ddl_masked = mask_quoted_literals(masked)
+            ddl_re = re.compile(
+                r"(?is)\b(?:CREATE\s+(?:TEMPORARY\s+)?(?:TABLE|DATABASE|SCHEMA|INDEX|VIEW|PROCEDURE|FUNCTION|TRIGGER|EVENT)|"
+                r"ALTER\s+TABLE|DROP\s+(?:TEMPORARY\s+)?(?:TABLE|DATABASE|SCHEMA|INDEX|VIEW|PROCEDURE|FUNCTION|TRIGGER|EVENT)|"
+                r"TRUNCATE\s+(?:TABLE\s+)?)\b"
+            )
+            dm = ddl_re.search(ddl_masked)
+            if dm:
+                line = ddl_masked[:dm.start()].count("\n") + 1
+                self.add("SQL-XML-005", rel, line,
+                         "Mapper XML 只允许应用 DML（SELECT/INSERT/UPDATE/DELETE）；DDL/迁移脚本必须放在 script/sql 并按迁移规范评审。")
             # SQL-XML-003: update/delete without WHERE
             for node in iter_xml_nodes(root):
                 tag = node.tag.lower()
@@ -2092,6 +2375,12 @@ class BackendGate:
                          "Mapper XML 根元素必须是 <mapper>。")
                 continue
             ns = (root.attrs.get("namespace") or "").strip()
+            xml_ids_by_ns.setdefault(ns, set())
+            for child in root.children:
+                if child.tag.lower() in ("select", "insert", "update", "delete"):
+                    sid = (child.attrs.get("id") or "").strip()
+                    if sid:
+                        xml_ids_by_ns[ns].add(sid)
             if not ns:
                 self.add("SQL-XML-004", rel, root.line,
                          "Mapper XML 缺少 namespace；请填写对应 Mapper 接口全限定名。")
@@ -2105,6 +2394,30 @@ class BackendGate:
                              "Mapper XML namespace 必须指向 Mapper 接口（interface）。")
             else:
                 self.skip("SQL-XML-004", "未扫描到 Java 文件，无法核对 namespace")
+        # SQL-XML-006: every declared Mapper interface method must have an XML statement
+        if has_java:
+            self.evaluate("SQL-XML-006")
+            for cls in mapper_interfaces:
+                fqn = f"{cls.package}.{cls.name}"
+                declared = [
+                    m for m in cls.methods
+                    if m.body is None and not m.is_constructor
+                    and not (m.modifiers & {"static", "default", "private"})
+                    and m.name not in BUILTIN_MAPPER_METHODS
+                ]
+                if not declared:
+                    continue
+                if fqn not in xml_ids_by_ns:
+                    self.add("SQL-XML-006", cls.path, cls.line,
+                             "Mapper 接口声明了手写 SQL 方法但未找到对应 Mapper XML；手写/自定义 SQL 必须在 Mapper XML 中实现（继承自 BaseMapperPlus 的内置方法除外）。")
+                    continue
+                ids = xml_ids_by_ns[fqn]
+                for m in declared:
+                    if m.name not in ids:
+                        self.add("SQL-XML-006", cls.path, m.line,
+                                 f"Mapper 接口手写方法 {m.name} 未在 Mapper XML 中定义对应语句；自定义/复杂 SQL 必须在 Mapper XML 中实现（继承自 BaseMapperPlus 的内置方法除外）。")
+        else:
+            self.skip("SQL-XML-006", "未扫描到 Java 文件，无法核对 Mapper 方法覆盖")
 
     # -- SQL checks ---------------------------------------------------------
 
@@ -2139,19 +2452,21 @@ class BackendGate:
         )
         if create_files or has_mig:
             self.applicable = True
+        design_rules = (
+            "DB-DDL-001", "DB-DDL-002", "DB-DDL-003", "DB-DDL-004",
+            "DB-DDL-005", "DB-DDL-006", "DB-DDL-007", "DB-DDL-008",
+            "DB-DDL-009", "DB-DDL-010", "DB-DDL-012", "DB-DDL-013",
+            "DB-DDL-014", "DB-DDL-015",
+        )
         if any(self.check_table_design(rel) for rel in create_files):
-            for r in ("DB-DDL-001", "DB-DDL-002", "DB-DDL-003", "DB-DDL-004",
-                      "DB-DDL-005", "DB-DDL-006", "DB-DDL-007", "DB-DDL-008",
-                      "DB-DDL-009", "DB-DDL-010", "DB-DDL-012", "DB-DDL-013"):
+            for r in design_rules:
                 self.evaluate(r)
             if self.require_tenant:
                 self.evaluate("DB-DDL-011")
             else:
-                self.skip("DB-DDL-011", "未启用 --require-tenant")
+                self.skip("DB-DDL-011", "已显式 --allow-non-tenant（非租户表例外，需人工确认）")
         elif self.db_mode == "legacy" and create_files:
-            for r in ("DB-DDL-001", "DB-DDL-002", "DB-DDL-003", "DB-DDL-004",
-                      "DB-DDL-005", "DB-DDL-006", "DB-DDL-007", "DB-DDL-008",
-                      "DB-DDL-009", "DB-DDL-010", "DB-DDL-012", "DB-DDL-013"):
+            for r in design_rules + ("DB-DDL-011",):
                 self.skip(r, "legacy 模式跳过历史表结构设计规则")
         if has_mig:
             for r in ("DB-MIG-001", "DB-MIG-002", "DB-MIG-003"):
@@ -2231,7 +2546,39 @@ class BackendGate:
         missing_audit = [f for f in AUDIT_FIELDS if f not in col_names]
         if missing_audit:
             self.add("DB-DDL-002", rel, table.line,
-                     "新建表缺少审计字段：" + ", ".join(missing_audit) + "（参考 BaseEntity 约定）。")
+                     "新建业务表缺少审计字段：" + ", ".join(missing_audit) + "（统一八字段见 database.md）。")
+        # DB-DDL-014: unified common field id
+        id_cols = [c for c in table.columns if c.name.lower() == "id"]
+        if not id_cols:
+            self.add("DB-DDL-014", rel, table.line,
+                     "新建业务表缺少通用字段 id（bigint NOT NULL，主键，注释按实体语义填写，如“阅读记录标识”）。")
+        else:
+            id_col = id_cols[0]
+            if id_col.type_base != "bigint":
+                self.add("DB-DDL-014", rel, id_col.line,
+                         "通用字段 id 必须为 bigint NOT NULL；请按统一字段约定修正。")
+            if not id_col.not_null:
+                self.add("DB-DDL-014", rel, id_col.line,
+                         "通用字段 id 必须为 NOT NULL。")
+            if id_col.auto_increment:
+                self.add("DB-DDL-014", rel, id_col.line,
+                         "id 使用项目雪花 ID 策略（ASSIGN_ID），不得叠加 AUTO_INCREMENT。")
+            if table.pk_columns and "id" not in [p.lower() for p in table.pk_columns]:
+                self.add("DB-DDL-014", rel, id_col.line,
+                         "新建业务表主键应为 id（PRIMARY KEY (id)）。")
+        # DB-DDL-015: audit field types
+        audit_types = {
+            "create_dept": "bigint", "create_by": "bigint", "update_by": "bigint",
+            "create_time": "datetime", "update_time": "datetime",
+        }
+        for fname, expected_type in audit_types.items():
+            matches = [c for c in table.columns if c.name.lower() == fname]
+            if not matches:
+                continue
+            col = matches[0]
+            if col.type_base != expected_type and col.type_base != "timestamp":
+                self.add("DB-DDL-015", rel, col.line,
+                         f"审计字段 {fname} 类型应为 {expected_type}（统一字段约定）。")
         if not table.table_comment:
             self.add("DB-DDL-003", rel, table.line,
                      "新建表缺少表 COMMENT；请补充表用途说明。")
@@ -2272,22 +2619,42 @@ class BackendGate:
                 if col.name.lower() == pk and col.type_base in ("int", "integer", "mediumint", "smallint", "tinyint"):
                     self.add("DB-DDL-008", rel, col.line,
                              "主键使用 bigint（雪花 ID），避免 int 溢出。")
-        for col in table.columns:
-            if col.name.lower() == "del_flag":
-                if not col.has_default:
+        del_cols = [c for c in table.columns if c.name.lower() == "del_flag"]
+        if not del_cols:
+            self.add("DB-DDL-009", rel, table.line,
+                     "新建业务表缺少通用字段 del_flag（char(1) NOT NULL DEFAULT '0'，0存在/1删除）。")
+        else:
+            col = del_cols[0]
+            if col.type_base != "char" or col.type_args.replace(" ", "") != "1":
+                self.add("DB-DDL-009", rel, col.line,
+                         "del_flag 类型应为 char(1)（0存在/1删除），与脚手架和统一字段约定一致。")
+            if not col.has_default:
+                self.add("DB-DDL-009", rel, col.line,
+                         "del_flag 应设置默认值 '0'（逻辑删除默认未删除）。")
+            elif col.default_value is not None:
+                dv = col.default_value.strip()
+                if dv.lower().startswith(("b'", 'b"')):
+                    dv = dv[1:]
+                dv = dv.strip("'\"")
+                if dv.lower() != "0":
                     self.add("DB-DDL-009", rel, col.line,
-                             "del_flag 应设置默认值 '0'（逻辑删除默认未删除）。")
-                elif col.default_value is not None:
-                    dv = col.default_value.strip()
-                    if dv.lower().startswith(("b'", 'b"')):
-                        dv = dv[1:]
-                    dv = dv.strip("'\"")
-                    if dv.lower() != "0":
-                        self.add("DB-DDL-009", rel, col.line,
-                                 "del_flag 默认值应为 '0'（逻辑删除默认未删除）。")
-        if self.require_tenant and "tenant_id" not in col_names:
-            self.add("DB-DDL-011", rel, table.line,
-                     "已启用 --require-tenant，但新建表缺少 tenant_id 字段。")
+                             "del_flag 默认值应为 '0'（逻辑删除默认未删除）。")
+            if not col.not_null:
+                self.add("DB-DDL-009", rel, col.line,
+                         "del_flag 应为 NOT NULL，避免出现未定义删除状态。")
+        if self.require_tenant:
+            tenant_cols = [c for c in table.columns if c.name.lower() == "tenant_id"]
+            if not tenant_cols:
+                self.add("DB-DDL-011", rel, table.line,
+                         "新建业务表必须包含 tenant_id varchar(20) NOT NULL COMMENT '租户编号'；非租户全局表需显式 --allow-non-tenant 并人工确认。")
+            else:
+                tc = tenant_cols[0]
+                if tc.type_base != "varchar" or tc.type_args.replace(" ", "") != "20":
+                    self.add("DB-DDL-011", rel, tc.line,
+                             "tenant_id 类型必须为 varchar(20) NOT NULL（统一字段约定）。")
+                if not tc.not_null:
+                    self.add("DB-DDL-011", rel, tc.line,
+                             "tenant_id 必须为 NOT NULL，不得写成可选。")
 
     def _check_alter_table(self, rel: str, stmt: SqlStatement) -> None:
         text = stmt.text
@@ -2355,11 +2722,12 @@ class BackendGate:
             "rules_evaluated": sorted(self.rules_evaluated),
             "rules_skipped": dict(sorted(self.rules_skipped.items())),
             "manual_checks": [
-                {"id": "MANUAL-01", "item": "Controller/Service 业务边界、跨 Service 事务与幂等/重试语义"},
-                {"id": "MANUAL-02", "item": "权限码与菜单/前端按钮一致性、数据权限（@DataPermission）覆盖"},
-                {"id": "MANUAL-03", "item": "SQL 索引命中、EXPLAIN、慢查询、N+1、深分页与 LIKE 前导模糊"},
-                {"id": "MANUAL-04", "item": "数据库时区/排序规则、历史表兼容、迁移回滚与数据归档方案"},
+                {"id": "MANUAL-01", "item": "Controller/Service 业务边界、跨 Service 事务、自调用失效、幂等/重试语义"},
+                {"id": "MANUAL-02", "item": "权限码与菜单/前端按钮一致性、数据权限（@DataPermission）与租户拦截器实际 SQL"},
+                {"id": "MANUAL-03", "item": "SQL 索引命中、EXPLAIN、慢查询、N+1、深分页、LIKE 前导模糊与排序白名单"},
+                {"id": "MANUAL-04", "item": "数据库时区/排序规则、历史表兼容、逻辑删除/恢复与唯一键冲突、物理删除白名单、迁移回滚与数据归档方案"},
                 {"id": "MANUAL-05", "item": "性能基准/并发/容量/回归阈值按独立性能测试规范实测，不在本静态门禁内"},
+                {"id": "MANUAL-06", "item": "非 MySQL 方言（Oracle/PostgreSQL 等）DDL、类型与迁移等价性需对应方言人工评审与隔离库演练"},
             ],
         }
         return {"result": result, "exit_code": exit_code}
@@ -2385,7 +2753,9 @@ def build_parser() -> GateArgumentParser:
     p.add_argument("--db-mode", choices=["auto", "new", "legacy"], default="auto",
                    help="数据库检查模式：auto/new/legacy（默认 auto）")
     p.add_argument("--require-tenant", action="store_true",
-                   help="new 模式下要求新建表包含 tenant_id")
+                   help="兼容旧参数：新建业务表要求 tenant_id（默认已启用）")
+    p.add_argument("--allow-non-tenant", action="store_true",
+                   help="显式允许非租户全局表不含 tenant_id（例外需人工确认；默认不允许）")
     p.add_argument("--exclude", action="append", default=[],
                    help="排除相对路径 glob（可重复，如 legacy/** 或 **/generated/**）")
     p.add_argument("--max-file-bytes", type=int, default=2_000_000,
@@ -2437,10 +2807,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not root.exists() or not root.is_dir():
             raise GateError("--root 不存在或不是目录")
         root = root.resolve()
+        if args.require_tenant and args.allow_non_tenant:
+            raise GateError("--require-tenant 与 --allow-non-tenant 不能同时使用")
         gate = BackendGate(
             root=root,
             db_mode=args.db_mode,
-            require_tenant=args.require_tenant,
+            require_tenant=not args.allow_non_tenant,
             excludes=args.exclude,
             max_file_bytes=args.max_file_bytes,
         )

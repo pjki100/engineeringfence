@@ -7,7 +7,7 @@
 | 层 | 内容 | 性质 | 能否让 CI 变红 | 典型例子 |
 | --- | --- | --- | --- | --- |
 | ① 代码库结构 | 目录、模块边界、一个 feature 一个目录、最短路径就是正确路径 | 硬约束 | 能（结构 / import 检查） | 分层目录、纯函数边界、命名约定、禁止跨层 import、公共文件单一 owner |
-| ② 静态分析 | lint / 编译 / 测试 / CI | 硬约束 | 能 | `mvn -DskipTests=false verify`、`yarn build`、`pnpm build:mp`、SQL 只在 mapper XML、禁止 DDL、敏感信息扫描、证据存在性检查、`feature_id` 覆盖检查 |
+| ② 静态分析 | lint / 编译 / 测试 / CI | 硬约束 | 能 | `mvn -DskipTests=false verify`、`yarn build`、`pnpm build:mp`、手写 SQL 只在 Mapper XML；单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装（BaseMapperPlus/IService/ServiceImpl/Wrapper/PageQuery）；复杂/自定义 SQL 入 XML；禁止注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除；新业务表八字段（含 `del_flag`/`tenant_id NOT NULL`）、禁止 Mapper DDL、敏感信息扫描、证据存在性检查、`feature_id` 覆盖检查 |
 | ③ Rules / 自动审查 | 规则文件、AI 代码审查、审核清单 | 软约束 | 不一定 | `AGENTS.md`、`CREW.md`、门闸文档、PR 审查、Captain 审核 |
 | ④ Skills | markdown 流程 / playbook / 模板 | 软约束 | 不一定 | 审核 skill、验收合同模板、门控报告模板、检查脚本 |
 | ⑤ Style guide | 人工评审风格指南 | 软约束 | 不能 | 审核清单、人工验收、代码风格偏好 |
@@ -41,10 +41,10 @@
 | --- | --- | --- | --- |
 | HC-01 | 后端单测通过 | Maven 根 `mvn -B -pl ruoyi-admin -am -DskipTests=false verify` | 退出码非 0 / 测试失败 / 零断言 / 跳过测试 |
 | HC-02 | 前端构建通过 | PC 根 `yarn build:type && yarn build`；小程序根 `pnpm type-check && pnpm build:mp` | 退出码非 0 / 类型错误 |
-| HC-03 | SQL 只在数据访问层 | `python profiles/backend/check.py --root ../my-app/ruoyi-tdesign --json` | 业务代码出现 SQL |
-| HC-04 | 禁止 Mapper DDL | 同上并人工复核各模块 `src/main/resources/mapper/` | 命中 DDL |
-| HC-05 | 禁止字符串拼接 SQL | 同上并复核各 Mapper XML 的 `${}` | 用户输入 / 动态表列拼接 |
-| HC-06 | DELETE 白名单 | 列出 `<delete` 语句与调用点 | 非白名单 / 通用删除路由 |
+| HC-03 | 手写/自定义 SQL 只在 Mapper XML；单表使用脚手架 MyBatis-Plus 封装 | `python profiles/backend/check.py --root ../my-app/ruoyi-tdesign --json` | Java 注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段（`last/apply/inSql/notInSql/exists(sql)/having/setSql`）、无条件 Wrapper 更新/删除；单表 `BaseMapperPlus`/`IService`/`ServiceImpl`/Wrapper/`PageQuery` 与自定义 XML 允许 |
+| HC-04 | 禁止 Mapper XML DDL | 同上（`SQL-XML-005`）并人工复核各模块 `src/main/resources/mapper/` | Mapper XML 出现 `CREATE/ALTER/DROP/TRUNCATE` 等 DDL；DDL 只能在 `script/sql` 迁移并按规范评审 |
+| HC-05 | 禁止 SQL 字符串拼接/注入 | 同上（`SQL-XML-001`、`BE-SQL-001/002`）并复核各 Mapper XML 的 `${}` | Java 字符串拼 SQL、Wrapper 原始 SQL 片段、`${}` 拼接用户输入/动态表列/排序；动态列必须服务端白名单映射 |
+| HC-06 | 逻辑删除默认与物理 DELETE 白名单 | 列出 `<delete` 语句、物理删除调用点与逻辑删除/恢复 SQL；核对 `tenant_id`/`del_flag` 前置条件 | 非白名单物理删除、无 WHERE 删除、通用删除路由；新业务默认 `del_flag` 逻辑删除，恢复/删除需带租户与前置状态 |
 | HC-07 | 敏感信息扫描 | 扫描凭据、连接串、私有网络地址、敏感个人 / 客户字段 | 命中任一敏感模式 |
 | HC-08 | 文件所有权 | `git diff --name-only --no-renames <baseline>..<被测 head>` 对照 `ownership.tsv`；`python3 tools/fence_gate.py ...` 校验每个改动文件恰好匹配一个 owner 且无多 owner 冲突 | 越界 / 公共文件非 owner / 多人同路径冲突 |
 | HC-09 | 报告 / 门控一致性 | `python3 tools/fence_gate.py --root . --decision <path>`（字段、计数、报告/合同/交接/台账/所有权、证据存在且非空非占位、被测 head、阈值、交接/验收边界、显式适用性 N/A）；项目声明必跑 profile 时正式验收再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`（正式验收只接受 acceptance 预算 + 达标结果，baseline 不算验收；预检 `acceptance_satisfied=false`） | 退出码非 0 / 字段缺失 / 计数不一致 / 证据缺失/空/占位/过期 / 必需项 N/A 或被阻断 / 必跑 profile 缺包、空扫、失败、不适用、异常、声明矛盾或 baseline 冒充验收 |
@@ -60,7 +60,7 @@
 - **检查输出作为证据**：检查命令输出写入门控报告的 `RUN` 类证据，命中项必须修复或逐条解释。
 - **不要用「历史遗留」跳过新增命中**：新增命中必须处理；历史问题单独建单排期。
 - **检查脚本由园丁 / 协调者维护**：避免每个 worker 临时写不同脚本；检查命令本身也要有 eval（正例、负例、工具阻塞、零断言）。
-- **结构优先于检查**：能通过目录、类型、接口让错误写不出来时，不要只加一条 grep。
+- **结构优先于检查**：能通过目录、类型、接口让错误写不出来时，不要只加一条 grep。后端新业务表统一八字段（`id`/`tenant_id`/`create_dept`/`create_by`/`create_time`/`update_by`/`update_time`/`del_flag`），严格 MVC 单向依赖；单表使用脚手架 MyBatis-Plus 封装，手写/自定义 SQL 只在 Mapper XML；详见 [Java 规范](standards/backend.md)、[数据库规范](standards/database.md) 与 [backend profile](../profiles/backend/README.md)。
 - **边界**：`fence_gate.py` 只核对材料中的机器可判事实，`fence_profiles.py` 只运行工具仓固定白名单的可信 profile 模块（不执行目标项目命令或脚本）；两者都不替代 8 条清单、视觉复审、业务正确性、模拟/真实对接判断与人工签认；所有权表/校验器是提交前检查，真正的写入权限由分支保护、凭证、DB 角色等执行端强制（OWASP Complete mediation），不能只靠提示词或表格。
 
 ## 6. 反模式

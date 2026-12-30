@@ -54,10 +54,23 @@ OK_FILES = {
 
         import cn.dev33.satoken.annotation.SaCheckPermission;
         import com.example.demo.domain.bo.UserBo;
+        import com.example.demo.domain.vo.UserStatVo;
         import com.example.demo.domain.vo.UserVo;
         import com.example.demo.service.IUserService;
+        import org.dromara.common.core.domain.R;
+        import org.dromara.common.mybatis.core.page.PageQuery;
+        import org.dromara.common.mybatis.core.page.TableDataInfo;
         import org.springframework.validation.annotation.Validated;
-        import org.springframework.web.bind.annotation.*;
+        import org.springframework.web.bind.annotation.DeleteMapping;
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.PathVariable;
+        import org.springframework.web.bind.annotation.PostMapping;
+        import org.springframework.web.bind.annotation.PutMapping;
+        import org.springframework.web.bind.annotation.RequestBody;
+        import org.springframework.web.bind.annotation.RequestMapping;
+        import org.springframework.web.bind.annotation.RestController;
+
+        import java.util.List;
 
         @Validated
         @RestController
@@ -72,8 +85,14 @@ OK_FILES = {
 
             @SaCheckPermission("system:user:list")
             @GetMapping("/list")
-            public TableDataInfo<UserVo> list(UserBo bo) {
-                return userService.queryPageList(bo);
+            public TableDataInfo<UserVo> list(UserBo bo, PageQuery pageQuery) {
+                return userService.queryPageList(bo, pageQuery);
+            }
+
+            @SaCheckPermission("system:user:query")
+            @GetMapping("/{id}")
+            public R<UserVo> getInfo(@PathVariable Long id) {
+                return R.ok(userService.queryById(id));
             }
 
             @SaCheckPermission("system:user:add")
@@ -96,112 +115,269 @@ OK_FILES = {
                 userService.deleteUser(id);
                 return R.ok();
             }
+
+            @SaCheckPermission("system:user:edit")
+            @PostMapping("/restore/{id}")
+            public R<Void> restore(@PathVariable Long id) {
+                userService.restoreUser(id);
+                return R.ok();
+            }
+
+            @SaCheckPermission("system:user:list")
+            @GetMapping("/stat")
+            public R<List<UserStatVo>> stat() {
+                return R.ok(userService.queryUserStat());
+            }
         }
         """,
     "src/main/java/com/example/demo/service/IUserService.java": """\
         package com.example.demo.service;
 
+        import com.baomidou.mybatisplus.extension.service.IService;
+        import com.example.demo.domain.User;
         import com.example.demo.domain.bo.UserBo;
+        import com.example.demo.domain.vo.UserStatVo;
         import com.example.demo.domain.vo.UserVo;
+        import org.dromara.common.mybatis.core.page.PageQuery;
+        import org.dromara.common.mybatis.core.page.TableDataInfo;
 
-        public interface IUserService {
-            TableDataInfo<UserVo> queryPageList(UserBo bo);
+        import java.util.List;
+
+        public interface IUserService extends IService<User> {
+            TableDataInfo<UserVo> queryPageList(UserBo bo, PageQuery pageQuery);
+
+            List<UserVo> queryList(UserBo bo);
+
+            UserVo queryById(Long id);
+
             void insertUser(UserBo bo);
+
             void updateUser(UserBo bo);
+
             void deleteUser(Long id);
+
+            void deleteUsers(List<Long> ids);
+
+            void restoreUser(Long id);
+
+            List<UserStatVo> queryUserStat();
+
             void saveTwo(UserBo bo);
         }
         """,
     "src/main/java/com/example/demo/service/impl/UserServiceImpl.java": """\
         package com.example.demo.service.impl;
 
+        import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+        import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+        import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+        import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
         import com.example.demo.domain.User;
         import com.example.demo.domain.bo.UserBo;
+        import com.example.demo.domain.vo.UserStatVo;
         import com.example.demo.domain.vo.UserVo;
         import com.example.demo.mapper.UserMapper;
         import com.example.demo.service.IUserService;
+        import org.dromara.common.core.exception.ServiceException;
+        import org.dromara.common.core.utils.MapstructUtils;
+        import org.dromara.common.core.utils.StringUtils;
+        import org.dromara.common.mybatis.core.page.PageQuery;
+        import org.dromara.common.mybatis.core.page.TableDataInfo;
+        import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.tenant.helper.TenantHelper;
         import org.springframework.stereotype.Service;
         import org.springframework.transaction.annotation.Transactional;
 
+        import java.util.List;
+
         @Service
-        public class UserServiceImpl implements IUserService {
+        public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IUserService {
 
-            private final UserMapper baseMapper;
-
-            public UserServiceImpl(UserMapper baseMapper) {
-                this.baseMapper = baseMapper;
+            @Override
+            public TableDataInfo<UserVo> queryPageList(UserBo bo, PageQuery pageQuery) {
+                LambdaQueryWrapper<User> wrapper = buildQueryWrapper(bo);
+                Page<UserVo> page = baseMapper.selectVoPage(pageQuery.build(), wrapper);
+                return TableDataInfo.build(page);
             }
 
-            public TableDataInfo<UserVo> queryPageList(UserBo bo) {
-                return baseMapper.selectPageList(bo);
+            @Override
+            public List<UserVo> queryList(UserBo bo) {
+                return baseMapper.selectVoList(buildQueryWrapper(bo));
             }
 
+            @Override
+            public UserVo queryById(Long id) {
+                UserVo vo = baseMapper.selectVoById(id);
+                if (vo == null) {
+                    throw new ServiceException("用户不存在或无权访问");
+                }
+                return vo;
+            }
+
+            @Override
             public void insertUser(UserBo bo) {
-                User user = new User();
-                baseMapper.insert(user);
+                User entity = MapstructUtils.convert(bo, User.class);
+                entity.setTenantId(TenantHelper.getTenantId());
+                boolean saved = save(entity);
+                if (!saved) {
+                    throw new ServiceException("新增用户失败");
+                }
+                bo.setId(entity.getId());
             }
 
+            @Override
             public void updateUser(UserBo bo) {
-                User user = new User();
-                baseMapper.updateById(user);
+                User entity = MapstructUtils.convert(bo, User.class);
+                entity.setTenantId(TenantHelper.getTenantId());
+                boolean updated = updateById(entity);
+                if (!updated) {
+                    throw new ServiceException("用户不存在、已删除或无权修改");
+                }
             }
 
+            @Override
             public void deleteUser(Long id) {
-                baseMapper.deleteById(id);
+                boolean removed = removeById(id);
+                if (!removed) {
+                    throw new ServiceException("用户不存在、已删除或无权删除");
+                }
             }
 
+            @Override
+            @Transactional(rollbackFor = Exception.class)
+            public void deleteUsers(List<Long> ids) {
+                if (ids == null || ids.isEmpty()) {
+                    throw new ServiceException("删除用户ID不能为空");
+                }
+                boolean removed = removeByIds(ids);
+                if (!removed) {
+                    throw new ServiceException("批量删除失败或记录已删除");
+                }
+            }
+
+            @Override
+            public void restoreUser(Long id) {
+                int rows = baseMapper.restoreById(id, TenantHelper.getTenantId(), LoginHelper.getUserId());
+                if (rows != 1) {
+                    throw new ServiceException("用户不存在、未删除或无权恢复");
+                }
+            }
+
+            @Override
+            public List<UserStatVo> queryUserStat() {
+                return baseMapper.selectUserStat(TenantHelper.getTenantId());
+            }
+
+            @Override
             @Transactional(rollbackFor = Exception.class)
             public void saveTwo(UserBo bo) {
-                User user = new User();
-                baseMapper.insert(user);
-                baseMapper.updateById(user);
+                User entity = MapstructUtils.convert(bo, User.class);
+                entity.setTenantId(TenantHelper.getTenantId());
+                save(entity);
+                updateById(entity);
+            }
+
+            private LambdaQueryWrapper<User> buildQueryWrapper(UserBo bo) {
+                LambdaQueryWrapper<User> wrapper = Wrappers.lambdaQuery();
+                wrapper.eq(StringUtils.isNotBlank(bo.getUserName()), User::getUserName, bo.getUserName());
+                wrapper.eq(bo.getStatus() != null, User::getStatus, bo.getStatus());
+                wrapper.orderByDesc(User::getCreateTime);
+                return wrapper;
             }
         }
         """,
     "src/main/java/com/example/demo/mapper/UserMapper.java": """\
         package com.example.demo.mapper;
 
-        import com.baomidou.mybatisplus.core.mapper.BaseMapper;
         import com.example.demo.domain.User;
-        import com.example.demo.domain.bo.UserBo;
+        import com.example.demo.domain.vo.UserStatVo;
         import com.example.demo.domain.vo.UserVo;
         import org.apache.ibatis.annotations.Mapper;
+        import org.apache.ibatis.annotations.Param;
+        import org.dromara.common.mybatis.core.mapper.BaseMapperPlus;
 
+        import java.util.List;
+
+        /**
+         * 单表 CRUD/分页/条件查询/逻辑删除使用 BaseMapperPlus 内置方法；
+         * 自定义统计与逻辑恢复等手写 SQL 在 UserMapper.xml 中声明并实现。
+         */
         @Mapper
-        public interface UserMapper extends BaseMapper<User> {
-            TableDataInfo<UserVo> selectPageList(UserBo bo);
-            int updateStatus(Long id, Integer status);
-            int deleteUserById(Long id);
+        public interface UserMapper extends BaseMapperPlus<User, UserVo> {
+
+            List<UserStatVo> selectUserStat(@Param("tenantId") String tenantId);
+
+            int restoreById(@Param("id") Long id, @Param("tenantId") String tenantId,
+                    @Param("updateBy") Long updateBy);
         }
         """,
     "src/main/java/com/example/demo/domain/User.java": """\
         package com.example.demo.domain;
 
+        import com.baomidou.mybatisplus.annotation.FieldFill;
+        import com.baomidou.mybatisplus.annotation.IdType;
+        import com.baomidou.mybatisplus.annotation.TableField;
         import com.baomidou.mybatisplus.annotation.TableId;
+        import com.baomidou.mybatisplus.annotation.TableLogic;
         import com.baomidou.mybatisplus.annotation.TableName;
         import lombok.Data;
 
+        import java.util.Date;
+
+        /**
+         * 用户实体（对应新业务表八字段；示例同时展示 MyBatis-Plus 实体映射惯用法）。
+         */
         @Data
         @TableName("sys_user")
         public class User {
-            @TableId("id")
+
+            @TableId(value = "id", type = IdType.ASSIGN_ID)
             private Long id;
+
+            private String tenantId;
+
             private String userName;
+
             private Integer status;
+
+            @TableLogic
+            private String delFlag;
+
+            @TableField(fill = FieldFill.INSERT)
+            private Long createDept;
+
+            @TableField(fill = FieldFill.INSERT)
+            private Long createBy;
+
+            @TableField(fill = FieldFill.INSERT)
+            private Date createTime;
+
+            @TableField(fill = FieldFill.INSERT_UPDATE)
+            private Long updateBy;
+
+            @TableField(fill = FieldFill.INSERT_UPDATE)
+            private Date updateTime;
         }
         """,
     "src/main/java/com/example/demo/domain/bo/UserBo.java": """\
         package com.example.demo.domain.bo;
 
         import jakarta.validation.constraints.NotBlank;
+        import jakarta.validation.constraints.NotNull;
         import jakarta.validation.constraints.Size;
         import lombok.Data;
 
         @Data
         public class UserBo {
+
+            @NotNull(message = "用户ID不能为空")
+            private Long id;
+
             @NotBlank(message = "用户名不能为空")
             @Size(max = 100, message = "用户名长度不能超过100")
             private String userName;
+
+            @NotNull(message = "状态不能为空")
             private Integer status;
         }
         """,
@@ -210,48 +386,65 @@ OK_FILES = {
 
         import lombok.Data;
 
+        import java.util.Date;
+
         @Data
         public class UserVo {
             private Long id;
             private String userName;
             private Integer status;
+            private Date createTime;
+        }
+        """,
+    "src/main/java/com/example/demo/domain/vo/UserStatVo.java": """\
+        package com.example.demo.domain.vo;
+
+        import lombok.Data;
+
+        @Data
+        public class UserStatVo {
+            private Integer status;
+            private Long total;
         }
         """,
     "src/main/resources/mapper/UserMapper.xml": """\
         <?xml version="1.0" encoding="UTF-8" ?>
         <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
         <mapper namespace="com.example.demo.mapper.UserMapper">
-            <select id="selectPageList" resultType="com.example.demo.domain.vo.UserVo">
-                select id, user_name, status from sys_user
-                <where>
-                    <if test="userName != null and userName != ''">
-                        and user_name like concat('%', #{userName}, '%')
-                    </if>
-                    and del_flag = '0'
-                </where>
-                order by id desc
+
+            <!-- 自定义统计属于复杂/自定义 SQL，放 Mapper XML；单表 CRUD 由 BaseMapperPlus 提供 -->
+            <select id="selectUserStat" resultType="com.example.demo.domain.vo.UserStatVo">
+                select status, count(*) as total
+                from sys_user
+                where tenant_id = #{tenantId}
+                  and del_flag = '0'
+                group by status
+                order by status
             </select>
-            <update id="updateStatus">
-                update sys_user set status = #{status} where id = #{id}
+
+            <!-- 逻辑恢复使用显式 XML（MyBatis-Plus 内置查询/更新默认带 del_flag='0' 条件，无法匹配已删除行） -->
+            <update id="restoreById">
+                update sys_user
+                set del_flag = '0', update_by = #{updateBy}, update_time = now()
+                where id = #{id}
+                  and tenant_id = #{tenantId}
+                  and del_flag = '1'
             </update>
-            <delete id="deleteUserById">
-                delete from sys_user where id = #{id}
-            </delete>
         </mapper>
         """,
     "sql/schema.sql": """\
         CREATE TABLE sys_user (
-            id          bigint       not null comment '主键',
-            tenant_id   varchar(32)  not null comment '租户编号',
-            create_dept bigint       null comment '创建部门',
-            create_by   bigint       not null comment '创建人',
-            create_time datetime     not null comment '创建时间',
-            update_by   bigint       null comment '更新人',
-            update_time datetime     null comment '更新时间',
-            del_flag    varchar(2)   default '0' not null comment '删除标识',
-            user_name   varchar(100) not null comment '用户名',
-            status      int          not null default 1 comment '状态',
-            amount      decimal(24,2) default 0.00 not null comment '金额',
+            id          bigint       NOT NULL COMMENT '用户标识',
+            tenant_id   varchar(20)  NOT NULL COMMENT '租户编号',
+            create_dept bigint                COMMENT '创建部门',
+            create_by   bigint                COMMENT '创建者',
+            create_time datetime              COMMENT '创建时间',
+            update_by   bigint                COMMENT '更新者',
+            update_time datetime              COMMENT '更新时间',
+            del_flag    char(1)      NOT NULL DEFAULT '0' COMMENT '删除标识（0存在 1删除）',
+            user_name   varchar(100) NOT NULL COMMENT '用户名',
+            status      int          NOT NULL DEFAULT 1 COMMENT '状态',
+            amount      decimal(24,2) NOT NULL DEFAULT 0.00 COMMENT '金额',
             primary key (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
         """,
@@ -516,6 +709,22 @@ class BackendGateTest(unittest.TestCase):
     # Validation / auth / response
     # ------------------------------------------------------------------
 
+    def test_controller_depends_on_service_impl(self) -> None:
+        self.make_ok()
+        self.write("src/main/java/com/example/demo/controller/ImplController.java", """\
+            package com.example.demo.controller;
+            import com.example.demo.service.impl.UserServiceImpl;
+            @RestController
+            @RequestMapping("/system/impl")
+            public class ImplController {
+                private final UserServiceImpl userService;
+                public ImplController(UserServiceImpl userService) { this.userService = userService; }
+            }
+            """)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assert_rule(data, "BE-LAYER-008")
+
     def test_write_endpoint_missing_auth_and_commented_auth(self) -> None:
         self.make_ok()
         self.write("src/main/java/com/example/demo/controller/BadController.java", """\
@@ -695,34 +904,34 @@ class BackendGateTest(unittest.TestCase):
                 public TxServiceImpl(UserMapper baseMapper) { this.baseMapper = baseMapper; }
 
                 public void twoWrites() {
-                    baseMapper.insert(new User());
-                    baseMapper.updateById(new User());
+                    baseMapper.insertUser(new User());
+                    baseMapper.updateUser(new User());
                 }
 
                 @Transactional
                 public void noRollback() {
-                    baseMapper.insert(new User());
+                    baseMapper.insertUser(new User());
                 }
 
                 @Transactional(readOnly = true)
                 public void readOnly() {
-                    baseMapper.selectList(null);
+                    baseMapper.selectUserList(1L);
                 }
 
                 @Transactional(rollbackFor = Exception.class)
                 private void privateTx() {
-                    baseMapper.insert(new User());
+                    baseMapper.insertUser(new User());
                 }
 
                 private void privateTwoWrites() {
-                    baseMapper.insert(new User());
-                    baseMapper.updateById(new User());
+                    baseMapper.insertUser(new User());
+                    baseMapper.updateUser(new User());
                 }
 
                 @Transactional(rollbackFor = Exception.class)
                 public void okTwoWrites() {
-                    baseMapper.insert(new User());
-                    baseMapper.updateById(new User());
+                    baseMapper.insertUser(new User());
+                    baseMapper.updateUser(new User());
                 }
             }
             """)
@@ -749,8 +958,8 @@ class BackendGateTest(unittest.TestCase):
                 public DsServiceImpl(UserMapper baseMapper) { this.baseMapper = baseMapper; }
                 @DSTransactional
                 public void twoWrites() {
-                    baseMapper.insert(new User());
-                    baseMapper.updateById(new User());
+                    baseMapper.insertUser(new User());
+                    baseMapper.updateUser(new User());
                 }
             }
             """)
@@ -860,11 +1069,12 @@ class BackendGateTest(unittest.TestCase):
         code, data, _ = run_gate(self.root)
         self.assertEqual(code, 0, data["findings"])
 
-    def test_wrapper_raw_sql_and_false_positive_controls(self) -> None:
+    def test_wrapper_usage_and_false_positive_controls(self) -> None:
         self.make_ok()
-        self.write("src/main/java/com/example/demo/service/impl/WrapperServiceImpl.java", """\
+        source = """\
             package com.example.demo.service.impl;
             import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+            import com.baomidou.mybatisplus.core.toolkit.Wrappers;
             import java.nio.file.Files;
             import java.nio.file.Path;
             import java.util.function.Function;
@@ -875,6 +1085,7 @@ class BackendGateTest(unittest.TestCase):
                     new LambdaQueryWrapper<Object>().last("limit 1");
                     new LambdaQueryWrapper<Object>().inSql("id", "select id from t");
                     new LambdaQueryWrapper<Object>().apply("CAST(x AS UNSIGNED) = 1");
+                    Wrappers.lambdaQuery(Object.class).eq("id", 1L);
                 }
                 public boolean ok(Path p, Function<String, String> fn) {
                     boolean exists = Files.exists(p);
@@ -882,11 +1093,238 @@ class BackendGateTest(unittest.TestCase):
                     return exists && s != null;
                 }
             }
-            """)
+            """
+        self.write("src/main/java/com/example/demo/service/impl/WrapperServiceImpl.java", source)
         code, data, _ = run_gate(self.root)
         self.assertEqual(code, 1)
         self.assert_rule(data, "BE-SQL-002")
-        self.assertEqual(len(finding_lines(data, "BE-SQL-002")), 3)
+        findings = [f for f in data["findings"] if f["rule"] == "BE-SQL-002"]
+        self.assertEqual(len(findings), 3)
+        fp_lines = {
+            i for i, line in enumerate(textwrap.dedent(source).splitlines(), 1)
+            if "Files.exists" in line or "fn.apply" in line
+        }
+        self.assertTrue(fp_lines)
+        self.assertFalse(fp_lines & {f["line"] for f in findings})
+        self.assertFalse(any(f["rule"] == "BE-SQL-003" for f in data["findings"]))
+
+    def test_scaffold_mybatis_plus_usage_passes(self) -> None:
+        self.make_ok()
+        self.write("src/main/java/com/example/demo/service/impl/ScaffoldServiceImpl.java", """\
+            package com.example.demo.service.impl;
+            import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+            import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+            import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+            import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+            import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+            import com.example.demo.domain.User;
+            import com.example.demo.domain.vo.UserVo;
+            import com.example.demo.mapper.UserMapper;
+            import com.example.demo.service.IUserService;
+            import java.util.List;
+            import org.dromara.common.mybatis.core.page.PageQuery;
+            import org.springframework.stereotype.Service;
+            import org.springframework.transaction.annotation.Transactional;
+            @Service
+            public class ScaffoldServiceImpl extends ServiceImpl<UserMapper, User> implements IUserService {
+                private final UserMapper userMapper;
+                public ScaffoldServiceImpl(UserMapper userMapper) { this.userMapper = userMapper; }
+                public UserVo one(Long id) { return userMapper.selectVoById(id); }
+                public List<UserVo> byIds(List<Long> ids) { return userMapper.selectVoByIds(ids); }
+                public List<User> listAll() { return userMapper.selectList(null); }
+                public List<UserVo> voList(User query) { return userMapper.selectVoList(Wrappers.lambdaQuery(query)); }
+                public Page<UserVo> page(PageQuery pageQuery, User query) {
+                    return userMapper.selectVoPage(pageQuery.build(), Wrappers.lambdaQuery(query));
+                }
+                public List<UserVo> customList(User query) {
+                    LambdaQueryWrapper<User> wrapper = Wrappers.lambdaQuery();
+                    wrapper.eq(query.getStatus() != null, User::getStatus, query.getStatus());
+                    wrapper.orderByDesc(User::getCreateTime);
+                    return userMapper.selectVoList(wrapper);
+                }
+                public int insertOne(User user) { return userMapper.insert(user); }
+                public int updateOne(User user) { return userMapper.updateById(user); }
+                public int deleteOne(Long id) { return userMapper.deleteById(id); }
+                public int deleteMany(List<Long> ids) { return userMapper.deleteByIds(ids); }
+                public boolean batchInsert(List<User> users) { return userMapper.insertBatch(users); }
+                public boolean batchUpdate(List<User> users) { return userMapper.updateBatchById(users); }
+                public boolean batchUpsert(List<User> users) { return userMapper.insertOrUpdateBatch(users); }
+                public boolean saveOne(User user) { return save(user); }
+                public boolean saveMany(List<User> users) { return saveBatch(users); }
+                public boolean removeOne(Long id) { return removeById(id); }
+                public boolean removeMany(List<Long> ids) { return removeByIds(ids); }
+                public User byId(Long id) { return getById(id); }
+                public boolean updateChain(Long id) {
+                    return lambdaUpdate().set(User::getStatus, 1).eq(User::getId, id).update();
+                }
+                public boolean updateWrapper(User user, Long id) {
+                    LambdaUpdateWrapper<User> wrapper = Wrappers.lambdaUpdate();
+                    wrapper.eq(User::getId, id);
+                    return update(user, wrapper);
+                }
+                @Transactional(rollbackFor = Exception.class)
+                public void txSaveAndUpdate(User user) {
+                    save(user);
+                    updateById(user);
+                }
+                public boolean existsQuery(Long id) {
+                    return lambdaQuery().eq(User::getId, id).exists();
+                }
+            }
+            """)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 0, data["findings"])
+        self.assertFalse(any(f["rule"] in ("BE-SQL-002", "BE-SQL-003") for f in data["findings"]))
+
+    def test_wrapper_raw_fragments_and_unconditional_writes(self) -> None:
+        self.make_ok()
+        source = """\
+            package com.example.demo.service.impl;
+            import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+            import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+            import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+            import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+            import com.example.demo.domain.User;
+            import com.example.demo.mapper.UserMapper;
+            import java.util.HashMap;
+            import java.util.Map;
+            import org.springframework.stereotype.Service;
+            @Service
+            public class BadWriteServiceImpl extends ServiceImpl<UserMapper, User> {
+                private final UserMapper userMapper;
+                public BadWriteServiceImpl(UserMapper userMapper) { this.userMapper = userMapper; }
+                public void bad(User user, Map<String, Object> map) {
+                    userMapper.delete(null);
+                    userMapper.delete(new LambdaQueryWrapper<User>());
+                    userMapper.update(user, null);
+                    userMapper.update(user, new LambdaUpdateWrapper<User>());
+                    remove(new LambdaQueryWrapper<User>());
+                    lambdaUpdate().set(User::getStatus, 0).update();
+                    new LambdaQueryWrapper<User>().last("limit 1");
+                    new LambdaQueryWrapper<User>().inSql("id", "select id from t");
+                    map.remove(null);
+                }
+                public void safe(User user, Map<String, Object> map) {
+                    userMapper.delete(new LambdaQueryWrapper<User>().eq(User::getStatus, 1));
+                    userMapper.update(user, new LambdaUpdateWrapper<User>().eq(User::getId, user.getId()));
+                    remove(Wrappers.lambdaQuery(User.class).eq(User::getId, 1L));
+                    lambdaUpdate().set(User::getStatus, 0).eq(User::getId, 1L).update();
+                    Wrappers.lambdaQuery(User.class).eq(User::getId, 1L);
+                    Wrappers.lambdaQuery(User.class).exists();
+                    map.remove(null);
+                }
+            }
+            """
+        self.write("src/main/java/com/example/demo/service/impl/BadWriteServiceImpl.java", source)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assert_rule(data, "BE-SQL-002")
+        self.assert_rule(data, "BE-SQL-003")
+        sql3 = [f for f in data["findings"] if f["rule"] == "BE-SQL-003"]
+        lines = textwrap.dedent(source).splitlines()
+        expected = {
+            i for i, line in enumerate(lines, 1)
+            if any(k in line for k in (
+                "userMapper.delete(null)",
+                "delete(new LambdaQueryWrapper<User>())",
+                "userMapper.update(user, null)",
+                "update(user, new LambdaUpdateWrapper<User>())",
+                "remove(new LambdaQueryWrapper<User>())",
+                "lambdaUpdate().set(User::getStatus, 0).update()",
+            ))
+        }
+        self.assertEqual({f["line"] for f in sql3}, expected)
+        sql2 = [f for f in data["findings"] if f["rule"] == "BE-SQL-002"]
+        self.assertEqual(len(sql2), 2)
+        self.assertFalse(any("map.remove(null)" in lines[f["line"] - 1] for f in sql3))
+
+    def test_provider_and_missing_xml(self) -> None:
+        self.make_ok()
+        self.write("src/main/java/com/example/demo/mapper/ProviderMapper.java", """\
+            package com.example.demo.mapper;
+            import org.apache.ibatis.annotations.SelectProvider;
+            public interface ProviderMapper {
+                @SelectProvider(type = ProviderSql.class, method = "find")
+                Long find(Long id);
+            }
+            """)
+        self.write("src/main/java/com/example/demo/mapper/CustomMapper.java", """\
+            package com.example.demo.mapper;
+            import com.example.demo.domain.User;
+            import org.dromara.common.mybatis.core.mapper.BaseMapperPlus;
+            public interface CustomMapper extends BaseMapperPlus<User, Object> {
+                Long missingInXml(Long id);
+            }
+            """)
+        self.write("src/main/java/com/example/demo/mapper/OverrideMapper.java", """\
+            package com.example.demo.mapper;
+            import com.baomidou.mybatisplus.core.toolkit.Constants;
+            import com.example.demo.domain.User;
+            import org.apache.ibatis.annotations.Param;
+            import org.dromara.common.mybatis.core.mapper.BaseMapperPlus;
+            import java.io.Serializable;
+            import java.util.Collection;
+            import java.util.List;
+            public interface OverrideMapper extends BaseMapperPlus<User, Object> {
+                @Override
+                List<User> selectByIds(@Param(Constants.COLL) Collection<? extends Serializable> idList);
+                @Override
+                int updateById(@Param(Constants.ENTITY) User entity);
+            }
+            """)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assert_rule(data, "BE-SQL-001")
+        self.assert_rule(data, "SQL-XML-006")
+        sql6 = [f for f in data["findings"] if f["rule"] == "SQL-XML-006"]
+        self.assertTrue(any(f["path"].endswith("CustomMapper.java") and f["line"] > 1 for f in sql6))
+        self.assertFalse(any(f["path"].endswith("ProviderMapper.java") and f["rule"] == "BE-SQL-003" for f in data["findings"]))
+        self.assertFalse(any(f["path"].endswith("OverrideMapper.java") for f in sql6))
+
+    def test_base_mapper_plus_without_custom_methods_needs_no_xml(self) -> None:
+        self.make_ok()
+        self.write("src/main/java/com/example/demo/mapper/PureMapper.java", """\
+            package com.example.demo.mapper;
+            import com.example.demo.domain.User;
+            import com.example.demo.domain.vo.UserVo;
+            import org.dromara.common.mybatis.core.mapper.BaseMapperPlus;
+            public interface PureMapper extends BaseMapperPlus<User, UserVo> {
+            }
+            """)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 0, data["findings"])
+        self.assertFalse(any(f["rule"] == "SQL-XML-006" for f in data["findings"]))
+
+    def test_service_impl_unqualified_builtin_writes_need_transaction(self) -> None:
+        self.make_ok()
+        source = """\
+            package com.example.demo.service.impl;
+            import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+            import com.example.demo.domain.User;
+            import com.example.demo.mapper.UserMapper;
+            import org.springframework.stereotype.Service;
+            import org.springframework.transaction.annotation.Transactional;
+            @Service
+            public class UnqualifiedTxServiceImpl extends ServiceImpl<UserMapper, User> {
+                public void twoWrites(User user) {
+                    save(user);
+                    updateById(user);
+                }
+                @Transactional(rollbackFor = Exception.class)
+                public void okTwoWrites(User user) {
+                    save(user);
+                    updateById(user);
+                }
+            }
+            """
+        self.write("src/main/java/com/example/demo/service/impl/UnqualifiedTxServiceImpl.java", source)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assert_rule(data, "BE-TX-001")
+        tx_lines = finding_lines(data, "BE-TX-001")
+        self.assertEqual(len(tx_lines), 1)
+        lines = textwrap.dedent(source).splitlines()
+        self.assertIn("twoWrites", lines[tx_lines[0] - 1])
 
     def test_pagehelper_and_framework_pagequery(self) -> None:
         self.make_ok()
@@ -1004,6 +1442,31 @@ class BackendGateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assert_rule(data, "SQL-XML-004")
 
+    def test_xml_ddl_forbidden_and_method_coverage(self) -> None:
+        self.make_ok()
+        self.write("src/main/java/com/example/demo/mapper/NewMapper.java", """\
+            package com.example.demo.mapper;
+            public interface NewMapper {
+                Long findAll(Long id);
+                Long missingInXml(Long id);
+            }
+            """)
+        self.write("src/main/resources/mapper/NewMapper.xml", """\
+            <?xml version="1.0" encoding="UTF-8" ?>
+            <mapper namespace="com.example.demo.mapper.NewMapper">
+                <select id="findAll" resultType="long">
+                    select count(*) from sys_user where drop_flag = 0 and note != 'create table x'
+                </select>
+                <update id="createBad">create table bad_x (id bigint)</update>
+            </mapper>
+            """)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assert_rule(data, "SQL-XML-005")
+        self.assert_rule(data, "SQL-XML-006")
+        self.assertEqual(len(finding_lines(data, "SQL-XML-006")), 1)
+        self.assertFalse(any(f["rule"] == "SQL-XML-005" and f["line"] == 4 for f in data["findings"]))
+
     def test_xml_only_resources_skips_namespace_check(self) -> None:
         self.write("src/main/resources/mapper/UserMapper.xml", """\
             <?xml version="1.0" encoding="UTF-8" ?>
@@ -1075,12 +1538,13 @@ class BackendGateTest(unittest.TestCase):
         self.write("sql/schema.sql", """\
             CREATE TABLE IF NOT EXISTS `ok_table` (
                 `id` bigint NOT NULL COMMENT '主键',
+                `tenant_id` varchar(20) NOT NULL COMMENT '租户编号',
                 `create_dept` bigint NULL COMMENT '创建部门',
-                `create_by` bigint NOT NULL COMMENT '创建人',
-                `create_time` datetime NOT NULL COMMENT '创建时间',
-                `update_by` bigint NULL COMMENT '更新人',
+                `create_by` bigint NULL COMMENT '创建者',
+                `create_time` datetime NULL COMMENT '创建时间',
+                `update_by` bigint NULL COMMENT '更新者',
                 `update_time` datetime NULL COMMENT '更新时间',
-                `del_flag` varchar(2) DEFAULT '0' NOT NULL COMMENT '删除标识',
+                `del_flag` char(1) NOT NULL DEFAULT '0' COMMENT '删除标识（0存在 1删除）',
                 `name` varchar(50) NOT NULL COMMENT '名称',
                 CONSTRAINT pk_ok PRIMARY KEY (`id`),
                 KEY `idx_name` (`name`(10))
@@ -1093,12 +1557,13 @@ class BackendGateTest(unittest.TestCase):
         self.write("sql/schema.sql", """\
             CREATE TABLE bad_index (
                 id bigint not null comment '主键',
+                tenant_id varchar(20) not null comment '租户编号',
                 create_dept bigint null comment '创建部门',
-                create_by bigint not null comment '创建人',
-                create_time datetime not null comment '创建时间',
-                update_by bigint null comment '更新人',
+                create_by bigint null comment '创建者',
+                create_time datetime null comment '创建时间',
+                update_by bigint null comment '更新者',
                 update_time datetime null comment '更新时间',
-                del_flag varchar(2) default '0' not null comment '删除标识',
+                del_flag char(1) default '0' not null comment '删除标识（0存在 1删除）',
                 name varchar(50) not null comment '名称',
                 name varchar(50) null comment '重复名称',
                 primary key (id),
@@ -1133,12 +1598,13 @@ class BackendGateTest(unittest.TestCase):
         self.write("sql/schema.sql", """\
             CREATE TABLE ok_dual (
                 id bigint not null comment '主键',
+                tenant_id varchar(20) not null comment '租户编号',
                 create_dept bigint null comment '创建部门',
-                create_by bigint not null comment '创建人',
-                create_time datetime not null comment '创建时间',
-                update_by bigint null comment '更新人',
+                create_by bigint null comment '创建者',
+                create_time datetime null comment '创建时间',
+                update_by bigint null comment '更新者',
                 update_time datetime null comment '更新时间',
-                del_flag varchar(2) default '0' not null comment '删除标识',
+                del_flag char(1) default '0' not null comment '删除标识（0存在 1删除）',
                 amount numeric(24,2) default 0.00 not null comment '金额',
                 primary key (id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='MySQL 表';
@@ -1153,19 +1619,66 @@ class BackendGateTest(unittest.TestCase):
             CREATE TABLE no_tenant (
                 id bigint not null comment '主键',
                 create_dept bigint null comment '创建部门',
-                create_by bigint not null comment '创建人',
-                create_time datetime not null comment '创建时间',
-                update_by bigint null comment '更新人',
+                create_by bigint null comment '创建者',
+                create_time datetime null comment '创建时间',
+                update_by bigint null comment '更新者',
                 update_time datetime null comment '更新时间',
-                del_flag varchar(2) default '0' not null comment '删除标识',
+                del_flag char(1) default '0' not null comment '删除标识（0存在 1删除）',
                 primary key (id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='无租户表';
             """)
         code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assert_rule(data, "DB-DDL-011")
+        code, data, _ = run_gate(self.root, "--allow-non-tenant")
         self.assertEqual(code, 0, data["findings"])
+        self.assertIn("DB-DDL-011", data["rules_skipped"])
         code, data, _ = run_gate(self.root, "--require-tenant")
         self.assertEqual(code, 1)
         self.assert_rule(data, "DB-DDL-011")
+        code, data, _ = run_gate(self.root, "--require-tenant", "--allow-non-tenant")
+        self.assertEqual(code, 2)
+
+    def test_ddl_tenant_and_common_field_types(self) -> None:
+        self.write("sql/schema.sql", """\
+            CREATE TABLE bad_common (
+                id int null comment '阅读记录标识',
+                tenant_id varchar(32) null comment '租户编号',
+                create_dept int null comment '创建部门',
+                create_by bigint null comment '创建者',
+                create_time date null comment '创建时间',
+                update_by bigint null comment '更新者',
+                update_time datetime null comment '更新时间',
+                del_flag varchar(2) default '1' comment '删除标识',
+                primary key (id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='通用字段违规表';
+            """)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        for rule in ("DB-DDL-009", "DB-DDL-011", "DB-DDL-014", "DB-DDL-015"):
+            self.assert_rule(data, rule)
+        self.assertGreaterEqual(len(finding_lines(data, "DB-DDL-009")), 3)
+        self.assertGreaterEqual(len(finding_lines(data, "DB-DDL-011")), 2)
+        self.assertGreaterEqual(len(finding_lines(data, "DB-DDL-014")), 2)
+        self.assertGreaterEqual(len(finding_lines(data, "DB-DDL-015")), 2)
+
+    def test_ddl_missing_del_flag_and_auto_increment(self) -> None:
+        self.write("sql/schema.sql", """\
+            CREATE TABLE missing_common (
+                id bigint not null auto_increment comment '主键',
+                tenant_id varchar(20) not null comment '租户编号',
+                create_dept bigint null comment '创建部门',
+                create_by bigint null comment '创建者',
+                create_time datetime null comment '创建时间',
+                update_by bigint null comment '更新者',
+                update_time datetime null comment '更新时间',
+                primary key (id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='缺删除标识';
+            """)
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assert_rule(data, "DB-DDL-009")
+        self.assert_rule(data, "DB-DDL-014")
 
     def test_legacy_mode_skips_design_rules_but_checks_migrations(self) -> None:
         self.write("sql/20240101_legacy.sql", """\
@@ -1222,12 +1735,13 @@ class BackendGateTest(unittest.TestCase):
             INSERT INTO sys_user (id, name) VALUES (1, 'a;b');
             CREATE TABLE ok_table (
                 id bigint not null comment '主键; 含分号',
+                tenant_id varchar(20) not null comment '租户编号',
                 create_dept bigint null comment '创建部门',
-                create_by bigint not null comment '创建人',
-                create_time datetime not null comment '创建时间',
-                update_by bigint null comment '更新人',
+                create_by bigint null comment '创建者',
+                create_time datetime null comment '创建时间',
+                update_by bigint null comment '更新者',
                 update_time datetime null comment '更新时间',
-                del_flag varchar(2) default '0' not null comment '删除标识',
+                del_flag char(1) default '0' not null comment '删除标识（0存在 1删除）',
                 primary key (id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表; 含分号';
             DELIMITER $$
