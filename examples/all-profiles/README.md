@@ -2,7 +2,7 @@
 
 本目录是脱敏的合成示例，用于演示 `tools/fence_profiles.py` 在一个项目根下同时运行八个可信 profile：
 
-- `backend/`：后端 MVC / Mapper SQL / 数据库设计静态检查；
+- `backend/`：后端 MVC / MyBatis-Plus / Mapper SQL / 数据库设计静态检查；
 - `pc/`：Vue 3 + TypeScript PC 前端静态检查；
 - `miniapp/`：uni-app → mp-weixin 静态检查；
 - `performance/`：性能预算 + 原始样本 + acceptance 结果离线判定（不发流量）；

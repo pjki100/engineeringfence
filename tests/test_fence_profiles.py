@@ -797,7 +797,7 @@ class FenceProfilesTests(unittest.TestCase):
         code, data, out, err = run_runner(REPO_ROOT, self.target_root)
         self.assertEqual(code, 0, out + err)
         self.assertEqual(data["profiles"][0]["status"], "pass")
-        self.assertEqual(data["profiles"][0]["checked"], 9)
+        self.assertEqual(data["profiles"][0]["checked"], 10)
         self.assertEqual(data["profiles"][0]["findings"], [])
 
     def test_real_pc_compliant_pass(self):

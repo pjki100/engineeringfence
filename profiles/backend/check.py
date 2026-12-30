@@ -70,13 +70,6 @@ SQL_PROVIDER_ANNOTATIONS = {
     "SelectProvider", "UpdateProvider", "InsertProvider", "DeleteProvider",
 }
 
-WRAPPER_TYPES = {
-    "QueryWrapper", "LambdaQueryWrapper", "UpdateWrapper", "LambdaUpdateWrapper",
-    "AbstractWrapper", "AbstractLambdaWrapper", "Wrappers", "QueryBuilder",
-    "LambdaQueryChainWrapper", "LambdaCrudChainWrapper",
-    "MPJLambdaWrapper", "MPJQueryWrapper", "MPJAbstractWrapper",
-}
-
 BUILTIN_MAPPER_METHODS = {
     "insert", "delete", "deleteById", "deleteByIds", "deleteByMap",
     "deleteBatchIds", "update", "updateById", "selectById", "selectByIds",
@@ -89,19 +82,22 @@ BUILTIN_MAPPER_METHODS = {
     "exists", "lambdaQuery", "lambdaUpdate",
 }
 
-BUILTIN_SERVICE_METHODS = {
+SERVICE_UNQUALIFIED_WRITE_METHODS = {
     "save", "saveBatch", "saveOrUpdate", "saveOrUpdateBatch", "update",
     "updateById", "updateBatchById", "remove", "removeById", "removeByIds",
-    "removeByMap", "getById", "getOne", "getMap", "getObj", "list",
-    "listByIds", "listByMap", "listMaps", "listObjs", "page", "pageMaps",
-    "count", "lambdaQuery", "lambdaUpdate", "query", "getBaseMapper",
+    "removeByMap",
 }
 
-BUILTIN_DB_METHODS = {
-    "getById", "selectById", "selectOne", "selectList", "selectCount",
-    "selectPage", "selectMaps", "selectMapsPage", "selectObjs",
-    "insert", "updateById", "update", "deleteById", "delete", "save",
-    "saveBatch", "updateBatchById", "saveOrUpdate", "removeById",
+WRAPPER_CONSTRUCTORS = {
+    "QueryWrapper", "LambdaQueryWrapper", "UpdateWrapper", "LambdaUpdateWrapper",
+}
+
+WRAPPER_CONDITION_METHODS = {
+    "eq", "ne", "gt", "ge", "lt", "le", "between", "notBetween",
+    "like", "notLike", "likeLeft", "likeRight", "notLikeLeft", "notLikeRight",
+    "isNull", "isNotNull", "in", "notIn", "inSql", "notInSql",
+    "exists", "notExists", "apply", "eqSql", "gtSql", "geSql", "ltSql",
+    "leSql", "neSql", "allEq",
 }
 
 SQL_XML_ALLOWLIST = {
@@ -1101,6 +1097,60 @@ def first_arg_is_string(arg_tokens: list[Tok]) -> Optional[str]:
     return None
 
 
+def find_matching_token(tokens: list[Tok], open_idx: int) -> int:
+    depth = 0
+    for i in range(open_idx, len(tokens)):
+        value = tokens[i].value
+        if value in ("(", "[", "{"):
+            depth += 1
+        elif value in (")", "]", "}"):
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def split_call_args(tokens: list[Tok], open_idx: int) -> list[list[Tok]]:
+    args: list[list[Tok]] = []
+    cur: list[Tok] = []
+    depth = 0
+    i = open_idx + 1
+    while i < len(tokens):
+        t = tokens[i]
+        if t.value in ("(", "[", "{"):
+            depth += 1
+        elif t.value in (")", "]", "}"):
+            if depth == 0 and t.value == ")":
+                break
+            depth = max(0, depth - 1)
+        elif t.value == "," and depth == 0:
+            args.append(cur)
+            cur = []
+            i += 1
+            continue
+        cur.append(t)
+        i += 1
+    args.append(cur)
+    return args
+
+
+def wrapper_expr_has_condition(arg_tokens: list[Tok]) -> bool:
+    return any(t.kind == "id" and t.value in WRAPPER_CONDITION_METHODS for t in arg_tokens)
+
+
+def arg_is_empty_wrapper(arg_tokens: list[Tok]) -> bool:
+    if not arg_tokens:
+        return False
+    if len(arg_tokens) == 1 and arg_tokens[0].value == "null":
+        return True
+    ids = {t.value for t in arg_tokens if t.kind == "id"}
+    has_wrapper_ctor = "new" in ids and bool(ids & WRAPPER_CONSTRUCTORS)
+    has_wrappers_factory = bool(ids & {"Wrappers", "lambdaQuery", "lambdaUpdate", "emptyWrapper"})
+    if not (has_wrapper_ctor or has_wrappers_factory):
+        return False
+    return not wrapper_expr_has_condition(arg_tokens)
+
+
 # ---------------------------------------------------------------------------
 # XML parsing
 # ---------------------------------------------------------------------------
@@ -1909,6 +1959,10 @@ class BackendGate:
                      "Service 不得依赖 Controller；请保持 Controller -> Service -> Mapper 单向依赖。")
 
         class_tx = has_ann(cls.annotations, {"Transactional", "DSTransactional"})
+        service_impl = (
+            any(x in ("IService", "ServiceImpl") for x in cls.extends + cls.implements)
+            or any(x.endswith("ServiceImpl") for x in cls.extends)
+        )
         for m in cls.methods:
             if m.is_constructor or m.body is None:
                 continue
@@ -1916,12 +1970,12 @@ class BackendGate:
                 continue
             if class_tx or has_ann(m.annotations, {"Transactional", "DSTransactional"}):
                 continue
-            writes = self._count_write_calls(m.body)
+            writes = self._count_write_calls(m.body, service_impl)
             if writes >= 2:
                 self.add("BE-TX-001", cls.path, m.line,
                          "Service 方法包含多次写操作但未声明事务；请添加 @Transactional(rollbackFor = Exception.class) 或 @DSTransactional。")
 
-    def _count_write_calls(self, body: list[Tok]) -> int:
+    def _count_write_calls(self, body: list[Tok], service_impl: bool = False) -> int:
         count = 0
         n = len(body)
         for i, t in enumerate(body):
@@ -1939,6 +1993,12 @@ class BackendGate:
                     recv = body[i - 2].value
                     if any(h in recv for h in WRITE_RECEIVER_HINTS):
                         count += 1
+                elif service_impl and name in SERVICE_UNQUALIFIED_WRITE_METHODS:
+                    count += 1
+                continue
+            if service_impl and name in SERVICE_UNQUALIFIED_WRITE_METHODS:
+                if not (i >= 1 and body[i - 1].value == "."):
+                    count += 1
                 continue
             if re.match(r"^(?:insert|update|delete|remove|save|restore)[A-Z_]", name):
                 if i >= 2 and body[i - 1].value == "." and body[i - 2].kind == "id":
@@ -2034,20 +2094,20 @@ class BackendGate:
                     jdbc_line = tok.line
                     break
         if jdbc_line is not None:
-            is_config = any(has_ann(cls.annotations, {"Configuration"}) for cls in jf.classes)
             has_sql_use = any(
                 tok.kind == "id" and tok.value in (
                     "queryForObject", "queryForList", "queryForMap", "queryForRowSet",
-                    "batchUpdate", "execute", "selectOne", "selectList",
+                    "query", "batchUpdate", "execute", "selectOne", "selectList",
+                    "selectMap", "selectCursor", "select", "insert", "update", "delete",
                 )
                 for tok in jf.tokens
             ) or any(
                 tok.kind == "str" and i not in jf.ann_indices and SQL_STRING_RE.search(tok.value)
                 for i, tok in enumerate(jf.tokens)
             )
-            if not is_config or has_sql_use:
+            if has_sql_use:
                 self.add("BE-SQL-001", jf.path, jdbc_line,
-                         "SQL 必须写在 Mapper XML；禁止在 Java 中使用 JdbcTemplate/SqlSession。")
+                         "手写 SQL 必须写在 Mapper XML；禁止在 Java 中使用 JdbcTemplate/SqlSession 执行 SQL。")
 
         # BE-SQL-001: MyBatis annotation SQL / Provider
         mybatis_import = any("org.apache.ibatis.annotations" in imp for imp, _ in jf.imports)
@@ -2060,7 +2120,7 @@ class BackendGate:
                 sql_like = any(SQL_STRING_RE.search(s) for s in lits)
                 if ann.simple in SQL_PROVIDER_ANNOTATIONS or mybatis_import or is_mapper or sql_like:
                     self.add("BE-SQL-001", jf.path, ann.line,
-                             "SQL 必须写在 Mapper XML；禁止使用 MyBatis 注解 SQL/Provider（@Select/@Update/@Insert/@Delete/@*Provider）。")
+                             "手写 SQL 必须写在 Mapper XML；禁止使用 MyBatis 注解 SQL/Provider（@Select/@Update/@Insert/@Delete/@*Provider）。")
 
         # BE-SQL-001: SQL string literals in Java (skip annotation args)
         toks = jf.tokens
@@ -2077,29 +2137,66 @@ class BackendGate:
                 joined = " ".join(parts)
                 if SQL_STRING_RE.search(joined):
                     self.add("BE-SQL-001", jf.path, t.line,
-                             "SQL 必须写在 Mapper XML；禁止在 Java 字符串中拼接 SQL。")
+                             "手写 SQL 必须写在 Mapper XML；禁止在 Java 字符串中拼接 SQL。")
                 i = j
                 continue
             i += 1
 
-        # BE-SQL-002: any MyBatis-Plus Wrapper / QueryBuilder usage
+        # BE-SQL-002: raw SQL fragments in MyBatis-Plus wrappers
         if self.uses_mybatis_plus:
-            seen: set[tuple[int, str]] = set()
-            for tok in jf.tokens:
-                if id(tok) in ann_token_ids:
+            for i, t in enumerate(toks):
+                if t.kind != "id" or t.value not in ("last", "apply", "inSql", "notInSql", "exists", "notExists", "having", "setSql"):
                     continue
-                if tok.kind == "id" and tok.value in WRAPPER_TYPES:
-                    key = (tok.line, tok.value)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    self.add("BE-SQL-002", jf.path, tok.line,
-                             "禁止在 Java 中使用 MyBatis-Plus Wrapper/QueryBuilder 拼装 SQL（含简单/条件/更新/统计/批量）；请移入 Mapper XML 并使用 #{} 参数。")
+                if i == 0 or toks[i - 1].value != ".":
+                    continue
+                if i + 1 >= n or toks[i + 1].value != "(":
+                    continue
+                args = split_call_args(toks, i + 1)
+                name = t.value
+                flagged = False
+                if name in ("last", "having", "setSql"):
+                    s = first_arg_is_string(args[0]) if args else None
+                    flagged = s is not None
+                elif name in ("inSql", "notInSql"):
+                    s = first_arg_is_string(args[1]) if len(args) >= 2 else None
+                    flagged = s is not None
+                else:
+                    for arg in args:
+                        s = first_arg_is_string(arg)
+                        if s is not None and SQL_ISH_RE.search(s):
+                            flagged = True
+                            break
+                if flagged:
+                    self.add("BE-SQL-002", jf.path, t.line,
+                             "禁止在 Wrapper 中拼接原始 SQL 片段（last/apply/inSql/notInSql/exists/having/setSql）；复杂或自定义 SQL 请写 Mapper XML 并使用 #{} 参数。")
 
-        # BE-SQL-003: framework built-in CRUD (BaseMapper/BaseMapperPlus/IService/ServiceImpl/Db)
-        self._check_builtin_crud(jf, ann_token_ids)
+        # BE-SQL-003: unconditional wrapper / built-in update or delete
+        self._check_unconditional_writes(jf, ann_token_ids)
 
-    def _check_builtin_crud(self, jf: JavaFile, ann_token_ids: set[int]) -> None:
+    def _resolve_mp_receiver(self, recv_tok: Tok, var_types: dict[str, str], is_service_class: bool) -> str:
+        if recv_tok.kind != "id":
+            return ""
+        if recv_tok.value in ("this", "super"):
+            return "SERVICE" if is_service_class else ""
+        t = var_types.get(recv_tok.value, "")
+        if t:
+            idents = type_identifiers(t)
+            if any(x in ("BaseMapper", "BaseMapperPlus", "MPJBaseMapper") for x in idents) or any(x.endswith("Mapper") for x in idents):
+                return "MAPPER"
+            if any(x in ("IService", "ServiceImpl") for x in idents) or any(x.endswith(("Service", "ServiceImpl")) for x in idents):
+                return "SERVICE"
+            if any(x.endswith("Wrapper") or x == "Wrappers" for x in idents):
+                return "WRAPPER"
+        name = recv_tok.value
+        if name in ("baseMapper", "mapper") or name.endswith("Mapper") or "Mapper" in name:
+            return "MAPPER"
+        if name in ("service", "baseService") or name.endswith(("Service", "ServiceImpl")) or "Service" in name:
+            return "SERVICE"
+        if "wrapper" in name.lower() or "Wrapper" in name:
+            return "WRAPPER"
+        return ""
+
+    def _check_unconditional_writes(self, jf: JavaFile, ann_token_ids: set[int]) -> None:
         for cls in jf.classes:
             field_types = {f.name: f.type for f in cls.fields}
             is_service_class = (
@@ -2122,75 +2219,82 @@ class BackendGate:
                                 "public", "private", "protected", "static", "final",
                             ):
                                 var_types.setdefault(body[i + 1].value, body[i].value)
-
-                def resolve_kind(recv_tok: Tok) -> str:
-                    if recv_tok.kind != "id":
-                        return ""
-                    if recv_tok.value in ("this", "super"):
-                        return "SERVICE" if is_service_class else ""
-                    if recv_tok.value == "Db":
-                        return "DB"
-                    t = var_types.get(recv_tok.value, "")
-                    if t:
-                        idents = type_identifiers(t)
-                        if any(x in ("BaseMapper", "BaseMapperPlus", "MPJBaseMapper") for x in idents) or any(x.endswith("Mapper") for x in idents):
-                            return "MAPPER"
-                        if any(x in ("IService", "ServiceImpl") for x in idents) or any(x.endswith(("Service", "ServiceImpl")) for x in idents):
-                            return "SERVICE"
-                    name = recv_tok.value
-                    if "Mapper" in name or name in ("baseMapper", "mapper"):
-                        return "MAPPER"
-                    if name.endswith(("Service", "ServiceImpl")) or name in ("service", "baseService"):
-                        return "SERVICE"
-                    return ""
-
                 n = len(body)
                 i = 0
                 while i < n:
                     t = body[i]
-                    if id(t) in ann_token_ids or t.kind != "id":
+                    if id(t) in ann_token_ids or t.kind != "id" or t.value not in ("delete", "remove", "update"):
                         i += 1
                         continue
                     if i + 1 >= n or body[i + 1].value != "(":
                         i += 1
                         continue
-                    method_name = t.value
+                    method = t.value
                     prev = body[i - 1] if i > 0 else None
+                    kind = ""
                     if prev is not None and prev.value == ".":
-                        recv_idx = i - 2
-                        if recv_idx < 0:
-                            i += 1
-                            continue
-                        recv_tok = body[recv_idx]
-                        kind = ""
-                        if recv_tok.value == ")" and recv_idx >= 2:
-                            depth = 0
-                            j = recv_idx
-                            while j >= 0:
-                                if body[j].value == ")":
-                                    depth += 1
-                                elif body[j].value == "(":
-                                    depth -= 1
-                                    if depth == 0:
-                                        break
-                                j -= 1
-                            if j > 0 and body[j - 1].value == "getBaseMapper":
-                                kind = "MAPPER"
-                        else:
-                            kind = resolve_kind(recv_tok)
-                        if kind == "DB" and method_name in BUILTIN_DB_METHODS:
-                            self.add("BE-SQL-003", jf.path, t.line,
-                                     "禁止调用 MyBatis-Plus Db 内置 CRUD；所有应用 SQL（含简单 CRUD、统计、批量）必须写在 Mapper XML。")
-                        elif kind == "MAPPER" and method_name in BUILTIN_MAPPER_METHODS:
-                            self.add("BE-SQL-003", jf.path, t.line,
-                                     "禁止调用 BaseMapper/BaseMapperPlus 内置 CRUD（如 selectById/selectList/selectVoById/insert/updateById/deleteById/deleteByIds）；请在 Mapper XML 中定义显式 SQL 语句。")
-                        elif kind == "SERVICE" and method_name in BUILTIN_SERVICE_METHODS:
-                            self.add("BE-SQL-003", jf.path, t.line,
-                                     "禁止调用 IService/ServiceImpl 内置 CRUD（如 save/updateById/removeById/getById/list/page/count）；请在 Mapper XML 中定义显式 SQL 语句。")
-                    elif is_service_class and method_name in BUILTIN_SERVICE_METHODS:
+                        if i >= 2 and body[i - 2].kind == "id":
+                            kind = self._resolve_mp_receiver(body[i - 2], var_types, is_service_class)
+                    elif is_service_class and method in ("remove", "update"):
+                        kind = "SERVICE"
+                    if not kind:
+                        i += 1
+                        continue
+                    if method == "remove" and kind != "SERVICE":
+                        i += 1
+                        continue
+                    if method == "update" and kind not in ("MAPPER", "SERVICE"):
+                        i += 1
+                        continue
+                    if method == "delete" and kind not in ("MAPPER", "SERVICE"):
+                        i += 1
+                        continue
+                    args = split_call_args(body, i + 1)
+                    wrapper_arg: Optional[list[Tok]] = None
+                    if method in ("delete", "remove"):
+                        if len(args) == 1:
+                            wrapper_arg = args[0]
+                    elif method == "update":
+                        if len(args) == 2:
+                            wrapper_arg = args[1]
+                        elif len(args) == 1:
+                            wrapper_arg = args[0]
+                    if wrapper_arg is not None and arg_is_empty_wrapper(wrapper_arg):
                         self.add("BE-SQL-003", jf.path, t.line,
-                                 "禁止调用 IService/ServiceImpl 内置 CRUD（如 save/updateById/removeById/getById/list/page/count）；请在 Mapper XML 中定义显式 SQL 语句。")
+                                 "禁止无条件的 Wrapper/内置更新或删除（delete/remove/update 传入 null 或空 Wrapper）；请补业务键、租户和前置状态条件，或改为 Mapper XML 显式 WHERE。")
                     i += 1
+
+                # chained lambdaUpdate()/lambdaQuery() ... .update()/.remove()/.delete() without condition
+                i = 0
+                while i < n:
+                    t = body[i]
+                    if id(t) in ann_token_ids or t.kind != "id" or t.value not in ("lambdaUpdate", "lambdaQuery"):
+                        i += 1
+                        continue
+                    if i + 1 >= n or body[i + 1].value != "(":
+                        i += 1
+                        continue
+                    close = find_matching_token(body, i + 1)
+                    if close < 0:
+                        break
+                    has_condition = False
+                    write_tok: Optional[Tok] = None
+                    j = close + 1
+                    while j + 2 < n and body[j].value == "." and body[j + 1].kind == "id" and body[j + 2].value == "(":
+                        mname = body[j + 1].value
+                        mclose = find_matching_token(body, j + 2)
+                        if mclose < 0:
+                            break
+                        if mname in WRAPPER_CONDITION_METHODS:
+                            has_condition = True
+                        if mname in ("update", "remove", "delete"):
+                            write_tok = body[j + 1]
+                            break
+                        j = mclose + 1
+                    if write_tok is not None and not has_condition:
+                        self.add("BE-SQL-003", jf.path, write_tok.line,
+                                 "禁止无条件的 Wrapper/内置更新或删除（lambdaUpdate()/lambdaQuery() 链未加条件就 update/remove）；请补业务键、租户和前置状态条件，或改为 Mapper XML 显式 WHERE。")
+                    i = close + 1
 
     def _check_pagehelper(self, jf: JavaFile) -> None:
         for cls in jf.classes:
@@ -2299,18 +2403,19 @@ class BackendGate:
                     m for m in cls.methods
                     if m.body is None and not m.is_constructor
                     and not (m.modifiers & {"static", "default", "private"})
+                    and m.name not in BUILTIN_MAPPER_METHODS
                 ]
                 if not declared:
                     continue
                 if fqn not in xml_ids_by_ns:
                     self.add("SQL-XML-006", cls.path, cls.line,
-                             "Mapper 接口未找到对应 Mapper XML；所有应用 SQL 必须在 Mapper XML 中实现。")
+                             "Mapper 接口声明了手写 SQL 方法但未找到对应 Mapper XML；手写/自定义 SQL 必须在 Mapper XML 中实现（继承自 BaseMapperPlus 的内置方法除外）。")
                     continue
                 ids = xml_ids_by_ns[fqn]
                 for m in declared:
                     if m.name not in ids:
                         self.add("SQL-XML-006", cls.path, m.line,
-                                 f"Mapper 接口方法 {m.name} 未在 Mapper XML 中定义对应语句；所有应用 SQL 必须在 Mapper XML 中实现。")
+                                 f"Mapper 接口手写方法 {m.name} 未在 Mapper XML 中定义对应语句；自定义/复杂 SQL 必须在 Mapper XML 中实现（继承自 BaseMapperPlus 的内置方法除外）。")
         else:
             self.skip("SQL-XML-006", "未扫描到 Java 文件，无法核对 Mapper 方法覆盖")
 

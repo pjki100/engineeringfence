@@ -1,6 +1,6 @@
 ---
 name: efe-profiles
-description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/RuoYi、严格 MVC、所有应用 SQL 只在 Mapper XML、新业务表八字段、建表迁移）、PC 前端（Vue 3 + TypeScript）、小程序（uni-app→mp-weixin）、性能预算与结果、API-3S 接口延迟、O01–O10 交付输出、UI 对比（ui_compare）与流程验证（flow_verify）；区分预检与 --require-acceptance 正式验收。用户要跑工程围栏检查、配置 fence-profiles.json、查看某个 profile 规则或排查退出码 0/1/2/3 时使用。"
+description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/RuoYi、严格 MVC、单表使用脚手架 MyBatis-Plus 封装、手写/自定义 SQL 在 Mapper XML、新业务表八字段、建表迁移）、PC 前端（Vue 3 + TypeScript）、小程序（uni-app→mp-weixin）、性能预算与结果、API-3S 接口延迟、O01–O10 交付输出、UI 对比（ui_compare）与流程验证（flow_verify）；区分预检与 --require-acceptance 正式验收。用户要跑工程围栏检查、配置 fence-profiles.json、查看某个 profile 规则或排查退出码 0/1/2/3 时使用。"
 ---
 
 # EFE · 八项 profiles 检查
@@ -19,7 +19,7 @@ description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/
 
 | profile | 适用 | 关键边界 | 文档 |
 | --- | --- | --- | --- |
-| `backend` | RuoYi 风格 Java / 严格 MVC / Mapper XML / 新业务表八字段 / 建表迁移静态检查 | 所有应用 SQL（含简单 CRUD/分页/统计/批量）只在 Mapper XML，禁止注解/Provider/Wrapper/QueryBuilder/BaseMapper/IService/Db 内置 CRUD；新业务表 `id bigint NOT NULL` 主键、`tenant_id varchar(20) NOT NULL` 默认强制（`--allow-non-tenant` 显式例外）、审计五字段、`del_flag char(1) NOT NULL DEFAULT '0'`；历史表/非 MySQL 方言自动跳过但新增业务表不豁免；正式验收时必须同时选 `api_latency` 与 `delivery` | `profiles/backend/README.md` |
+| `backend` | RuoYi 风格 Java / 严格 MVC / MyBatis-Plus / Mapper XML / 新业务表八字段 / 建表迁移静态检查 | 单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装（BaseMapperPlus/IService/ServiceImpl/Wrapper/PageQuery）；手写/自定义 SQL 只在 Mapper XML；禁止注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除；新业务表 `id bigint NOT NULL` 主键、`tenant_id varchar(20) NOT NULL` 默认强制（`--allow-non-tenant` 显式例外）、审计五字段、`del_flag char(1) NOT NULL DEFAULT '0'`；历史表/非 MySQL 方言自动跳过但新增业务表不豁免；正式验收时必须同时选 `api_latency` 与 `delivery` | `profiles/backend/README.md` |
 | `pc` | Vue 3 + TypeScript PC 前端（14 条硬规则） | 支持 `--baseline` 冻结存量、不掩盖新增违规；不替代 `vue-tsc`/ESLint/构建/浏览器实测、UI 交互/五档视口/截图脱敏人工复核；并行见 §2.3 | `profiles/pc/README.md` |
 | `miniapp` | uni-app（Vue 2/3）→ `mp-weixin`（默认 unibest） | 不适用原生/其他平台/H5/uni-app x（退出 3）；缺生成 JSON 报 `MINI-GEN-01`；不传 `--dist` 时开发目录估算≠真实发布包体；请求契约/隐私/真机/人工项按规范复核 | `profiles/miniapp/README.md` |
 | `performance` | 性能预算 + 结果离线门禁 | 不发流量；`baseline_established` 不是验收，正式验收只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass` | `profiles/performance/README.md` |

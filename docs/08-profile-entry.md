@@ -211,11 +211,11 @@ python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --
 
 ### 4.2 已集成模块的关键语义
 
-#### backend（RuoYi 风格 Java / Mapper XML / 建表迁移）
+#### backend（RuoYi 风格 Java / MyBatis-Plus / Mapper XML / 建表迁移）
 
 - 只读静态检查 Spring Boot + MyBatis / MyBatis-Plus 风格后端工程：严格 MVC 单向分层（`BE-LAYER-001..008`，含禁止 Controller 依赖 ServiceImpl）、BO/VO、参数校验、Sa-Token 鉴权、统一响应、分页、事务、实体、SQL 位置与参数化、Mapper XML、MySQL 新表 DDL 与迁移安全。
-- **用户硬约束**：所有应用 SQL（含简单 CRUD/分页/统计/批量/逻辑删除/恢复）只在 Mapper XML；禁止注解/Provider SQL、Java 字符串 SQL、JDBC/SqlSession、Wrapper/QueryBuilder（`BE-SQL-002`）、`BaseMapper/BaseMapperPlus/IService/ServiceImpl/Db` 内置 CRUD（`BE-SQL-003`）、Mapper XML 内 DDL（`SQL-XML-005`），并要求 Mapper 抽象方法在 XML 有语句（`SQL-XML-006`）。官方 6.X 允许的复杂 SQL 注解/内置 CRUD 写法会被本模块拒绝，接入前按项目规范处理。
-- 新业务表八字段：`id bigint NOT NULL` 主键（禁自增、主键必须为 `id`，`DB-DDL-014`）、`tenant_id varchar(20) NOT NULL`（`DB-DDL-011`，默认强制，仅 `--allow-non-tenant` 显式例外且需人工确认；`--require-tenant` 为兼容旧参数）、审计五字段（`DB-DDL-002/015`）、`del_flag char(1) NOT NULL DEFAULT '0'`（`DB-DDL-009`）；表/列注释、`datetime`、`utf8mb4`/InnoDB 等同时检查。`examples/minimal` 与 `examples/all-profiles/backend` 已按严格规范更新为合规样例；`examples/violating` 覆盖 27 条规则；模块自测 58 个用例。
+- **用户硬约束**：单表 CRUD、条件查询、分页、批量、逻辑删除直接使用脚手架 MyBatis-Plus 封装（`BaseMapperPlus`、`IService`/`ServiceImpl`、`LambdaQueryWrapper`/`Wrappers`、`PageQuery`）；复杂/自定义 SQL 与所有手写 SQL 放 Mapper XML。禁止注解/Provider SQL、Java 字符串 SQL、JDBC/SqlSession（`BE-SQL-001`）、Wrapper 原始 SQL 片段（`BE-SQL-002`）、无条件 Wrapper 更新/删除（`BE-SQL-003`）、Mapper XML 内 DDL（`SQL-XML-005`）；`SQL-XML-006` 只要求手写 Mapper 方法在 XML 有语句，继承/覆盖的 `BaseMapperPlus`/`IService` 内置方法不要求 XML。
+- 新业务表八字段：`id bigint NOT NULL` 主键（禁自增、主键必须为 `id`，`DB-DDL-014`）、`tenant_id varchar(20) NOT NULL`（`DB-DDL-011`，默认强制，仅 `--allow-non-tenant` 显式例外且需人工确认；`--require-tenant` 为兼容旧参数）、审计五字段（`DB-DDL-002/015`）、`del_flag char(1) NOT NULL DEFAULT '0'`（`DB-DDL-009`）；表/列注释、`datetime`、`utf8mb4`/InnoDB 等同时检查。`examples/minimal` 与 `examples/all-profiles/backend` 已按严格规范更新为合规样例；`examples/violating` 覆盖 28 条规则；模块自测 62 个用例。
 - 历史表/非 MySQL 方言不强行套新库 DDL 规则：`--db-mode legacy` 跳过 `DB-DDL-*` 设计规则；`auto` 检测到 MySQL `ALTER TABLE` 时推断为 legacy，但仍检查 `script/sql/update/mysql/` 增量新表；Oracle/PostgreSQL/SQL Server 方言文件跳过 DDL 规则并在 `rules_skipped["DB-DIALECT"]` 说明。`--exclude` 可排除历史脚本/生成目录。新增业务表不因历史表豁免。
 - 静态 findings 是待核查线索，不是全部已证实缺陷；不启动应用、不连接数据库、不执行 SQL、不做压测，不替代 `MANUAL-01`～`MANUAL-06` 与人工验收（含租户拦截器实际 SQL、逻辑删除/恢复与唯一键、物理删除白名单、非 MySQL 方言等价性）。
 - 选择 `backend` 且正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `api_latency`（API-3S）与 `delivery`（O01–O10）；预检时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”且 `acceptance_satisfied=false`。
@@ -341,7 +341,7 @@ decision JSON 增加可选对象 `applicability`：
 ## 6. 八模块集成状态
 
 - 已集成八个正式模块：`profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`、`profiles/ui_compare/`、`profiles/flow_verify/`；性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，交付输出契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
-- 每个模块均带 `check.py`、`test_check.py`、`README.md` 与合成正反例，满足本文第 3 节契约；模块自身回归：backend 58、pc 43、miniapp 50、performance 46、api_latency 85、delivery 42、ui_compare 45、flow_verify 50 个用例。
+- 每个模块均带 `check.py`、`test_check.py`、`README.md` 与合成正反例，满足本文第 3 节契约；模块自身回归：backend 62、pc 43、miniapp 50、performance 46、api_latency 85、delivery 42、ui_compare 45、flow_verify 50 个用例。
 - 统一入口回归：`python -m unittest discover -s tests -v` 当前 211 个用例（材料门 61 + profile 入口 76 + `efe_*` 系列 74；以实际运行输出为准）；八 profile 合成示例 [`examples/all-profiles/`](../examples/all-profiles/README.md) 覆盖 backend/pc/miniapp/performance/api_latency/delivery/ui_compare/flow_verify 同时通过、各自违规失败、空目录零覆盖不通过、缺包/缺根失败、performance baseline-only 在正式验收下拒绝、backend 正式验收缺 api_latency 拒绝、缺 delivery 拒绝、delivery 阶段报告/待提交 PR 拒绝；并覆盖“省略 require_acceptance / 删除 delivery 的 perf-only 与 perf+backend 预检不误报验收”及 `--require-acceptance` 防降级正反例。
 - 选中模块缺包、未跑、空扫、失败、不适用、异常或声明与结果矛盾均非零；不得把未跑/缺包写成通过。
 - 仓库自身 CI：[`.github/workflows/fence-ci.yml`](../.github/workflows/fence-ci.yml) 在 `pull_request`、`push`（`main`）与 `workflow_dispatch` 下用 Python 3.12 运行统一测试、八个 profile 各自测试与 `examples/all-profiles` 的 `--require-acceptance` 正式验收正例；权限 `contents: read`，只用公开合成示例，不联网业务/私有数据、不部署。

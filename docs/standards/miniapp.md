@@ -44,6 +44,7 @@
 - `httpRequest<T>(options)` 内部 `try { const res = await http<T>(options); return [null, res] } catch (e) { return [e, {}] }`，返回 `[error, data]` 元组；业务错误在 `httpRequest.ts` 中大多会 reject 并被捕获为 `[e, {}]`，但 HTTP 2xx 业务错误仍受 `http.ts` 上述缺陷影响。调用方必须检查元组第一项并处理错误，不能只解构第二项。
 - 401：`http.ts`/`httpRequest.ts` 在 HTTP 401 或业务码 401 时清理登录态并跳登录（双 token 模式尝试单飞刷新并重放队列）；页面不重复实现 token 刷新，但应保证跳转/重试期间 loading 收尾，避免死循环。
 - 登录/退出：微信登录用 `uni.login` 取 code 后由服务端换取会话；`AppSecret` 只能存服务端，不能进入小程序包。`src/api/login.ts` 的 `logout()` 当前是 `GET /auth/logout`，与 Java 后端 `POST /auth/logout` 不一致，联调前修正为后端真实方法并测试。
+- **Long ID 契约**：后端 `BigNumberSerializer` 将超出 JS 安全整数范围（`±9007199254740991`）的 `Long` 序列化为字符串；小程序模型按实际契约声明 `string | number`，或在请求层统一归一化为 `string`，路由/接口参数原样传递，禁止 `Number(id)` 截断或数字/字符串混比；示例按请求层已归一化为 `string` 的契约书写。
 - 分页字段：后端 `TableDataInfo` 为 `{ rows, total, code, msg }`；按上一节适配后，列表 API 类型应显式声明 `TableDataInfo<INoticeVo>`（或项目归一化后的 `{ rows, total }`），不能假设所有接口都是 `list/records/rows`。`src/http/types.ts` 的 `PageResult` 只是通用兼容类型，以实际后端契约为准。
 - 上传：上传走 `src/utils/uploadFile.ts` 或 `src/api/**` 的封装/请求层，不直接在页面/hooks 调 `uni.uploadFile`；上传需处理大小/类型校验、登录态、进度、失败重试/提示、隐私授权；`useUpload.ts` 的直接调用是原包缺陷，`MINI-REQ-01` 会报出，不得整体豁免 `hooks`。
 - 响应/错误文案：不把堆栈、SQL、连接串、token、AppSecret、个人敏感信息返回或打印；`console.log` 在发布前清理（`MANUAL-09`）。
@@ -142,64 +143,110 @@ definePage({
 });
 
 const loading = ref(false);
+const loadingMore = ref(false);
+const finished = ref(false);
 const loadError = ref('');
 const list = ref<INoticeVo[]>([]);
 const total = ref(0);
 const query = ref<INoticeQuery>({ pageNum: 1, pageSize: 10 });
 const detail = ref<INoticeVo | null>(null);
+const detailLoading = ref(false);
+const detailError = ref('');
+const detailNoticeId = ref('');
 let listSeq = 0;
+let failedReset = true;
 
-async function loadList() {
+async function loadList(reset = true) {
+  if (!reset && (loading.value || loadingMore.value || finished.value)) return;
   const seq = ++listSeq;
-  loading.value = true;
+  const targetPage = reset ? 1 : query.value.pageNum + 1;
+  failedReset = reset;
   loadError.value = '';
+  if (reset) {
+    loading.value = true;
+    loadingMore.value = false;
+  } else {
+    loadingMore.value = true;
+  }
   try {
-    const res = await listNotice(query.value);
+    const res = await listNotice({ ...query.value, pageNum: targetPage });
     if (seq !== listSeq) return;
-    list.value = res.rows ?? [];
+    const rows = res.rows ?? [];
+    list.value = reset ? rows : [...list.value, ...rows];
+    query.value.pageNum = targetPage;
     total.value = res.total ?? 0;
+    finished.value = list.value.length >= total.value;
   } catch {
     if (seq !== listSeq) return;
-    list.value = [];
-    total.value = 0;
-    loadError.value = '公告加载失败，请重试';
+    if (reset) {
+      list.value = [];
+      total.value = 0;
+      finished.value = false;
+    }
+    loadError.value = reset ? '公告加载失败，请重试' : '加载更多失败，请重试';
   } finally {
-    if (seq === listSeq) loading.value = false;
+    if (seq === listSeq) {
+      loading.value = false;
+      loadingMore.value = false;
+    }
+  }
+}
+
+function retryList() {
+  loadList(failedReset);
+}
+
+async function loadDetail(noticeId: string) {
+  detail.value = null;
+  detailError.value = '';
+  detailLoading.value = true;
+  try {
+    detail.value = await getNotice(noticeId);
+  } catch {
+    // 请求层已统一提示；页面保留可重试的错误态，不显示成空成功
+    detailError.value = '详情加载失败，请重试';
+  } finally {
+    detailLoading.value = false;
   }
 }
 
 async function openDetail(noticeId: string) {
-  try {
-    detail.value = await getNotice(noticeId);
-  } catch {
-    detail.value = null;
-    uni.showToast({ title: '详情加载失败', icon: 'none' });
-  }
+  detailNoticeId.value = noticeId;
+  await loadDetail(noticeId);
 }
 
-function onReachBottom() {
-  if (loading.value || list.value.length >= total.value) return;
-  query.value.pageNum += 1;
-  loadList();
+async function retryDetail() {
+  if (!detailNoticeId.value) return;
+  await loadDetail(detailNoticeId.value);
 }
 
-onLoad(loadList);
-onReachBottom(onReachBottom);
+onLoad(() => loadList(true));
+onReachBottom(() => loadList(false));
 </script>
 
 <template>
   <view class="notice-page">
-    <view v-if="loadError" class="notice-error">
+    <view v-if="loadError && list.length === 0" class="notice-error">
       <text>{{ loadError }}</text>
-      <button size="mini" @tap="loadList">重试</button>
+      <button size="mini" @tap="retryList">重试</button>
     </view>
     <view v-else-if="loading && list.length === 0" class="notice-state">加载中...</view>
     <view v-else-if="list.length === 0" class="notice-state">暂无公告</view>
     <view v-for="item in list" :key="item.noticeId" class="notice-item" @tap="openDetail(item.noticeId)">
       <text class="notice-title">{{ item.noticeTitle }}</text>
     </view>
-    <view v-if="loading && list.length > 0" class="notice-state">加载更多...</view>
-    <view v-if="detail" class="notice-detail">
+    <view v-if="loadError && list.length > 0" class="notice-error">
+      <text>{{ loadError }}</text>
+      <button size="mini" @tap="retryList">重试</button>
+    </view>
+    <view v-if="loadingMore" class="notice-state">加载更多...</view>
+    <view v-else-if="finished && list.length > 0" class="notice-state">没有更多了</view>
+    <view v-if="detailLoading" class="notice-state">详情加载中...</view>
+    <view v-else-if="detailError" class="notice-error">
+      <text>{{ detailError }}</text>
+      <button size="mini" @tap="retryDetail">重试</button>
+    </view>
+    <view v-else-if="detail" class="notice-detail">
       <text>{{ detail.noticeTitle }}</text>
       <text>{{ detail.noticeContent }}</text>
     </view>
@@ -209,11 +256,12 @@ onReachBottom(onReachBottom);
 <style scoped>
 .notice-page { padding: 24rpx; }
 .notice-state { padding: 32rpx; text-align: center; color: #666; }
+.notice-error { padding: 16rpx 0; color: #c00; display: flex; align-items: center; gap: 12rpx; }
 .notice-item { padding: 24rpx 0; border-bottom: 1rpx solid #eee; }
 </style>
 ```
 
-> 说明：`onLoad`/`onReachBottom` 由 uni-app 自动引入（`vite.config.ts` 的 AutoImport 配置），模板中直接使用 `detail.noticeContent` 按纯文本展示；若确需富文本，必须经白名单净化后使用 `<rich-text :nodes="safeNodes">`，不能直接渲染未净化 HTML。页面生命周期按 `onLoad/onShow/onReady/onHide/onUnload` 管理，离开页面/卸载时清理定时器与事件监听。
+> 说明：`onLoad`/`onReachBottom` 由 uni-app 自动引入（`vite.config.ts` 的 AutoImport 配置），示例按纯文本展示 `detail.noticeContent`；若确需富文本，必须经白名单净化后使用 `<rich-text :nodes="safeNodes">`，不能直接渲染未净化 HTML。分页加载保留已加载列表：加载更多失败不重置页码、不清空已有数据，重试只重发失败的那一页；首次加载失败才显示整页错误态。页面生命周期按 `onLoad/onShow/onReady/onHide/onUnload` 管理，离开页面/卸载时清理定时器与事件监听。
 
 **反例：**
 
@@ -245,7 +293,148 @@ const url = 'http://api.example.com';
 <view v-html="rawHtml"></view>
 ```
 
-## 3. 状态、错误、登录与数据契约
+## 3. 代码质量：正确性、可维护性、可测试性、日志与可观测性
+
+静态门禁、构建和页面截图只能覆盖一部分事实；小程序还要面对业务码 resolve、网络弱网、页面栈、登录态刷新、分包与真机差异。以下规则与第 2、4、5、6、7 节共同执行，评审和验收逐项核对。
+
+### 3.1 正确性与数据契约
+
+- **请求结果必须显式判定成功**：原包 `http.ts` 在业务码失败时仍可能 resolve，新代码必须在请求层修正（非成功业务码 reject 或返回明确结果对象），或调用处显式校验业务码；不得凭 `await` 未抛错就更新数据/提示成功/跳转。`httpRequest` 返回 `[err, data]` 元组，必须检查 `err`；列表响应先由请求层适配 `TableDataInfo` 顶层 `rows/total`，再供页面读取。
+- **调用签名与链路一致**：`http.get(url, query?, ...)` 第一参是 URL 字符串，不是 `{ url }` 对象；不重复拼 baseUrl、不重复加 token、不绕过拦截器；上传走封装；登录/退出按后端真实方法（本包 Java 后端 logout 为 `POST /auth/logout`）。
+- **分页与竞态**：触底加载前检查 `loading/loadingMore/finished`，失败不清空已加载列表、不提前递增页码；重试只重发失败那一页；筛选/刷新用请求序号丢弃旧响应；`finally` 只关闭当前请求的 loading。
+- **四态与写操作**：空态、加载态、错误态、401 态必须可见且可重试；详情/表单/上传失败保留输入并显示错误，不显示成空成功；提交防重，成功后才关闭/刷新/跳转；页面/组件卸载清理定时器、监听与未完成副作用。
+- **Long ID 与空值**：模型按实际契约声明 `string | number`（或请求层归一化为 `string`），禁止 `Number(id)` 截断、数字/字符串混比；用 `??` 处理 `0`/空串/空数组，不把 `total=0` 或 `status='0'` 误判为无值；日期/金额按后端格式与精度展示。
+- **正例（提交与 `httpRequest` 元组处理）：**
+
+```ts
+async function submitNotice() {
+  if (submitting.value) return;
+  submitting.value = true;
+  try {
+    await addNotice(form.value);
+    uni.showToast({ title: '提交成功', icon: 'success' });
+    await loadList(true);
+  } catch {
+    // 请求层已统一提示；保留用户输入，不跳转、不提示成功
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function fetchDetail(noticeId: string) {
+  const [err, data] = await httpRequest<INoticeVo>({
+    url: `/system/notice/${noticeId}`,
+    method: 'GET',
+  });
+  if (err) throw err;
+  return data;
+}
+```
+
+- **反例：**
+
+```ts
+// 反例 1：业务失败仍 resolve，误判成功
+const data = await listNotice(query);
+if (data) {
+  list.value = data.rows;
+}
+// 反例 2：未适配 TableDataInfo / 用错 http.get 签名
+const rows = (await http.get<any>('/system/notice/list', query)).rows;
+http.get<INoticeVo>({ url: '/system/notice/1' });
+// 反例 3：大整数 ID 转 Number、空值用 || 兜底
+const id = Number(row.noticeId);
+const total = res.total || 10;
+// 反例 4：加载更多失败清空列表、页码提前自增导致跳页/重复请求
+query.value.pageNum += 1;
+await loadList();
+```
+
+**验收方式：** 与真实/模拟后端逐项验证：列表 `rows/total`（含空列表、`total=0`、最后一页）、详情/写操作业务码失败、401/403/超时/断网、`httpRequest` 元组错误；大整数 ID 原样传递；触底加载失败后重试不跳页、不丢已加载数据；快速刷新只接受最新结果；表单提交中不可重复点击、失败保留输入；退出登录使用 POST；上传失败可重试/提示。
+
+### 3.2 可维护性
+
+- **单一请求链路与单一真相源**：项目选定 `http.ts` 或 `httpRequest.ts`（或既有 alova/vue-query）之一作为业务链路，不在同一页面混用；API 函数集中 `src/api/**`，类型放 `src/api/types/**` 或同模块模型；token/刷新/退出逻辑只在 store/请求层，不在页面重复实现。
+- **页面/组件边界**：页面负责交互与展示，复杂逻辑抽到 `src/hooks/**` 或同目录 composable；公共组件放 `src/components/**`，props/emits 明确；全局状态只放跨页面共享的登录/token/用户/tabbar 等，不把页面弹窗/临时列表塞进全局 store。
+- **生成文件与配置**：`pages.json`/`manifest.json` 由 `pages.config.ts`/`manifest.config.ts`/`src/tabbar/config.ts`/`definePage` 生成，改源配置后按授权构建生成，不手改生成文件作为长期方案；环境变量经 `env/` 与 `import.meta.env` 注入，不硬编码域名/appid/密钥；包管理统一 pnpm，锁文件单写端。
+- **代码卫生与最小改动**：禁止死代码、未使用页面/组件/资源、注释掉的旧逻辑、隐藏调试入口、生产 `console.log`；不复制原包缺陷（`useUpload.ts` 直连上传、`logout` GET、业务错误 resolve）；新增依赖评审体积/许可/漏洞；改动范围与需求一致，不顺手重构无关模块。
+- **正例：** 领域 API + 类型模型集中维护；列表加载/分页逻辑抽成可测试组合式函数；页面通过 `definePage` 声明标题；生成配置可复现。
+- **反例：** 页面直接 `uni.request`/`uni.uploadFile`；同一页面同时用 `http.ts` 与 `httpRequest.ts`；多个页面各写一套 token 刷新；手改 `src/pages.json` 绕过 `pages.config.ts`；把页面弹窗状态放进 Pinia；保留调试按钮和 `console.log`。
+
+**验收方式：** 代码评审检查分层、命名、类型、重复逻辑、生成文件来源与死代码；`pnpm type-check`、`pnpm lint`、`pnpm build:mp`（获准并审计依赖后）通过；生成文件与源配置一致；锁文件无冲突；改动范围可控。
+
+### 3.3 可测试性
+
+- **让逻辑可测**：请求适配/业务码归一化、分页状态、ID 比较、表单校验、错误映射抽成纯函数或组合式函数；页面通过 mock API/请求层测试行为，不依赖真实后端；组件测试关注用户可见行为，不断言私有实现。
+- **工具现状与补齐**：原包没有默认单测脚本，`uni-automator` 等能力也未预配置；**不得把“未运行/无测试脚本”写成测试通过**。如项目批准引入测试，采用项目既定或与 uni-app/Vue 3 匹配的方案（纯函数/组合式函数用 Vitest + Vue Test Utils，页面/真机行为按需用 uni-automator/miniprogram-simulate；请求 mock 可用 MSW 或 mock 请求层），提供真实脚本、用例数与失败输出。
+- **必测矩阵**：业务码成功/失败、`TableDataInfo` 适配、`httpRequest` 元组、401 刷新/重试、logout POST；列表竞态/触底加载/失败重试/空态/无更多；详情错误重试；表单校验/提交防重/失败保留输入；上传失败/取消/超限；token 存储与过期；路由/分包/隐私配置；大整数 ID/空值；模拟数据可见标识。
+- **测试数据与隔离**：合成/脱敏 fixture，不写真实账号、token、appid 私密值、内网地址、个人敏感信息；不连接生产接口/生产存储；测试输出脱敏；不跳过/不弱化既有测试换通过。
+- **正例（引入 Vitest 后示例）：**
+
+```ts
+// src/utils/page.ts：请求层/页面共用的分页归一化，空值不伪造数据
+export interface PageData<T> {
+  rows: T[];
+  total: number;
+}
+
+export function normalizePage<T>(res: Partial<PageData<T>>): PageData<T> {
+  return {
+    rows: Array.isArray(res.rows) ? res.rows : [],
+    total: Number.isFinite(res.total) ? Number(res.total) : 0,
+  };
+}
+```
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { normalizePage } from '@/utils/page';
+
+describe('normalizePage', () => {
+  it('保留空列表与 0 总数，不伪造数据', () => {
+    expect(normalizePage({ rows: [], total: 0 })).toEqual({ rows: [], total: 0 });
+    expect(normalizePage({})).toEqual({ rows: [], total: 0 });
+  });
+});
+```
+
+- **反例：** 只写快照或“页面能打开”；测试依赖真实账号/真实后端；用 `it.skip` 掩盖失败；为通过测试把业务错误改回“resolve 即成功”；没有测试脚本却写“测试通过”。
+
+**验收方式：** 运行真实测试脚本并保留输出（若尚未引入，明确记录未覆盖项与人工/真机验收证据，不能写“测试通过”）；行为测试覆盖上述矩阵；测试数据合成/脱敏且可重复运行；类型检查/lint/构建仍必须通过。
+
+### 3.4 日志、异常与可观测性
+
+- **错误处理分层**：请求层统一处理业务码/HTTP 错误、401 刷新/重登、用户提示；页面/组合式函数负责本页错误态/重试/保留输入，不重复弹全局错误；禁止空 `catch`、禁止失败提示成功、禁止把堆栈/SQL/连接串/token/AppSecret/个人敏感信息输出到页面、日志或错误上报。
+- **日志与发布清理**：生产代码不保留 `console.log` 调试输出；不打印完整请求/响应、token、用户信息、文件路径/内容；确需诊断时只记录脱敏动作、页面路由、错误码、请求 ID 等上下文。
+- **全局错误与兜底**：项目启用监控时，在 App 全局错误钩子/请求层统一上报未捕获错误、Promise 拒绝与关键接口失败，并先脱敏；页面级错误提供重试入口；登录失效避免死循环刷新/跳转。
+- **性能与可观测性**：启动耗时、首屏渲染、长列表/图片、包体与分包体积按微信开发者工具/真机实测记录；关键操作/接口失败可通过脱敏日志或项目监控定位；不把 `console.time` 或假数据留在生产当监控。
+- **正例：**
+
+```ts
+// App.vue 全局错误钩子（项目启用上报时）：只上报脱敏上下文
+function onAppError(message: string) {
+  const page = getCurrentPages().at(-1);
+  reportClientError({
+    route: page?.route ?? 'unknown',
+    message: message.slice(0, 200),
+  });
+}
+```
+
+- **反例：** `console.log(res)`/`console.error(token)`；`catch {}`；接口失败仍 `uni.showToast({ title: '成功' })`；把完整文件路径/用户资料/响应体上报监控；登录 401 反复刷新形成死循环。
+
+**验收方式：** 对业务码失败、401、403、500、超时、断网、上传失败逐项验证：页面状态可区分、提示可读、可重试、无假成功；控制台/日志/上报无 token/敏感数据；全局错误钩子/监控按项目方案验证；启动、渲染、包体证据来自开发者工具/真机而非静态门禁。
+
+### 3.5 质量验收清单（小程序提交前）
+
+- [ ] 分层与契约：页面不直接请求/上传；单一请求链路；API 类型与后端一致；业务码失败不 resolve 成功；`TableDataInfo` 适配；`httpRequest` 元组检查；logout 用 POST。
+- [ ] 正确性：四态/分页/竞态/失败重试/详情错误/提交防重/失败保留输入/上传失败处理正确；大整数 ID 不截断；空值/0 语义正确；生命周期清理完整。
+- [ ] 可维护性：无死代码/调试输出/重复逻辑；生成文件来自源配置；环境变量注入无硬编码密钥；pnpm 锁文件单写端；改动范围可控。
+- [ ] 可测试性：测试脚本真实有效（无脚本不得写通过），行为测试覆盖契约/分页/错误/表单/上传/登录；测试数据合成脱敏；`pnpm type-check`/`pnpm lint`/`pnpm build:mp` 通过。
+- [ ] 日志与可观测性：错误分层处理、无敏感日志/上报；全局错误与重试兜底可验证；启动/渲染/包体有开发者工具/真机证据。
+- [ ] 平台与证据：第 5/6/7 节分包/隐私/安全/性能/UI/真机验收齐全，证据脱敏且对应当前构建/head；并行协作按独立工作区/输出/登录态/证据执行。
+
+## 4. 状态、错误、登录与数据契约
 
 - **四态区分**：空态（无匹配/无数据）、加载态（首次加载/加载更多/提交中）、错误态（网络失败/超时/接口错误，带重试）、401 未登录/会话过期（由请求层统一跳转或提示）；四态都必须可见，不能把失败/超时显示成空成功。
 - **禁止假成功/内存假数据**：不得用前端内存 Mock 成功冒充真实结果；模拟数据、模拟登录、模拟支付/定位等必须 UI 可见标识（如“模拟数据，非真实对接”），且默认模拟状态可识别；接口失败保留错误态和重试入口。
@@ -257,7 +446,7 @@ const url = 'http://api.example.com';
 - **上传/下载**：上传走封装（`src/api/**` 或 `src/utils/uploadFile.ts`），处理大小/类型/隐私授权/进度/失败；下载/预览文件校验类型与来源，不打开不可信链接；`uni.uploadFile` 不得在页面/hooks 直接调用。
 - **分页**：按后端真实字段映射 `pageNum/pageSize` 或 `page/pageSize` 与 `rows/total`（或项目契约），滚动加载/触底加载要防重复请求、处理无更多数据、失败可重试；列表项 `:key` 用业务 ID。
 
-## 4. 页面、分包、配置与 UI 交互
+## 5. 页面、分包、配置与 UI 交互
 
 ### 4.1 路由与分包（硬规则）
 
@@ -287,7 +476,7 @@ const url = 'http://api.example.com';
 - **交互与输入（INT）**：初始焦点/默认按钮/Tab 顺序/Enter/Esc、点击/长按/双击/右键（PC 微信）、拖动、未保存提示、关闭重开按基线；输入方式分别测试原生键盘逐键、粘贴、程序填值、扫码枪（模拟需标记）；`fill()` 成功不等于覆盖键盘事件链；同一页面依赖动作串行，不同页面仅在数据/身份隔离后并行；页面生命周期切换/前后台切换不丢状态或重复提交。
 - **截图与证据（SHOT）**：每张对比卡同一页面/同一状态/同一弹窗/同一浮层的基线截图与实现截图并排；不得用主界面代替目标页、空页/其他页/异常弹窗代替目标状态；未取证标“未取证”并写补采负责人，**不得判一致/通过**；正常业务流画面，旧端异常弹窗/崩溃不当作对比卡；布局卡附实测数据；截图脱敏（敏感字段模糊/遮盖，不含真实姓名、证件/条码等敏感明文、测试凭据、内网地址）；命名与路径可追溯（`shots/<case_id>-<state>-<viewport>-<baseline|new>.png` 等，具体按项目证据约定）；失败保留原始断言错误，不用旧截图/其他 head 截图冒充最新证据。
 
-## 5. 安全、隐私与合规
+## 6. 安全、隐私与合规
 
 | 主题 | 硬规则 | 核验方式 |
 | --- | --- | --- |
@@ -300,7 +489,7 @@ const url = 'http://api.example.com';
 | 数据与日志 | 不把堆栈、SQL、连接串、token、AppSecret、个人敏感信息输出到页面/日志/错误上报；测试/截图/报告脱敏；模拟数据标识可见 | `MANUAL-07/09`、人工扫描与证据抽查 |
 | 发布配置 | `project.config.json` 的 `urlCheck=false` 仅开发；发布前核对合法域名、隐私协议、版本号、appid；不提交私有配置/环境敏感值 | `MANUAL-03/10`；发布前检查清单 |
 
-## 6. 性能与测试验收
+## 7. 性能与测试验收
 
 **静态门禁（默认 18 条 + `--dist` 时 19 条；含人工项 `MANUAL-01..11`）：**
 
@@ -352,7 +541,7 @@ pnpm lint            # eslint
 | --- | --- |
 | 生成文件缺失、路由/页面文件/tabBar/preloadRule/分包 root/usingComponents/图标、appid 为空、位置隐私声明/用途/后台定位、DOM/BOM、`eval/new Function`、页面/hooks 直接网络请求、明文 HTTP、密钥字面量、源码资源/内联 base64/构建产物包体、`v-for` key | 登录/授权/刷新/退出、请求封装与业务码处理、`httpRequest` 元组、真实接口联调、错误/空/加载/401 状态、表单校验/防重、上传/下载、页面栈/导航、隐私指引与同意时机、真机基础库差异、富文本净化、越权/脱敏、启动/渲染性能、包体总包与微信开发者工具分析、UI 交互/响应式/截图证据、代码卫生/console 清理、发布设置 |
 
-## 7. 来源与取舍说明
+## 8. 来源与取舍说明
 
 - **本地包事实（已只读核对 `unibest-main-master-1226a2559eac13bb7744a59d39f28abdbec4821b`）**：`package.json` 版本/脚本/pnpm/Node；`pages.config.ts`（`globalStyle.usingComponents`、easycom、tabBar）、`manifest.config.ts`（`mp-weixin` appid/urlCheck/optimization/usingComponents）、`vite.config.ts`（UniManifest/UniPages `subPackages: ['src/pages-sub']`）；`src/pages/index/index.vue` 与 `src/pages-sub/me/me.vue`；`src/http/http.ts`/`httpRequest.ts`/`interceptor.ts`/`types.ts`/`tools/enum.ts`；`src/api/foo.ts`/`login.ts`；`src/store/token.ts`、`src/router/interceptor.ts`、`src/tabbar/config.ts`、`src/hooks/useUpload.ts`、`src/utils/uploadFile.ts`、`.trae/rules/project_rules.md`；原包缺少生成后的 `src/pages.json`/`src/manifest.json`。以上只作事实/兼容依据，原包缺陷不复制。
 - **上一版规范吸收**：原链接工作区 v1.0.2 `03-UI交互规范.md` 的 LAYOUT-01..06、DIALOG-01..06、STATE-01..05、RESP-01..06、INT-01..04、SHOT-01..07（1:1 布局/焦点/状态/响应式/截图脱敏/最新 head 证据；小程序按移动端/PC 微信适配）；`02-代码规范.md` 的 NO-01..08（无死代码、不吞异常/不伪造成功、单一真相源、敏感信息、最小改动）、TEST-01..06（行为测试、必测项、隔离、不弱化、脱敏）、HC-01..14 中可迁移的构建/敏感扫描/模拟标识/报告脱敏要求；`01-全局约束与通用约束.md` 的写集/回读/不伪造成功/最小改动/证据分层。旧项目模块目录、入口组件、旧库/CS 对照对象、个人敏感字段与私有路径不照搬；旧规范中浏览器专用视口/快捷键在纯小程序场景按第 4.3 节适配并注明人工项。

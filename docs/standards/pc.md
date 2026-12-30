@@ -16,7 +16,7 @@
 
 - **新业务页面/组件/API**：全部执行本文硬规则；不允许“旧页面也这样”作为豁免。
 - **存量页面**：原包已有页面（如 `src/pages/system/notice/index.vue`）只作为目录/组件/接口写法参考；其中直接 `v-html` 展示后端富文本、详情加载失败未关闭 loading、未做请求竞态保护等问题，新代码必须修正，不能复制。
-- **有旧端/设计基线对照的项目**：按第 5 节 UI 交互规范做 1:1 布局/焦点/状态/响应式与同状态截图对比；**无旧端的新项目**：保留同样的状态区分、弹窗焦点、响应式、脱敏与证据要求，对照设计稿/验收基线执行，不凭空伪造“旧端截图”。
+- **有旧端/设计基线对照的项目**：按第 6 节 UI 交互规范做 1:1 布局/焦点/状态/响应式与同状态截图对比；**无旧端的新项目**：保留同样的状态区分、弹窗焦点、响应式、脱敏与证据要求，对照设计稿/验收基线执行，不凭空伪造“旧端截图”。
 - **不同 UI 库/目录**：`profiles/pc/check.py` 的 14 条规则不绑定具体组件库，Element Plus/Ant Design Vue 等也可用；但本文路径、请求层与示例以本包 TDesign 为准，换库时保持同等契约并单独评审。
 
 ## 1. 脚手架真实结构与契约
@@ -173,32 +173,38 @@ const rows: any[] = (response as any).data.rows;
       :header="dialogTitle"
       destroy-on-close
       :close-on-overlay-click="false"
-      :confirm-btn="{ loading: submitting }"
+      :confirm-btn="{ loading: submitting || editLoading, disabled: editLoading }"
       @confirm="noticeRef?.submit()"
     >
-      <t-form
-        ref="noticeRef"
-        :data="form"
-        :rules="rules"
-        label-align="right"
-        @submit="submitForm"
-      >
-        <t-form-item label="公告标题" name="noticeTitle">
-          <t-input v-model="form.noticeTitle" placeholder="请输入公告标题" />
-        </t-form-item>
-        <t-form-item label="公告类型" name="noticeType">
-          <t-select v-model="form.noticeType" placeholder="请选择公告类型">
-            <t-option v-for="dict in sys_notice_type" :key="dict.value" :label="dict.label" :value="dict.value" />
-          </t-select>
-        </t-form-item>
-      </t-form>
+      <t-loading :loading="editLoading" size="small">
+        <t-form
+          ref="noticeRef"
+          :data="form"
+          :rules="rules"
+          label-align="right"
+          @submit="submitForm"
+        >
+          <t-form-item label="公告标题" name="noticeTitle">
+            <t-input v-model="form.noticeTitle" placeholder="请输入公告标题" />
+          </t-form-item>
+          <t-form-item label="公告类型" name="noticeType">
+            <t-select v-model="form.noticeType" placeholder="请选择公告类型">
+              <t-option v-for="dict in sys_notice_type" :key="dict.value" :label="dict.label" :value="dict.value" />
+            </t-select>
+          </t-form-item>
+        </t-form>
+      </t-loading>
     </t-dialog>
 
     <t-dialog v-model:visible="openView" header="公告详情" :footer="false">
       <t-loading :loading="detailLoading" size="small">
-        <div v-if="detail" class="detail-grid">
+        <div v-if="detailError" class="load-error">
+          <t-alert theme="error" :message="detailError" />
+          <t-link theme="primary" @click="retryDetail">重试</t-link>
+        </div>
+        <div v-else-if="detail" class="detail-grid">
           <div>公告标题：{{ detail.noticeTitle }}</div>
-          <!-- 富文本必须经白名单净化后渲染；这里按纯文本插值展示，禁止直接 v-html 后端原文 -->
+          <!-- 纯文本插值展示；若确需富文本，必须经白名单净化后再渲染，禁止直接 v-html 后端原文 -->
           <div>公告内容：{{ detail.noticeContent }}</div>
         </div>
       </t-loading>
@@ -276,8 +282,11 @@ const columns: PrimaryTableCol<SysNoticeVo>[] = [
 
 const open = ref(false);
 const openView = ref(false);
+const editLoading = ref(false);
 const detailLoading = ref(false);
 const detail = ref<SysNoticeVo | null>(null);
+const detailError = ref('');
+const detailNoticeId = ref<string | number>();
 const submitting = ref(false);
 const dialogTitle = ref('新增公告');
 const noticeRef = ref<FormInstanceFunctions>();
@@ -304,27 +313,43 @@ async function openEdit(row: SysNoticeVo) {
   resetForm();
   dialogTitle.value = '修改公告';
   open.value = true;
+  editLoading.value = true;
   try {
     const response = await getNotice(row.noticeId);
     form.value = response.data;
   } catch {
+    // 请求层已统一提示；详情未取到时不展示空表单，避免误提交覆盖
     open.value = false;
+  } finally {
+    editLoading.value = false;
+  }
+}
+
+async function loadDetail(noticeId: string | number) {
+  detail.value = null;
+  detailError.value = '';
+  detailLoading.value = true;
+  try {
+    const response = await getNotice(noticeId);
+    detail.value = response.data;
+  } catch {
+    // 请求层已统一提示；页面保留可重试的错误态，不显示成空成功
+    detailError.value = '公告详情加载失败，请重试';
+  } finally {
+    detailLoading.value = false;
   }
 }
 
 async function openDetail(row: SysNoticeVo) {
   if (!row.noticeId) return;
-  detail.value = null;
+  detailNoticeId.value = row.noticeId;
   openView.value = true;
-  detailLoading.value = true;
-  try {
-    const response = await getNotice(row.noticeId);
-    detail.value = response.data;
-  } catch {
-    detail.value = null;
-  } finally {
-    detailLoading.value = false;
-  }
+  await loadDetail(row.noticeId);
+}
+
+async function retryDetail() {
+  if (detailNoticeId.value == null) return;
+  await loadDetail(detailNoticeId.value);
 }
 
 async function submitForm({ validateResult, firstError }: SubmitContext) {
@@ -343,6 +368,8 @@ async function submitForm({ validateResult, firstError }: SubmitContext) {
     }
     open.value = false;
     await getList();
+  } catch {
+    // 请求层已统一提示；保留用户输入，弹窗不关闭，不提示成功
   } finally {
     submitting.value = false;
   }
@@ -351,12 +378,16 @@ async function submitForm({ validateResult, firstError }: SubmitContext) {
 async function handleDelete(row: SysNoticeVo) {
   if (!row.noticeId) return;
   proxy.$modal.confirm(`是否确认删除公告“${row.noticeTitle ?? ''}”？`, async () => {
-    await delNotice(row.noticeId!);
-    proxy.$modal.msgSuccess('删除成功');
-    if (noticeList.value.length === 1 && (queryParams.value.pageNum ?? 1) > 1) {
-      queryParams.value.pageNum = (queryParams.value.pageNum ?? 1) - 1;
+    try {
+      await delNotice(row.noticeId!);
+      proxy.$modal.msgSuccess('删除成功');
+      if (noticeList.value.length === 1 && (queryParams.value.pageNum ?? 1) > 1) {
+        queryParams.value.pageNum = (queryParams.value.pageNum ?? 1) - 1;
+      }
+      await getList();
+    } catch {
+      // 请求层已统一提示；失败时不刷新、不提示成功
     }
-    await getList();
   });
 }
 
@@ -378,7 +409,7 @@ onMounted(getList);
 </style>
 ```
 
-> 示例里的 `detail.safeContent` 是占位约定：若公告内容确需富文本，应由服务端/可信净化函数生成安全 HTML 后再渲染；没有净化链路时只按纯文本插值展示，不能直接 `v-html="detail.noticeContent"`。原包 `src/pages/system/notice/index.vue` 直接 `v-html` 展示后端内容，新代码不要照抄。
+> 示例里的 `detail.noticeContent` 按纯文本插值展示；若公告内容确需富文本，应使用经服务端/可信白名单净化函数生成的 `safeContent`（占位命名）并仅对净化结果使用 `v-html`，同时补充 XSS/净化用例；没有净化链路时禁止直接 `v-html="detail.noticeContent"`。原包 `src/pages/system/notice/index.vue` 直接 `v-html` 展示后端内容，新代码不要照抄。
 
 **反例：**
 
@@ -405,7 +436,158 @@ eval(data.script);
 document.getElementById('box')!.innerHTML = data.html;
 ```
 
-## 4. 交互状态、请求与权限验收规则
+## 4. 代码质量：正确性、可维护性、可测试性、日志与可观测性
+
+静态门禁、构建成功和截图只能证明一部分事实；交付质量还要看行为是否正确、代码是否可维护、逻辑是否可测、出错是否可定位。以下规则与第 2/3/5/6/7/8 节共同执行，评审与验收时逐项核对。
+
+### 4.1 正确性与边界
+
+- **响应契约精确**：列表读 `TableDataInfo` 顶层 `rows/total`，详情/写操作读 `R.data`；只在请求层做一次解包/适配，页面不猜多层结构，不用 `any` 绕过类型。新增/修改提交按 Form 白名单，不提交 `tenantId/createBy/updateBy/delFlag` 等服务端字段。
+- **Long ID 不丢精度**：后端超出 JS 安全整数范围的 `Long` 会序列化为字符串；模型声明 `string | number`（或按项目统一 `string`），比较用字符串/统一辅助函数，路由与接口参数原样传递，禁止 `Number(id)` 截断、禁止用 `==` 混比数字与字符串。
+- **空值/0/false 语义**：用 `??` 而不是 `||` 兜底（`total=0`、`status='0'`、`selected=false` 都是有效值）；日期/金额/枚举按后端精度与字典展示，不擅自四舍五入或统一转空串。
+- **异步状态不撒谎**：请求开始置 loading/清错，成功才更新数据/关闭弹窗/提示成功；失败保留输入并进入可重试错误态；`finally` 只关闭当前请求的 loading；快速筛选/分页用请求序号或取消，旧响应不得覆盖新结果；写操作失败不得提示成功或关闭弹窗。
+- **表单与权限**：本地 `rules` 与服务端校验一致但不替代服务端；编辑先取详情再回填，取不到详情不打开空表单；删除/提交防重复点击；按钮权限与后端 `@SaCheckPermission` 逐字一致，隐藏按钮不替代越权测试。
+- **正例（类型与安全比较）**：
+
+```ts
+// src/api/system/model/noticeModel.ts
+import type { BasePageQuery } from '@/api/model/resultModel';
+
+export type NoticeId = string | number;
+
+export interface SysNoticeQuery extends BasePageQuery {
+  noticeTitle?: string;
+  noticeType?: string;
+  status?: string;
+}
+
+export interface SysNoticeForm {
+  noticeId?: NoticeId;
+  noticeTitle: string;
+  noticeType: string;
+  status?: string;
+}
+
+export interface SysNoticeVo {
+  noticeId: NoticeId;
+  noticeTitle: string;
+  noticeType: string;
+  status: string;
+  noticeContent?: string;
+  createTime?: string;
+}
+```
+
+```ts
+// src/utils/id.ts：Long ID 安全比较/归一化，不把大整数转成 Number
+export type EntityId = string | number;
+
+export function idEquals(a: EntityId | null | undefined, b: EntityId | null | undefined): boolean {
+  return a != null && b != null && String(a) === String(b);
+}
+
+export function idParam(value: EntityId | null | undefined): string | undefined {
+  return value == null || value === '' ? undefined : String(value);
+}
+```
+
+- **反例**：
+
+```ts
+// 反例 1：多解一层/用 any 掩盖契约错误
+const rows = (response as any).data.rows;
+// 反例 2：大整数 ID 转 Number 丢精度；total=0 被 || 兜底成错误值
+const id = Number(row.noticeId);
+const total = response.total || 10;
+// 反例 3：吞异常假成功、失败仍关闭弹窗
+try {
+  await addNotice(form.value);
+  open.value = false;
+} catch {
+  open.value = false;
+  proxy.$modal.msgSuccess('新增成功');
+}
+// 反例 4：旧请求的 finally 关闭了新请求的 loading
+loading.value = true;
+const res = await listNotice(query);
+list.value = res.rows;
+loading.value = false;
+```
+
+**验收方式：** `yarn build:type` 通过；用真实/模拟响应核对列表（`rows/total`，含空列表、`total=0`、最后一页）、详情（`R.data`）、大整数 ID 原样传递与比较；断网/超时/401/500/业务错误时不出现假成功、不残留无限 loading；快速切换筛选只显示最新结果；编辑取详情失败不打开空表单；提交失败保留输入。
+
+### 4.2 可维护性
+
+- **单一职责与单一真相源**：API 函数、类型模型、权限码、字典、状态映射各有一处来源；页面专属逻辑留页面/同目录 composable，跨页面复用才进 `src/hooks`、`src/components`、`src/store`；不把页面临时状态塞进全局 store。
+- **命名与结构**：组件/文件/函数名表达业务含义；组件 props/emits 类型明确、事件名稳定；页面过大时按查询/表单/详情/权限拆子组件或组合式函数；遵循现有 ESLint/Prettier/Stylelint 配置，不另起风格。
+- **最小改动与代码卫生**：禁止死代码、注释掉的旧逻辑、未使用变量/组件/样式、隐藏调试入口、重复请求封装；不复制旧页面缺陷；新增依赖先评审体积/许可/漏洞并单写锁文件；不硬编码环境地址/账号/模拟成功；配置走环境变量并脱敏。
+- **正例：** 查询状态/请求竞态抽成可复用组合式函数（如 `useLatestRequest`），页面只绑定状态与事件；API 类型与后端 BO/VO 对齐并在模型文件集中维护；权限码与菜单/后端一致。
+- **反例：** 单文件同时塞列表、表单、弹窗、字典转换、直接请求；同一状态码在三个页面各写一份中文映射；为“复用”把页面弹窗状态提升到全局 store；保留注释掉的旧接口和 `console.log`。
+
+**验收方式：** 代码评审检查职责、命名、类型、重复逻辑与死代码；`yarn lint`（`--max-warnings 0`）、`yarn build:type`、`yarn build` 通过；变更范围与需求一致，无无关重构/依赖/配置漂移；新增公共逻辑有明确复用方和测试/验收。
+
+### 4.3 可测试性
+
+- **让逻辑可测**：把纯转换、ID 比较、错误归一化、权限判断、状态组合抽成纯函数或组合式函数；API 调用通过模块 mock/依赖注入隔离；组件测试关注用户可见行为（输入/点击/请求/展示/跳转），不断言内部私有实现。
+- **工具现状与补齐**：本包 `yarn test`/`yarn test:coverage` 只是占位 echo，**不得记为测试通过**；如项目批准引入测试框架，优先与 Vite/Vue 3 匹配的 Vitest + Vue Test Utils + MSW（或项目既定标准），提供真实脚本、用例数与失败输出；不跳过/不弱化既有测试来换通过。
+- **必测矩阵**：响应契约（`TableDataInfo` 顶层字段、`R.data`、空/0/大整数 ID）；列表竞态与 loading/错误态；分页/筛选/重置；表单校验、提交防重、失败保留输入；删除末页回退；权限指令与越权后端拒绝；401/会话过期；富文本净化（若启用）；模拟数据可见标识。
+- **测试数据**：使用合成/脱敏 fixture，不写真实账号、token、内网地址、个人敏感信息；测试输出与快照脱敏；不把真实接口返回原样提交到仓库。
+- **正例（引入 Vitest 后示例）：**
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { idEquals, idParam } from '@/utils/id';
+
+describe('id helpers', () => {
+  it('按字符串比较大整数 ID，不丢精度', () => {
+    expect(idEquals(9007199254740993, '9007199254740993')).toBe(true);
+    expect(idParam(9007199254740993)).toBe('9007199254740993');
+  });
+
+  it('空值返回 undefined，不伪造 ID', () => {
+    expect(idParam(null)).toBeUndefined();
+    expect(idParam('')).toBeUndefined();
+  });
+});
+```
+
+- **反例：** 只写快照测试/只测“组件能挂载”；测试依赖真实后端和真实账号；断言私有变量；用 `it.skip` 掩盖失败；为了过测把业务错误改回“resolve 即成功”。
+
+**验收方式：** 运行真实测试脚本并保留通过/失败输出（若尚未引入测试框架，明确记录未覆盖项与人工验收证据，不能写“测试通过”）；行为测试覆盖上述矩阵；测试数据脱敏且可在干净环境重复运行。
+
+### 4.4 日志、异常与可观测性
+
+- **错误处理分层**：请求层统一做业务码/HTTP 错误映射、401 重登与用户提示；页面只负责本页错误态/重试/保留输入，不重复弹全局错误；禁止空 `catch`、禁止把失败显示成空成功、禁止把堆栈/SQL/连接串/token 显示到页面或控制台。
+- **日志脱敏**：不打印 token、完整请求/响应体、密码、证件/联系方式等个人敏感信息；调试日志发布前清理；确需记录诊断信息时只记动作、路由、错误码、请求 ID 等脱敏上下文。
+- **错误上报与兜底**：项目启用前端监控时，通过 `app.config.errorHandler`、`router.onError` 等统一上报未捕获错误与路由/分包加载失败，并在上报前脱敏；提供路由级错误页/重试；不要静默吞掉 Promise 拒绝。
+- **性能可观测性**：按项目方案记录 Web Vitals/首屏与关键操作耗时；构建产物与 chunk 体积可核对；不靠 `console.time` 留在生产代码里当监控。
+- **正例：**
+
+```ts
+// main.ts（项目启用错误上报时）：统一上报脱敏上下文，不打印响应体/token
+app.config.errorHandler = (err, _instance, info) => {
+  reportClientError({
+    info,
+    route: router.currentRoute.value.fullPath,
+    message: err instanceof Error ? err.message : 'unknown',
+  });
+};
+```
+
+- **反例：** `console.log(token, response)`；`catch (e) {}`；`proxy.$modal.msgError(error.stack)`；把异常详情直接写进 `localStorage`/URL；请求失败后只弹 toast 却继续关闭弹窗/跳转成功页。
+
+**验收方式：** 对 401/403/500/超时/断网/业务错误逐项验证：页面状态可区分、只提示一次、可重试、无假成功；控制台/网络日志无 token/敏感数据；未捕获异常进入统一处理（如启用上报）；构建/运行无未处理 Promise 拒绝告警；Web Vitals/体积证据按项目性能验收提供。
+
+### 4.5 质量验收清单（PC 提交前）
+
+- [ ] 分层：页面不直接发请求/引 request/拼 URL；API 只放接口函数与类型；类型模型与后端契约一致；无 `any` 透传/`@ts-nocheck`。
+- [ ] 正确性：列表顶层 `rows/total`、详情 `R.data`、Long ID 不截断、`??` 处理 0/空值；筛选/分页/竞态/loading/错误态/表单失败保留输入/末页删除回退正确。
+- [ ] 权限与安全：权限码与后端一致；无权限按钮隐藏且越权接口被后端拒绝；无 `eval`/危险 HTML 注入/敏感信息泄露；模拟数据有可见标识。
+- [ ] 可维护性与测试：职责清晰、无死代码/重复逻辑；`yarn build:type`/`yarn lint`/`yarn build` 通过；测试脚本真实有效（占位脚本不得算通过），行为测试覆盖契约/竞态/表单/权限/脱敏。
+- [ ] 日志与可观测性：无敏感 console/日志；错误处理分层、无未处理 Promise 拒绝/假成功；异常上报与性能指标按项目方案可验证。
+- [ ] UI 与证据：第 6 节 UI 规则、五档视口/连续 resize、状态/弹窗/截图脱敏与最新 head 证据齐全（有基线时）；并行协作按单写端/独立端口/输出执行。
+
+## 5. 交互状态、请求与权限验收规则
 
 ### 4.1 列表、分页、表单与弹窗
 
@@ -426,7 +608,7 @@ document.getElementById('box')!.innerHTML = data.html;
 - 富文本与 `v-html`：只允许可信/经白名单净化的 HTML；禁止拼接用户输入到 HTML/URL/`javascript:`；外链 `target="_blank"` 带 `rel="noopener noreferrer"`（安全评审项）；禁止在前端存明文密码/令牌到非约定位置或日志。
 - 不在前端代码/测试/截图/提交信息写入凭据、真实账号、内网地址、个人敏感信息；截图与报告脱敏。
 
-## 5. UI 交互与证据规则（吸收上一版 UI 交互规范）
+## 6. UI 交互与证据规则（吸收上一版 UI 交互规范）
 
 以下规则在存在旧端/设计基线对照时按 1:1 口径执行；新项目无旧端时，除“与旧端像素/坐标对照”外同样适用（对照设计稿/验收基线），不得因为门禁只查静态规则而省略。
 
@@ -478,7 +660,7 @@ document.getElementById('box')!.innerHTML = data.html;
 - **SHOT-06**：截图命名与路径可追溯（如 `shots/<case_id>-<state>-<viewport>-<baseline|new>.png`、并排图 `compare/<case_id>.jpg`），报告引用相对路径且文件存在；具体目录按项目证据约定。
 - **SHOT-07**：截图失败独立记录并保留原始断言错误；不得用旧截图/其他 head 截图冒充最新 head 证据。
 
-## 6. 性能与安全（静态规则 + 人工实测）
+## 7. 性能与安全（静态规则 + 人工实测）
 
 | 主题 | 要求 | 自动/人工 |
 | --- | --- | --- |
@@ -491,7 +673,7 @@ document.getElementById('box')!.innerHTML = data.html;
 | 密钥与敏感信息 | 不硬编码凭据/token/内网地址/个人敏感信息；日志脱敏 | 人工/密钥扫描；`pc/check.py` 不替代扫描 |
 | 依赖与许可 | 不引入未批准依赖；锁文件单写端；新增依赖评审体积/许可/漏洞 | 人工评审 + 依赖审计工具 |
 
-## 7. 测试、验收与并行协作
+## 8. 测试、验收与并行协作
 
 **静态门禁（14 条硬规则）：**
 
@@ -527,7 +709,7 @@ yarn dev            # 在授权隔离环境核对真实接口/浏览器行为
 2. 表单与弹窗：新增重置、编辑详情回填、必填/长度/格式校验、重复提交、失败保留输入、取消不落写、关闭重开无残留、焦点/Esc/默认按钮。
 3. 权限与会话：无权限按钮隐藏且直接调接口仍被后端拒绝；未登录/过期会话提示重登；跨角色菜单一致；越权/跨租户用例（按项目数据权限）。
 4. 状态与错误：加载态、空态、错误态、401 态、接口超时/失败、模拟数据标识；不得出现假成功。
-5. 响应式与 UI 对照：五档视口 + 连续 resize、弹窗不溢出、无整页横向滚动、关键操作可达；有旧端/设计基线时按第 5 节同状态截图/布局实测/脱敏留证。
+5. 响应式与 UI 对照：五档视口 + 连续 resize、弹窗不溢出、无整页横向滚动、关键操作可达；有旧端/设计基线时按第 6 节同状态截图/布局实测/脱敏留证。
 6. 安全与性能：`v-html` 内容净化验证、无敏感信息泄露、首屏/长列表/图表/内存与监听器释放实测。
 
 **并行开发/验证（多 agent）：** 使用独立 `git worktree`/分支、`ownership.tsv` 单写端、独立 dev 端口且 `strictPort`、独立 `outDir`/`cacheDir`、独立浏览器 profile/会话与测试数据；共享路由/请求层/公共组件/锁文件串行协调；汇合后以同一集成提交与锁文件重建并跑全量检查/浏览器回归，任一失败整体不通过。详见 [`skills/efe-pc-parallel/SKILL.md`](../../skills/efe-pc-parallel/SKILL.md)。
@@ -538,7 +720,7 @@ yarn dev            # 在授权隔离环境核对真实接口/浏览器行为
 | --- | --- |
 | 页面/API 请求分层、TS 脚本、scoped、`v-for` key、`v-if+v-for`、路由懒加载、清理启发式、ECharts/Lodash 整包、动态执行/HTML 注入、`@ts-nocheck`、权限指令数组 | 组件/目录命名与职责、props/emits/类型精度、`any`/`@ts-ignore`、接口契约与错误码、状态/加载/空态/分页/表单校验、权限覆盖与越权、`v-html` 净化、密钥/依赖审计、CSP、构建体积/Web Vitals/长列表/内存、浏览器 UI 对照与五档响应式、截图脱敏 |
 
-## 8. 来源与取舍说明
+## 9. 来源与取舍说明
 
 - **本地包事实（已只读核对 `ruoyi-tdesign-main.zip` 的 `ruoyi-ui/`）**：`package.json` 版本/脚本/Node ≥22；`src/pages/system/notice/index.vue` 与 `src/api/system/notice.ts`、`noticeModel.ts`、`resultModel.ts`；`src/utils/request/index.ts` 的 transform 返回 `res.data`、错误码/重登/重复提交逻辑；`src/store/modules/permission.ts` 的 `import.meta.glob('./../../pages/**/*.vue')` + `loadView`；`src/directive/permission/hasPermi.ts`；`yarn test` 为占位 echo。
 - **上一版规范吸收**：原链接工作区 v1.0.2 `03-UI交互规范.md` 的 LAYOUT-01..06、DIALOG-01..06、STATE-01..05、RESP-01..06、INT-01..04、SHOT-01..07（1:1 布局/焦点/状态/五档视口/连续 resize/截图脱敏/证据最新 head）；`02-代码规范.md` 的 NO-01..08（无死代码、不吞异常/不伪造成功、单一真相源、敏感信息、最小改动）、TEST-01..06（行为测试、隔离、不弱化、脱敏）、HC-02/07/12/13（前端构建、敏感扫描、模拟标识、报告脱敏）与 `01-全局约束与通用约束.md` 的写集/回读/不伪造成功/最小改动/证据分层。旧项目的模块目录、入口组件、旧库/CS 对照对象、个人敏感字段与私有路径不照搬；`src/views` 只在旧项目或 `PC-VUE-002` 布局例外中兼容，本包新页面统一 `src/pages`。

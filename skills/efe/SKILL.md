@@ -11,7 +11,7 @@ EFE（Engineering Fence，工程围栏）覆盖后端接口、PC 前端、小程
 
 ## 默认自动步骤（`$efe` 无参数即执行）
 
-**新项目基线**：先按工具仓 `scaffold/README.md` 核对本地 `scaffold/ruoyi-tdesign-main.zip` 和 `scaffold/unibest.zip`。仅在明确准备新工程时用 `python tools/efe_init.py --root <仓外空目录> [--archives <原包目录>]` 离线初始化，清理敏感项后再解除 Git 隔离。默认从 `ruoyi-tdesign/`、`ruoyi-tdesign/ruoyi-ui/`、`unibest/` 开始；实施前读 `docs/standards/{backend,database,pc,miniapp}.md`：后端严格 MVC、所有应用 SQL 只在 Mapper XML（含简单 CRUD/分页/统计/批量，禁止注解/Provider/Wrapper/内置 CRUD）、新业务表八字段（含 `del_flag`、`tenant_id varchar(20) NOT NULL`）；原包现状不是合规模板。不以示例、PoC 或在线最新版代替，不覆盖已有工程，不执行包内脚本，不代替下列方案审批。若只收到需求，先把这套基线写入待人审方案，不自动写目标项目。
+**新项目基线**：先按工具仓 `scaffold/README.md` 核对本地 `scaffold/ruoyi-tdesign-main.zip` 和 `scaffold/unibest.zip`。仅在明确准备新工程时用 `python tools/efe_init.py --root <仓外空目录> [--archives <原包目录>]` 离线初始化，清理敏感项后再解除 Git 隔离。默认从 `ruoyi-tdesign/`、`ruoyi-tdesign/ruoyi-ui/`、`unibest/` 开始；实施前读 `docs/standards/{backend,database,pc,miniapp}.md`：后端严格 MVC、单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装、手写/自定义 SQL 只在 Mapper XML（禁止注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除）、新业务表八字段（含 `del_flag`、`tenant_id varchar(20) NOT NULL`）；原包现状不是合规模板。不以示例、PoC 或在线最新版代替，不覆盖已有工程，不执行包内脚本，不代替下列方案审批。若只收到需求，先把这套基线写入待人审方案，不自动写目标项目。
 
 0. **工具前置检查（preflight）**：先运行 `tools/efe_preflight.py`，输出 `efe-output/preflight.md`（Markdown 表格）与 `preflight.json`：工具/类别/必要性（必需/按栈需要/可选/平台确认）/检测方式/状态（可用/不可用/未检测到/可选或平台限制/需平台/人工确认）/版本/说明/缺失时影响/安装或替代建议。检查离线只读、不执行目标项目代码、不联网、不自动安装、不打印凭据。在 `efe-summary.md` 与控制台提醒缺失工具；必需或按栈需要工具缺失时明确 `BLOCKED_TOOL`/降级说明与回退建议，**不把工具缺失当业务失败，不伪造 PASS**，继续可执行的离线步骤。
 1. **技术方案审核 / AI 草案（solution-review 门禁）**：
