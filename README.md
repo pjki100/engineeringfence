@@ -182,7 +182,7 @@ flowchart LR
 | 阶段 / 节点 | 工具 / 脚本命令 | 输出 / 退出码 | 人工审批 / 限制 |
 | --- | --- | --- | --- |
 | 开工前 S0–S8 | 读文档、贴快照、写验收合同；`templates/acceptance-contract.md` | 开工快照 + 合同 | 无合同不开工；范围/基线变更需人类确认 |
-| backend 静态检查 | `python3 profiles/backend/check.py --root <根> --json` | `0/1/2/3`；findings 是待核查线索 | SQL 只放 Mapper XML；不连接数据库/不执行 SQL；不替代接口与人工验收 |
+| backend 静态检查 | `python3 profiles/backend/check.py --root <根> --json` | `0/1/2/3`；findings 是待核查线索 | 严格 MVC；所有应用 SQL（含简单 CRUD/分页/统计/批量）只在 Mapper XML，禁止注解/Provider/Wrapper/QueryBuilder/BaseMapper/IService/Db 内置 CRUD；新业务表八字段（含 `del_flag`/`tenant_id NOT NULL`）；不连接数据库/不执行 SQL；不替代接口与人工验收 |
 | pc 静态检查 | `python3 profiles/pc/check.py --root <根> --json`（可 `--baseline`） | `0/1/2/3`；14 条硬规则 | 静态预检 ≠ 完整验收；baseline 不掩盖新增违规；并行见 `profiles/pc/README.md` §2.3 |
 | miniapp 静态检查 | `python3 profiles/miniapp/check.py --root <根> --json [--dist <产物>]` | `0/1/2/3`；仅 uni-app→mp-weixin | 不传 `--dist` 时开发目录估算≠真实包体；不替代真机/开发者工具 |
 | performance | `python3 profiles/performance/check.py --root <根> --json` | `0/1/2/3`；`baseline_established` 不是验收 | 只读预算/样本/结果，不发流量；正式验收只接受 `pass/pass` |

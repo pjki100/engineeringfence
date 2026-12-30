@@ -1,6 +1,12 @@
 {
   "schema_version": 1,
-  "profiles": ["backend", "pc", "miniapp", "api_latency", "delivery"],
+  "profiles": [
+    "backend",
+    "pc",
+    "miniapp",
+    "api_latency",
+    "delivery"
+  ],
   "profile_roots": {
     "backend": "ruoyi-tdesign",
     "pc": "ruoyi-tdesign/ruoyi-ui",
@@ -9,5 +15,5 @@
     "delivery": "."
   },
   "require_acceptance": false,
-  "notes": "本地原包预检，不含验收证据。按需求补选 performance、ui_compare、flow_verify；正式验收必须 --require-acceptance 并提供真实材料。"
+  "notes": "本地原包预检，不含验收证据。按需求补选 performance、ui_compare、flow_verify；正式验收必须 --require-acceptance 并提供真实材料。后端按 docs/standards/backend.md 与 database.md 执行严格 MVC、所有应用 SQL 只在 Mapper XML（含简单 CRUD/分页/统计/批量，禁止注解/Provider/Wrapper/QueryBuilder/BaseMapper/IService/Db 内置 CRUD）；新业务表八字段：id bigint NOT NULL 主键（禁自增）、tenant_id varchar(20) NOT NULL（默认强制，仅 --allow-non-tenant 显式例外需人工确认）、create_dept/create_by/create_time/update_by/update_time、del_flag char(1) NOT NULL DEFAULT '0'；新表建议另跑 --db-mode new。原包代码/历史表/非 MySQL 方言不作为新业务豁免；PC/小程序按 docs/standards/pc.md 与 miniapp.md 兼容当前脚手架真实路径、请求/响应契约与人工验收边界（unibest 缺生成 JSON 会报 MINI-GEN-01，构建生成后重跑；原包请求层/上传/登录方法等问题需按规范修正，不得照抄）。"
 }

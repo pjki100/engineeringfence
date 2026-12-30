@@ -6,4 +6,7 @@
     <update id="updateAll">
         update sys_user set status = 0
     </update>
+    <update id="createBadTable">
+        create table bad_from_xml (id bigint not null primary key)
+    </update>
 </mapper>

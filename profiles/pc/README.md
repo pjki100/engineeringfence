@@ -82,7 +82,7 @@ python profiles/pc/check.py --root profiles/pc/examples/violating --json   # exi
 
 - `checked`：实际读取并扫描的 `.vue` / `.ts` / `.tsx` / `.js` / `.jsx` 文件数。
 - `findings`：按 `(path, line, rule)` 排序并去重；`line` 为 1 起始行号；`message` 为简洁修复建议，不回显源码。
-- 不输出源码片段、绝对路径、环境变量、凭据或患者/客户数据。
+- 不输出源码片段、绝对路径、环境变量、凭据或个人/客户敏感数据。
 
 ### 2.3 并行模式（多 agent 隔离与汇合交叉回归）
 
@@ -132,6 +132,13 @@ yarn build:type && yarn lint && yarn stylelint && yarn build
 | 性能 | 路由页面懒加载；ECharts 按需引入；Lodash 按方法路径/`lodash-es`；`v-for` 稳定 key；避免模板内重计算/大列表全量渲染 | 硬门禁：`PC-PERF-001/002/003/004`、`PC-VUE-003`；包体/Lighthouse/Web Vitals/长列表/虚拟滚动/防抖节流由实测与性能测试规范负责 |
 | 安全 | 禁止 `eval`/`new Function`/`document.write`/直接 `innerHTML` 赋值/`insertAdjacentHTML`；`v-html` 内容需可信或净化；不硬编码凭据 | 硬门禁：`PC-SEC-001`；`v-html` 审核、密钥扫描、依赖审计、CSP 由人工/安全工具 |
 | 样式与格式 | 业务页面/组件样式 `scoped`；Prettier/ESLint/Stylelint/commitlint 按项目配置执行 | 硬门禁：`PC-VUE-002`；格式/导入排序/提交信息由项目工具链与 CI 负责 |
+
+### 3.1 与上一版规范和本地 `ruoyi-ui` 的兼容落点（人工/文档约束）
+
+- **本地包事实**：`ruoyi-ui` 为 `@tencent/tdesign-vue-next-starter` 0.13.1，Node ≥22，`yarn.lock`（v1）；页面在 `src/pages/system/notice/index.vue`，API 在 `src/api/system/notice.ts`，模型在 `src/api/system/model/noticeModel.ts`，响应类型 `R<T>`/`TableDataInfo<T>` 在 `src/api/model/resultModel.ts`；`src/utils/request/index.ts` 的 transform 返回完整响应体（列表读 `response.rows/total`，详情读 `response.data`）；`src/store/modules/permission.ts` 用 `import.meta.glob('./../../pages/**/*.vue')` + `loadView`；`v-hasPermi` 在 `src/directive/permission/hasPermi.ts`；`yarn test` 是 echo 占位，不能记为测试通过。
+- **原包不作为合规模板**：原 `src/pages/system/notice/index.vue` 直接 `v-html` 展示后端富文本、详情加载失败未收尾 loading，新代码需按 `docs/standards/pc.md` 修正（富文本净化/纯文本插值、`finally` 收尾、请求竞态保护、Long ID 按字符串/实际序列化契约处理）。
+- **上一版规范吸收**：`docs/standards/pc.md` 已吸收原链接工作区 v1.0.2 `03-UI交互规范.md` 的 LAYOUT/DIALOG/STATE/RESP/INT/SHOT 规则（1:1 布局、弹窗焦点/阻塞、空/加载/错误/401 区分、禁止假成功、五档视口 1280×720/1366×768/1920×1080/2560×1440/768×1024 + 连续 resize、DPI/缩放如实标注、同页签/同状态/同弹窗截图、脱敏、最新 head 证据），以及 `02-代码规范.md` 的 NO/TEST/HC 可迁移要求。有旧端/设计基线时按 1:1 执行；新项目保留同样状态/响应式/脱敏/证据要求并对照设计稿。
+- **自动 vs 人工**：`pc/check.py` 仍只做 14 条静态硬规则；请求契约/错误处理、状态/表单/分页、权限越权、`v-html` 净化、构建体积、Web Vitals、长列表/内存、五档视口/焦点/截图脱敏均需 `vue-tsc`/ESLint/Stylelint/build/浏览器/人工验收（详见 `docs/standards/pc.md` 第 5–7 节）。模块自测 43 个用例。
 
 ## 4. 硬门禁规则表
 

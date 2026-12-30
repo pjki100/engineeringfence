@@ -7,14 +7,29 @@
             <if test="userName != null and userName != ''">
                 and user_name like concat('%', #{userName}, '%')
             </if>
+            and tenant_id = #{tenantId}
             and del_flag = '0'
         </where>
         order by id desc
     </select>
-    <update id="updateStatus">
-        update sys_user set status = #{status} where id = #{id}
+    <select id="selectUserList" resultType="com.example.demo.domain.vo.UserVo">
+        select id, user_name, status from sys_user
+        where id = #{id} and tenant_id = #{tenantId} and del_flag = '0'
+    </select>
+    <insert id="insertUser" parameterType="com.example.demo.domain.User">
+        insert into sys_user (id, tenant_id, user_name, status, del_flag, create_dept, create_by, create_time)
+        values (#{id}, #{tenantId}, #{userName}, #{status}, '0', #{createDept}, #{createBy}, #{createTime})
+    </insert>
+    <update id="updateUser" parameterType="com.example.demo.domain.User">
+        update sys_user
+        set user_name = #{userName}, status = #{status}, update_by = #{updateBy}, update_time = #{updateTime}
+        where id = #{id} and tenant_id = #{tenantId} and del_flag = '0'
     </update>
-    <delete id="deleteUserById">
-        delete from sys_user where id = #{id}
-    </delete>
+    <update id="updateStatus">
+        update sys_user set status = #{status} where id = #{id} and tenant_id = #{tenantId} and del_flag = '0'
+    </update>
+    <update id="deleteUserById">
+        update sys_user set del_flag = '1', update_by = #{updateBy}, update_time = #{updateTime}
+        where id = #{id} and tenant_id = #{tenantId} and del_flag = '0'
+    </update>
 </mapper>

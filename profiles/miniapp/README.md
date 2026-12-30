@@ -103,6 +103,18 @@ python check.py --root <项目根> --allow-network-dirs utils,api,store
 - `manual_checks`：不计入 `findings` 的人工/实测项；`--dist` 未提供时包含 `MANUAL-11` 提示。
 - 错误/不适用时 `findings` 为空，`errors` 说明原因。
 
+### 1.2 与上一版规范和本地 `unibest` 的兼容落点（人工/文档约束）
+
+- **本地包事实**：unibest 4.0.0，Vue ^3.4.21、TS ~5.8.0、Vite 5.2.8、Pinia 2.0.36、UnoCSS 66.0.0、`@dcloudio/uni-app`/`uni-mp-weixin` 3.0.0-4070620250821001、`tdesign-miniprogram` ^1.11.1、`tdesign-mobile-vue` ^1.11.0；Node ≥20、`pnpm@10.10.0`（`preinstall` 强制 pnpm）；`pages.config.ts`/`manifest.config.ts` 生成 `src/pages.json`/`src/manifest.json`，原包缺少生成文件会报 `MINI-GEN-01`；`vite.config.ts` 的 UniPages `subPackages: ['src/pages-sub']`；`src/http/interceptor.ts` 统一 baseUrl/query/60s 超时/Bearer token 并拦截 `request`/`uploadFile`。
+- **原包请求层/示例缺陷（新代码必须修正，不整体豁免）**：
+  - `src/http/http.ts` 成功 resolve `responseData.data`，但 HTTP 2xx 且业务码非 `Success0(0)/Success200(200)` 时只 toast 后仍 resolve——**Promise resolve ≠ 业务成功**；`httpRequest.ts` 返回 `[err, data]` 元组并捕获 reject，但同样受 `http.ts` 业务码缺陷影响。
+  - 本包 Java 后端列表返回 `TableDataInfo`（顶层 `rows/total/code/msg`，无 `data`），详情/写操作返回 `R<T>`；原包取 `responseData.data` 会使列表得到 `undefined`。新项目需在请求层按真实契约适配（`rows/total` 返回完整 `TableDataInfo` 或归一化；`data` 返回业务数据；业务码非成功 reject），不能前后端各猜一套。
+  - `src/hooks/useUpload.ts` 直接调用 `uni.uploadFile`，会被 `MINI-REQ-01` 报出；上传应走 `src/api/**` 或 `src/utils/uploadFile.ts`（默认允许目录 `utils,api,store`），不得把 `hooks` 加入允许目录掩盖。
+  - `src/api/login.ts` 的 `logout()` 使用 `GET /auth/logout`，本包 Java 后端为 `POST /auth/logout`，联调前修正并验证。
+  - 原包同时带 `http.ts`/`httpRequest.ts`/`alova.ts`/`vue-query.ts` 示例；新业务只选一条请求链路，默认 `http.ts`（需要业务加密/统一弹窗时用 `httpRequest.ts`），不要混用。
+- **上一版规范吸收**：`docs/standards/miniapp.md` 已吸收原链接工作区 v1.0.2 `03-UI交互规范.md` 的 LAYOUT/DIALOG/STATE/RESP/INT/SHOT 规则并按小程序/PC 微信适配（同页面/同状态/同弹窗对比、空/加载/错误/401 区分、禁止假成功、五档视口在 PC 微信/平板覆盖并补移动端宽度/横竖屏/安全区/键盘、截图脱敏、最新构建/head 证据）；吸收 `02-代码规范.md` 的 NO/TEST/HC 与 `01-全局约束与通用约束.md` 的写集/回读/不伪造成功/最小改动/脱敏要求。隐私/分包/包体/HTTPS/AppSecret 等以微信官方与 uni-app 文档核验为准。
+- **自动 vs 人工**：`miniapp/check.py` 默认 18 条（`--dist` 时 19 条）静态规则 + `MANUAL-01..11` 人工项；登录/授权/刷新/退出、请求封装与业务码、`httpRequest` 元组、隐私指引与同意时机、真机基础库、富文本净化、越权/脱敏、启动/渲染性能、总包体积、UI 交互/响应式/截图证据等需人工/开发者工具/真机验收（详见 `docs/standards/miniapp.md` 第 4–6 节）。模块自测 50 个用例。
+
 ## 4. 规则表
 
 > 规则编号唯一；默认全部执行（`MINI-RES-03` 仅在提供 `--dist` 时执行）。所有规则只做静态检查，不执行被扫代码。

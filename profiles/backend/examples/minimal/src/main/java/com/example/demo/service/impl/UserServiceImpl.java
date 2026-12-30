@@ -23,22 +23,22 @@ public class UserServiceImpl implements IUserService {
 
     public void insertUser(UserBo bo) {
         User user = new User();
-        baseMapper.insert(user);
+        baseMapper.insertUser(user);
     }
 
     public void updateUser(UserBo bo) {
         User user = new User();
-        baseMapper.updateById(user);
+        baseMapper.updateUser(user);
     }
 
     public void deleteUser(Long id) {
-        baseMapper.deleteById(id);
+        baseMapper.deleteUserById(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void saveTwo(UserBo bo) {
         User user = new User();
-        baseMapper.insert(user);
-        baseMapper.updateById(user);
+        baseMapper.insertUser(user);
+        baseMapper.updateUser(user);
     }
 }
