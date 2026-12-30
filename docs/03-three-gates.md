@@ -156,7 +156,7 @@ grep -rnE "基本一致|大致|应该|大概|允许|低差异|暂不|后续|除�
 
 | 类别 | 内容 | 证据示例 |
 | --- | --- | --- |
-| `RUN` | 可重跑命令与输出：构建、单测、检查脚本、启动 / 重启记录；可复用 verify 步骤的正常样例 + 故意失败样例实际输出 | `mvn test` 输出、`npm run build` 输出、检查命令日志、verify 正常/失败样例 |
+| `RUN` | 可重跑命令与输出：构建、单测、检查脚本、启动 / 重启记录；可复用 verify 步骤的正常样例 + 故意失败样例实际输出 | `mvn -DskipTests=false verify` 测试数、`yarn build` 和 `pnpm build:mp` 输出、检查命令日志、verify 正常/失败样例 |
 | `RESULT` | 行为 / 接口 / 数据库结果：请求响应、写集、回读、审计日志、断言结果；至少一条环境终态回读（DB/API），不能只有截图或自述 | 接口响应、DB before / after 脱敏摘要、事务回滚证据 |
 | `VISUAL` | 截图与布局：同状态旧端 / 新端并排图、实测布局 JSON、五档视口 / resize 记录 | `shots/compare/*.jpg`、`evidence/*layout*.json` |
 | `DOC` | 报告与说明：对比报告、差异单、模拟清单、需人工清单、交接 | `报告/*.md`、`handoff.md` |

@@ -32,11 +32,10 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 TOOL_NAME = "efe_plan"
 TOOL_VERSION = "1.0.0"
 
-PROFILE_ORDER = (
-    "backend", "pc", "miniapp", "performance",
-    "api_latency", "delivery", "ui_compare", "flow_verify",
-)
-SKIP_DIRS = {".git", "node_modules", "dist", "build", "efe-output", "verification", "results", "workers", "__pycache__"}
+if __package__:
+    from .efe_layout import PROFILE_ORDER, baseline_modules, candidate_dirs, detect_stack
+else:
+    from efe_layout import PROFILE_ORDER, baseline_modules, candidate_dirs, detect_stack
 SHARED_MANIFESTS = ("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "pom.xml", "build.gradle", "build.gradle.kts")
 ROOT_SHARED_PATTERNS = (
     "fence-profiles.json", "delivery-outputs.json", "delivery/**",
@@ -85,87 +84,6 @@ def is_within(child: Path, parent: Path) -> bool:
         return True
     except ValueError:
         return False
-
-
-def top_dirs(root: Path) -> List[Path]:
-    out: List[Path] = []
-    try:
-        entries = sorted(root.iterdir(), key=lambda p: p.name)
-    except OSError:
-        return out
-    for p in entries:
-        if p.is_dir() and p.name not in SKIP_DIRS and not p.name.startswith("."):
-            out.append(p)
-    return out
-
-
-def candidate_dirs(root: Path) -> List[Path]:
-    return [root] + top_dirs(root)
-
-
-def has_vue_file(d: Path) -> bool:
-    src = d / "src"
-    if not src.is_dir():
-        return False
-    try:
-        for p in src.rglob("*.vue"):
-            if p.is_file():
-                return True
-    except OSError:
-        return False
-    return False
-
-
-def detect_stack(root: Path) -> Tuple[List[str], Dict[str, Any]]:
-    roots: Dict[str, Optional[str]] = {name: None for name in PROFILE_ORDER}
-    signals: Dict[str, Any] = {"profile_roots": {}, "build_files": [], "lockfiles": []}
-    for d in candidate_dirs(root):
-        if ((d / "pages.json").is_file() and (d / "manifest.json").is_file()) or (
-            (d / "src" / "pages.json").is_file() and (d / "src" / "manifest.json").is_file()
-        ):
-            roots["miniapp"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        if (d / "pom.xml").is_file() or (d / "src" / "main" / "java").is_dir():
-            roots["backend"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        rel = "." if d == root else d.relative_to(root).as_posix()
-        if roots.get("miniapp") == rel:
-            continue
-        if (d / "package.json").is_file() and has_vue_file(d):
-            roots["pc"] = rel
-            break
-    for d in candidate_dirs(root):
-        perf = d / "performance"
-        if perf.is_dir() and ((perf / "plan.json").is_file() or (perf / "budget.json").is_file()):
-            roots["performance"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    for d in candidate_dirs(root):
-        if (d / "api-inventory.csv").is_file() or (d / "api-samples.csv").is_file():
-            roots["api_latency"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    if roots["api_latency"] is None and roots["backend"] is not None:
-        roots["api_latency"] = roots["backend"]
-    for d in candidate_dirs(root):
-        if (d / "delivery-outputs.json").is_file():
-            roots["delivery"] = "." if d == root else d.relative_to(root).as_posix()
-            break
-    if (root / "ui-compare" / "manifest.json").is_file():
-        roots["ui_compare"] = "."
-    if (root / "flow-verification" / "plan.json").is_file() or (root / "flow-verification" / "flow-evidence.json").is_file():
-        roots["flow_verify"] = "."
-    for d in candidate_dirs(root):
-        rel = "" if d == root else d.relative_to(root).as_posix() + "/"
-        for fname in ("pom.xml", "build.gradle", "build.gradle.kts"):
-            if (d / fname).is_file():
-                signals["build_files"].append(rel + fname)
-        for fname in ("package-lock.json", "pnpm-lock.yaml", "yarn.lock"):
-            if (d / fname).is_file():
-                signals["lockfiles"].append(rel + fname)
-    selected = [n for n in PROFILE_ORDER if roots.get(n) is not None]
-    signals["profile_roots"] = {n: roots[n] for n in selected}
-    return selected, signals
 
 
 def read_text_file(path: Path) -> str:
@@ -432,6 +350,7 @@ def resolve_owner(rel_path: str, ownership: Iterable[Dict[str, str]]) -> Optiona
 
 def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
     roots = signals.get("profile_roots") or {}
+    modules = baseline_modules(root, roots)
     lanes: List[Dict[str, Any]] = []
     ownership: List[Dict[str, str]] = []
 
@@ -442,12 +361,17 @@ def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, An
     verify_ids: List[str] = []
 
     if "backend" in effective_profiles:
-        owns = profile_owns("backend", roots.get("backend", "."))
+        backend = roots.get("backend", ".")
+        if "backend" in modules:
+            owns = [(Path(backend) / d).as_posix() + "/**" for d in
+                    ("ruoyi-admin", "ruoyi-common", "ruoyi-extend", "ruoyi-modules", "script/sql")]
+        else:
+            owns = profile_owns("backend", backend)
         for pat in owns:
             add_ownership(ownership, pat, "backend-dev", "后端模块实现")
         lanes.append({
             "id": "backend-dev", "role": "backend", "name": "后端实现 worker", "group": "implementation",
-            "scope": "后端模块实现（Java / RuoYi 风格 MVC / Mapper XML / SQL 迁移）；SQL 只放 Mapper XML，禁止 DDL",
+            "scope": modules.get("backend", "Java / RuoYi 风格 MVC") + "；手写业务 SQL 只放 Mapper XML，迁移脚本单独审核，禁止执行 DDL",
             "owns": owns, "depends_on": [], "gates": profs("backend"),
             "evidence": ["profiles/backend.json 静态检查输出", "项目 typecheck/lint/单测/build 日志（授权范围内）", "O01 可运行模块证据", "O02 接口测试报告（与 api-performance-verifier 协作）"],
             "review_owner": "independent-reviewer",
@@ -462,7 +386,7 @@ def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, An
             add_ownership(ownership, pat, "pc-dev", "PC 前端实现")
         lanes.append({
             "id": "pc-dev", "role": "pc", "name": "PC 前端实现 worker", "group": "implementation",
-            "scope": "PC 前端实现（Vue 3 + TypeScript）；按 pc profile 规则与并行隔离规范",
+            "scope": modules.get("pc", "Vue 3") + " / TypeScript；按 pc profile 规则与并行隔离规范",
             "owns": owns, "depends_on": [], "gates": profs("pc"),
             "evidence": ["profiles/pc.json 静态检查输出", "typecheck/lint/单测/build 日志（授权范围内）", "O03 UI 对比证据（与 test-verifier 协作）"],
             "review_owner": "independent-reviewer",
@@ -473,11 +397,13 @@ def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, An
 
     if "miniapp" in effective_profiles:
         owns = profile_owns("miniapp", roots.get("miniapp", "."))
+        if "miniapp" in modules and roots["miniapp"] == ".":
+            owns.extend(["pages.config.ts", "manifest.config.ts", "vite.config.ts", "uno.config.ts"])
         for pat in owns:
             add_ownership(ownership, pat, "miniapp-dev", "小程序实现")
         lanes.append({
             "id": "miniapp-dev", "role": "miniapp", "name": "小程序实现 worker", "group": "implementation",
-            "scope": "小程序实现（uni-app → mp-weixin）；不传 dist 时开发目录估算不等于真实包体",
+            "scope": modules.get("miniapp", "uni-app → mp-weixin") + "；不传 dist 时开发目录估算不等于真实包体",
             "owns": owns, "depends_on": [], "gates": profs("miniapp"),
             "evidence": ["profiles/miniapp.json 静态检查输出", "构建产物/包体说明", "微信开发者工具/真机验证记录（工具可用时；缺失记 BLOCKED_TOOL）"],
             "review_owner": "independent-reviewer",
@@ -486,11 +412,17 @@ def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, An
         })
         impl_ids.append("miniapp-dev")
 
+    implementation_files = [pat for lane in lanes for pat in lane["owns"]]
     if any(p in effective_profiles for p in ("backend", "api_latency", "performance")):
         owns: List[str] = []
         for pname in ("api_latency", "performance"):
             if pname in effective_profiles:
-                for pat in profile_owns(pname, roots.get(pname, ".")):
+                folder = roots.get(pname, ".")
+                if pname == "api_latency" and folder == roots.get("backend") and "backend" in modules:
+                    patterns = [(Path(folder) / p).as_posix() for p in profile_owns(pname, ".")]
+                else:
+                    patterns = profile_owns(pname, folder)
+                for pat in patterns:
                     if pat not in owns:
                         owns.append(pat)
         for pat in owns:
@@ -503,7 +435,7 @@ def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, An
             "owns": owns, "depends_on": deps, "gates": gates,
             "evidence": ["profiles/api_latency.json", "profiles/performance.json（如适用）", "api-inventory.csv / api-samples.csv", "性能 plan/budget/raw/report", "O02 逐接口中文报告（方案优先 > 逐接口授权 > 3000ms 兜底）"],
             "review_owner": "independent-reviewer",
-            "must_not_edit": ["backend/**", "pc/**", "miniapp/**", "efe-output/**", "verification/review/**"],
+            "must_not_edit": implementation_files + ["efe-output/**", "verification/review/**"],
             "notes": "真实压测/发流量须人工授权与独立环境；缺失压测工具记 BLOCKED_TOOL 或使用已有合规样本",
         })
         verify_ids.append("api-performance-verifier")
@@ -527,7 +459,7 @@ def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, An
             "owns": owns, "depends_on": deps, "gates": gates,
             "evidence": ["ui-compare/manifest.json + 同页签/同状态真实截图（如适用）", "flow-verification/plan.json/results.json/evidence（如适用）", "O03/O04 报告", "项目测试命令输出（授权范围内）"],
             "review_owner": "independent-reviewer",
-            "must_not_edit": ["backend/**", "pc/**", "miniapp/**", "efe-output/**", "verification/review/**"],
+            "must_not_edit": implementation_files + ["efe-output/**", "verification/review/**"],
             "notes": "UI/流程真实执行由 Ego/Playwright/computer use/API 脚本完成；工具失败记 BLOCKED_TOOL",
         })
         verify_ids.append("test-verifier")
@@ -540,6 +472,12 @@ def build_lanes(root: Path, effective_profiles: List[str], signals: Dict[str, An
             for fname in SHARED_MANIFESTS:
                 if (d / fname).is_file():
                     shared_patterns.append(rel_prefix + fname)
+        if "backend" in modules:
+            for module in ("ruoyi-admin", "ruoyi-common", "ruoyi-extend", "ruoyi-modules"):
+                for pom in sorted((root / roots["backend"] / module).rglob("pom.xml")):
+                    rel = pom.relative_to(root).as_posix()
+                    if rel not in shared_patterns:
+                        shared_patterns.append(rel)
         for pat in shared_patterns:
             add_ownership(ownership, pat, "integrator", "共享文件/交付汇总（单写端）")
         add_ownership(ownership, "verification/review/**", "independent-reviewer", "独立审核记录与缺陷单")

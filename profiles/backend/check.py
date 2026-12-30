@@ -1360,9 +1360,12 @@ def parse_default_value(rest: str) -> Optional[str]:
     return vm.group(1) if vm else None
 
 
-def detect_sql_dialect(text: str) -> str:
+def detect_sql_dialect(text: str, rel: str = "") -> str:
+    layout = re.search(r"(?:^|/)script/sql/(?:update/)?(mysql|postgres|oracle)/", rel.lower())
+    if layout:
+        return layout.group(1)
     clean = mask_quoted_literals(mask_sql_comments(text))
-    if re.search(r"(?i)\b(?:VARCHAR2|NVARCHAR2|NUMBER\s*\(|SYSDATE|NVL\s*\()", clean):
+    if re.search(r"(?i)\b(?:VARCHAR2|NVARCHAR2|NUMBER\s*\(|SYSDATE\b(?!\s*\()|NVL\s*\()", clean):
         return "oracle"
     if re.search(
         r"(?i)\b(?:BIGSERIAL|SERIAL|TIMESTAMPTZ|JSONB|GENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY)\b|::[A-Za-z_]",
@@ -1650,7 +1653,7 @@ class BackendGate:
         else:
             legacy = False
             for rel, text in self.sql_files:
-                if detect_sql_dialect(text) != "mysql":
+                if detect_sql_dialect(text, rel) != "mysql":
                     continue
                 if re.search(r"(?i)\bALTER\s+TABLE\b", mask_sql_comments(text)):
                     legacy = True
@@ -2112,7 +2115,7 @@ class BackendGate:
         parsed: list[tuple[str, list[SqlStatement]]] = []
         skipped_dialects: set[str] = set()
         for rel, text in self.sql_files:
-            dialect = detect_sql_dialect(text)
+            dialect = detect_sql_dialect(text, rel)
             if dialect != "mysql":
                 skipped_dialects.add(dialect)
                 continue
@@ -2126,17 +2129,17 @@ class BackendGate:
             self.db_dialect = "mysql"
         elif skipped_dialects:
             self.db_dialect = "other"
-        has_create = any(
-            re.match(r"(?is)^CREATE\s+(?:TEMPORARY\s+)?TABLE\b", s.text)
-            for _, stmts in parsed for s in stmts
-        )
+        create_files = {
+            rel for rel, stmts in parsed
+            if any(re.match(r"(?is)^CREATE\s+(?:TEMPORARY\s+)?TABLE\b", s.text) for s in stmts)
+        }
         has_mig = any(
             re.match(r"(?is)^(?:ALTER\s+TABLE|DROP\s+(?:TEMPORARY\s+)?TABLE|DROP\s+(?:DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM|UPDATE\s+)", s.text)
             for _, stmts in parsed for s in stmts
         )
-        if has_create or has_mig:
+        if create_files or has_mig:
             self.applicable = True
-        if self.db_mode == "new" and has_create:
+        if any(self.check_table_design(rel) for rel in create_files):
             for r in ("DB-DDL-001", "DB-DDL-002", "DB-DDL-003", "DB-DDL-004",
                       "DB-DDL-005", "DB-DDL-006", "DB-DDL-007", "DB-DDL-008",
                       "DB-DDL-009", "DB-DDL-010", "DB-DDL-012", "DB-DDL-013"):
@@ -2145,7 +2148,7 @@ class BackendGate:
                 self.evaluate("DB-DDL-011")
             else:
                 self.skip("DB-DDL-011", "未启用 --require-tenant")
-        elif self.db_mode == "legacy" and has_create:
+        elif self.db_mode == "legacy" and create_files:
             for r in ("DB-DDL-001", "DB-DDL-002", "DB-DDL-003", "DB-DDL-004",
                       "DB-DDL-005", "DB-DDL-006", "DB-DDL-007", "DB-DDL-008",
                       "DB-DDL-009", "DB-DDL-010", "DB-DDL-012", "DB-DDL-013"):
@@ -2157,6 +2160,11 @@ class BackendGate:
         for rel, stmts in parsed:
             for stmt in stmts:
                 self._check_sql_statement(rel, stmt)
+
+    def check_table_design(self, rel: str) -> bool:
+        return self.db_mode == "new" or (
+            self.db_mode_arg == "auto" and "/script/sql/update/mysql/" in "/" + rel.lower()
+        )
 
     def _check_sql_statement(self, rel: str, stmt: SqlStatement) -> None:
         text = stmt.text
@@ -2170,7 +2178,7 @@ class BackendGate:
                 return
             if table is None:
                 return
-            if self.db_mode == "new":
+            if self.check_table_design(rel):
                 self._check_new_table(rel, table)
             return
         if upper.startswith("ALTER") and re.match(r"(?is)^ALTER\s+TABLE\b", text):

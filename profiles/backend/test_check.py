@@ -315,6 +315,29 @@ class BackendGateTest(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertEqual(data["status"], "not_applicable")
 
+    def test_ruoyi_sql_trees_and_mysql_sysdate(self) -> None:
+        self.write("script/sql/mysql/init.sql", "UPDATE test SET modified=sysdate();")
+        self.write("script/sql/update/mysql/v1.sql", "DELETE FROM test;")
+        self.write("script/sql/postgres/init.sql", "DELETE FROM test;")
+        self.write("script/sql/update/oracle/v1.sql", "DELETE FROM test;")
+        self.write("migration.sql", "UPDATE test SET modified=SYSDATE();")
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assertIn("DB-DIALECT", data["rules_skipped"])
+        self.assertEqual({f["path"] for f in data["findings"] if f["rule"] == "DB-MIG-002"},
+                         {"script/sql/mysql/init.sql", "script/sql/update/mysql/v1.sql", "migration.sql"})
+
+    def test_ruoyi_incremental_create_is_not_hidden_by_legacy_alter(self) -> None:
+        self.write("script/sql/mysql/init.sql", "CREATE TABLE original (id int);")
+        self.write("script/sql/update/mysql/old.sql", "ALTER TABLE original ADD COLUMN info varchar(10);")
+        self.write("script/sql/update/mysql/new.sql", "CREATE TABLE added (id int);")
+        code, data, _ = run_gate(self.root)
+        self.assertEqual(code, 1)
+        self.assertEqual([f["path"] for f in data["findings"] if f["rule"] == "DB-DDL-001"],
+                         ["script/sql/update/mysql/new.sql"])
+        _, legacy, _ = run_gate(self.root, "--db-mode", "legacy")
+        self.assertIn("DB-DDL-001", legacy["rules_skipped"])
+
     def test_plain_utility_with_inline_sql_is_not_hidden(self) -> None:
         self.write("src/main/java/com/example/Util.java", """\
             package com.example;

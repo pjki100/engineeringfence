@@ -1233,7 +1233,7 @@ def check_dynamic_code(ctx):
 
 
 NETWORK_RE = re.compile(
-    r"(?<![\w.$])(?:uni|wx)\.(request|uploadFile|downloadFile)\s*\(|"
+    r"(?<![\w.$])(?:uni|wx)\.(request|uploadFile|downloadFile)\s*(?:<[^;\n]+?>\s*)?\(|"
     r"(?<![\w.$])fetch\s*\(|"
     r"\bnew\s+XMLHttpRequest\b|"
     r"(?<![\w.$])axios\s*\."
@@ -1244,6 +1244,8 @@ def check_request_boundary(ctx):
     ctx.mark_rule("MINI-REQ-01")
     allowed = set(ctx.options.allow_network_dirs)
     for path, rel in ctx.iter_scan_files({".js", ".ts", ".vue"}):
+        if ctx.stack.get("scaffold") == "unibest" and rel in ("http/http.ts", "http/httpRequest.ts"):
+            continue
         parts = rel.split("/")
         dirs = parts[:-1]
         stem = Path(parts[-1]).stem
@@ -1263,7 +1265,7 @@ def check_request_boundary(ctx):
                     "MINI-REQ-01",
                     rel_posix(path, ctx.root),
                     start_line + idx,
-                    "页面/组件中直接发起网络请求；请统一走 utils/ 或 api/ 请求封装（鉴权、超时、错误处理）",
+                    "页面/组件中直接发起网络请求；请统一走 api/ 请求封装（unibest 由 src/http/ 处理鉴权、超时和错误）",
                 )
 
 
@@ -1635,7 +1637,25 @@ def detect_mp_weixin_target(root, src_root, manifest):
     return False
 
 
-def detect_layout(root, src_arg):
+def unibest_layout(root):
+    if not all((root / name).is_file() for name in ("pages.config.ts", "manifest.config.ts", "package.json")):
+        return False
+    try:
+        package = json.loads(read_text(root / "package.json", strict=True))
+    except (GateError, ValueError, OSError):
+        return False
+    if not isinstance(package, dict):
+        return False
+    deps = set()
+    for key in ("dependencies", "devDependencies"):
+        if isinstance(package.get(key), dict):
+            deps.update(package[key])
+    return "@dcloudio/uni-app" in deps and (
+        package.get("name") == "unibest" or "@uni-helper/vite-plugin-uni-pages" in deps
+    )
+
+
+def detect_layout(root, src_arg, unibest):
     if src_arg:
         src = Path(src_arg)
         if not src.is_absolute():
@@ -1645,6 +1665,8 @@ def detect_layout(root, src_arg):
             raise GateError("--src 必须位于 --root 内")
         if not src.is_dir():
             raise GateError("--src 目录不存在")
+        if src == root / "src" and unibest and not any((src / n).exists() for n in ("pages.json", "manifest.json")):
+            return src, "generated"
         if not (src / "pages.json").is_file():
             raise GateError("--src 目录缺少 pages.json")
         if not (src / "manifest.json").is_file():
@@ -1666,6 +1688,8 @@ def detect_layout(root, src_arg):
             raise GateError("缺少 manifest.json")
         return root, "root"
 
+    if unibest and src_candidate.is_dir():
+        return src_candidate, "generated"
     if (root / "app.json").is_file() or (root / "app.js").is_file():
         raise NotApplicable("检测到微信原生小程序（app.json/app.js），本 profile 仅适配 uni-app（Vue 2/3）mp-weixin 工程")
     if (root / "project.config.json").is_file():
@@ -1678,7 +1702,7 @@ def build_parser():
         prog="check.py",
         description="miniapp profile gate for uni-app (Vue 2/3) projects targeting WeChat Mini Program (mp-weixin).",
     )
-    parser.add_argument("--root", required=True, help="uni-app 项目根目录（包含 src/pages.json 或 pages.json）")
+    parser.add_argument("--root", required=True, help="uni-app 项目根目录（unibest 的配置源或常规 pages.json 所在工程）")
     parser.add_argument("--json", action="store_true", help="仅向 stdout 输出 JSON 对象")
     parser.add_argument("--src", default=None, help="可选：源码根目录（相对 --root 或位于 --root 内），默认自动识别 src/ 或根目录")
     parser.add_argument("--dist", default=None, help="可选：已构建的 mp-weixin 产物目录（相对 --root 或位于 --root 内），用于 MINI-RES-03 包体检查")
@@ -1740,14 +1764,16 @@ def run(argv=None):
         raise GateError("--root 不存在或不是目录")
     root = Path(os.path.realpath(str(root)))
 
-    src_root, layout = detect_layout(root, args.src)
+    unibest = unibest_layout(root)
+    src_root, layout = detect_layout(root, args.src, unibest)
     if not is_within(src_root, root):
         raise GateError("源码目录必须位于 --root 内")
 
     pages_path = src_root / "pages.json"
     manifest_path = src_root / "manifest.json"
-    pages = load_jsonc(pages_path, rel_posix(pages_path, root))
-    manifest = load_jsonc(manifest_path, rel_posix(manifest_path, root))
+    pending_config = layout == "generated"
+    pages = {} if pending_config else load_jsonc(pages_path, rel_posix(pages_path, root))
+    manifest = {} if pending_config else load_jsonc(manifest_path, rel_posix(manifest_path, root))
     if not isinstance(manifest, dict):
         raise GateError("manifest.json 顶层必须是对象")
 
@@ -1793,15 +1819,24 @@ def run(argv=None):
         "layout": layout,
     }
 
-    check_routes(ctx)
-    check_config(ctx)
-    check_privacy(ctx)
+    if src_root == root / "src" and unibest:
+        ctx.stack["scaffold"] = "unibest"
+        ctx.stack["config_source"] = "typescript"
+    if pending_config:
+        ctx.mark_rule("MINI-GEN-01")
+        ctx.add("MINI-GEN-01", "pages.config.ts", 1,
+                "缺少 src/pages.json、src/manifest.json；授权构建 mp-weixin 后重跑。路由、配置、隐私与分包资源尚未验证。")
+    else:
+        check_routes(ctx)
+        check_config(ctx)
+        check_privacy(ctx)
     check_dom_bom(ctx)
     check_dynamic_code(ctx)
     check_request_boundary(ctx)
     check_http_urls(ctx)
     check_secrets(ctx)
-    check_source_asset_size(ctx)
+    if not pending_config:
+        check_source_asset_size(ctx)
     check_inline_base64(ctx)
     check_dist_size(ctx)
     check_v_for_key(ctx)

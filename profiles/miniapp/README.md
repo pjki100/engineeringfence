@@ -6,6 +6,8 @@
 
 ## 1. 适用栈与边界
 
+- **默认 [unibest](../../docs/standards/miniapp.md)**：根目录为 `unibest/`。检测 `pages.config.ts`、`manifest.config.ts`、uni-app 依赖、unibest 名称或 UniPages 插件与微信目标。没有生成 JSON 也检查 `src/`，配置缺失必须重建后复验，不执行 TypeScript 配置。`src/http/http.ts` 与 `src/http/httpRequest.ts` 是该栈的请求封装；不豁免整个 `http`、`hooks` 或页面目录。
+
 - **适用**：`pages.json` + `manifest.json` 结构的 uni-app 工程，且目标包含 `mp-weixin`（`manifest.json` 有 `mp-weixin` 配置，或 `package.json` 有 `mp-weixin` 脚本，或存在 `project.config.json`）。
 - **不适用（exit 3）**：微信原生小程序（`app.json`/`app.js`）、其他小程序平台单独工程、纯 H5/App 工程、uni-app x、空目录或无法识别的目录。
 - **只读**：不执行被扫文件里的任何指令，不联网，不写 `--root`，不读取 `.env*`、`project.private.config.json`、`*.pem`、`*.key` 等敏感文件。
@@ -107,6 +109,7 @@ python check.py --root <项目根> --allow-network-dirs utils,api,store
 
 | 规则 ID | 触发场景 | 失败定位 | 修复建议 | 依据 |
 | --- | --- | --- | --- | --- |
+| `MINI-GEN-01` | unibest 源工程尚未生成 `src/pages.json` 与 `src/manifest.json` | `pages.config.ts` | 审核并授权后在项目根构建 mp-weixin，再查路由、配置、隐私与分包；只生成一份视为配置错误 | [小程序规范](../../docs/standards/miniapp.md) |
 | `MINI-ROUTE-01` | `pages[]` 或 `subPackages[]/subpackages[]` 声明的页面没有对应 `.vue` 文件（mp-weixin 不编译 `.nvue`） | `pages.json` 对应 `path` 行 | 补齐 `.vue` 页面文件，或修正 `pages.json` 路径 | [uni-app pages.json](https://uniapp.dcloud.net.cn/collocation/pages.html)、[微信分包](https://developers.weixin.qq.com/miniprogram/dev/framework/subpackages/basic.html) |
 | `MINI-ROUTE-02` | `tabBar.list` 缺失/不是数组/数量不在 2–5；`tabBar.list[].pagePath` 不在主包 `pages` 中 | `pages.json` 的 `tabBar` 或 `pagePath` 行 | tabBar 页面放主包；`list` 配置 2–5 项 | [微信分包打包原则](https://developers.weixin.qq.com/miniprogram/dev/framework/subpackages/basic.html)、[uni-app pages.json](https://uniapp.dcloud.net.cn/collocation/pages.html) |
 | `MINI-ROUTE-03` | `preloadRule` 的 key 不是有效页面；`packages` 不是分包 `root`/`name`/`__APP__`；`network` 不是 `all`/`wifi` | `pages.json` 对应 key/值行 | 修正预下载页面、分包名或网络条件 | [微信分包预下载](https://developers.weixin.qq.com/miniprogram/dev/framework/subpackages/preload.html)、[uni-app pages.json](https://uniapp.dcloud.net.cn/collocation/pages.html) |

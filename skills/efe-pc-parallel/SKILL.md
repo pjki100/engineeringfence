@@ -23,16 +23,17 @@ description: "EFE PC 端并行开发与测试：多个 agent 并行开发 Vue 3 
 
 ## 每个 agent 必须运行
 
+新项目按 `docs/standards/pc.md`，在 `ruoyi-tdesign/ruoyi-ui/` 使用 Node ≥22 和 Yarn。依赖及脚本须先审计并获授权。原包 `test` 脚本仅打印占位信息，须补实际单测并核对用例数；未补前记缺测，不得放行。
+
 ```bash
 # PC 静态门禁（离线只读；--root 指向 PC 工程根）
 python3 profiles/pc/check.py --root <PC工程根> --json
 
-# 项目工具链（按项目实际脚本/配置执行）
-vue-tsc --noEmit
-eslint .
-# 单元测试与构建（按项目脚本）
-npm test
-npm run build
+# 项目工具链（另跑项目实际单测）
+yarn build:type
+yarn lint
+yarn stylelint
+yarn build
 
 # 浏览器实测/截图/回归（各自独立浏览器 profile 与端口，按项目实际工具执行）
 ```
@@ -47,15 +48,16 @@ npm run build
 ```bash
 # 每个 agent：各自 worktree、固定端口、独立 outDir/cacheDir、独立 browser profile
 python3 <fence-repo>/profiles/pc/check.py --root . --json > evidence/<agent>/pc-check.json
-npx vue-tsc --noEmit > evidence/<agent>/typecheck.log 2>&1
-npx eslint . > evidence/<agent>/eslint.log 2>&1
-npm test > evidence/<agent>/test.log 2>&1
-npm run build > evidence/<agent>/build.log 2>&1
+yarn build:type > evidence/<agent>/typecheck.log 2>&1
+yarn lint > evidence/<agent>/eslint.log 2>&1
+yarn stylelint > evidence/<agent>/stylelint.log 2>&1
+# 另跑项目真实单测并记录断言数；原包 test 是占位命令，不算通过
+yarn build > evidence/<agent>/build.log 2>&1
 # 浏览器回归/截图：独立 profile/上下文与固定端口，输出到 evidence/<agent>/shots/
 
 # 汇合后：同一集成提交与锁文件，重建同一版本并跑全量检查
 python3 <fence-repo>/profiles/pc/check.py --root . --json
-npx vue-tsc --noEmit && npx eslint . && npm test && npm run build
+yarn build:type && yarn lint && yarn stylelint && yarn build
 # 全量浏览器回归 + UI 同状态对比；任一失败整体拒绝
 ```
 

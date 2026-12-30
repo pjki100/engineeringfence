@@ -1,5 +1,7 @@
 # profiles 目录
 
+[新项目默认基线](../scaffold/README.md) 使用 `ruoyi-tdesign`、其下 `ruoyi-ui` 以及 `unibest`；SQL 属于 backend。`examples/` 仅为规则测试夹具。开发与验收分别见 [PC](../docs/standards/pc.md)、[后端](../docs/standards/backend.md)、[数据库](../docs/standards/database.md)、[小程序](../docs/standards/miniapp.md)。
+
 本目录存放 `tools/fence_profiles.py` 可加载的**可信 profile 模块**。每个模块目录必须同时包含：
 
 ```text
