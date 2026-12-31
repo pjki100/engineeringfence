@@ -13,11 +13,11 @@
 
 | 支柱 | 内容 | 落地物 |
 | --- | --- | --- |
-| ① Verification 验证 | 让 agent 像用户一样真实运行应用、收集证据；**CLI + Feature Map**（CLI 提供控制，Feature Map 提供上下文） | 验证 CLI 契约、feature map、截图 / 布局 JSON、数据库回读、受控测试数据 |
+| ① Verification 验证 | 让 agent 像用户一样真实运行应用、收集证据；**项目验证 skill + CLI + 行为级 Feature Map**（skill/CLI 提供控制，feature map 提供四问上下文：存在什么/用户如何到达/如何驱动/哪里容易骗人） | 项目验证 skill（`$efe-verify`、`templates/verify-*.md`）、验证 CLI 契约、`feature-map.tsv` 与 `features/*.md`、截图 / 布局 JSON、数据库回读、受控测试数据 |
 | ② 高质量 Skills + Evals | 把工程标准 / 失败模式写成 skill；eval = skill 的单元测试（rubric、盲测、异构裁判、循环到 10/10） | 门闸文档、审核 skill、验收合同模板、skill eval rubric |
 | ③ Agent 友好架构 + 硬约束 | 代码库结构、lint / 编译 / CI 等能让 CI 变红的硬约束；最短路径就是正确路径 | 分层与所有权、构建 / 测试、检查命令、CI 门禁 |
 
-三根支柱缺一不可：只有验证没有硬约束，错误会反复出现；只有 skills 没有 eval，无法判断 skill 是否可靠；只有架构没有验证，无法证明功能真的工作。
+三根支柱缺一不可：只有验证没有硬约束，错误会反复出现；只有 skills 没有 eval，无法判断 skill 是否可靠；只有架构没有验证，无法证明功能真的工作。验证层由 `$efe-verify` 生成/维护的项目本地验证 skill 与行为级 feature map 落地（实际驱动真实运行构建、清理不删证据、随代码维护），证据交给 `flow_verify`/`ui_compare`/O03–O05；可选 `$efe-adversarial` 补充属性/随机探索与独立对抗审查。
 
 ## 3. 信任阶梯（Stage 0–5）
 
@@ -78,6 +78,8 @@ O01–O10 中的 O07 要求交付时给出**基于实证**的模型信任曲线�
 - **小而原子化的 PR**：一个 PR 只做一件事，便于回滚、定位和作为上下文；不交超大 PR。
 - **Feature Map**：物化的记忆——有哪些功能、用户怎么到达、快捷键、DOM / 控件选择器、对应源码 / 证据 / 用例；由自动化 / 园丁维护。
 - **验证 CLI**：可复现地运行应用、收集证据、断言、生成报告；不让每个 agent 临时写不同脚本。
+- **学习循环（reflect / ruminate / meditate / correct）**：每次纠正/每波收尾做 reflect，先问能否结构化（lint/类型/脚本/检查/测试/模板），否则路由到 `lessons-ledger.tsv`、对应 skill、规则表/原则或 backlog；周期性 ruminate 挖掘历史模式、meditate 修剪合并与审查 skill；同类错误 ≥2 次用 correct 修到最高层并证明检查在旧错误上变红。详见 [`docs/04-self-loop.md`](./04-self-loop.md) §1.1、[`docs/10-engineering-principles.md`](./10-engineering-principles.md) 与 [`skills/efe-review-rsi/references/learning-loop.md`](../skills/efe-review-rsi/references/learning-loop.md)；不另起重复台账。
+- **规则表**：维护“规则 → 由什么强制 → 落点”；规则在而检查不在 = 待结构化候选，不是已完成固化。
 
 ## 7. 反模式
 

@@ -57,6 +57,10 @@ python3 tools/efe_feedback.py --root <项目根> --json
 
 | 阶段 | 做什么 | 调用 |
 | --- | --- | --- |
+| 验证 skill 与 feature map | 项目本地 verify-<app> 的生成/维护/驱动/取证/清理 + 行为级 feature map（四问），对接 `flow_verify`（O04）、`ui_compare`（O03）与 O03–O05 证据 | `$efe-verify` |
+| 代码理解与批判 | 解释“X 怎么工作”、简单单代理/复杂 2–4 并行只读探索、架构批判 rubric 与裁决、blast-radius 安全事实证明 | `$efe-how` |
+| 对抗与属性验证 | 不变量/属性测试、随机/组合探索、失败 trace 复现/收缩/台账分诊、独立对抗审查；Bombadil/Hegel 等为可选工具 | `$efe-adversarial` |
+| 场景 playbooks | feature / bug-fix / investigation / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight / session pickup / pause / authoring-a-skill / no-comments / figure-it-out，映射现有门禁与 worker 分工 | `$efe-playbooks` |
 | 静态 profiles | backend / pc / miniapp / performance / api_latency / delivery / ui_compare / flow_verify | `$efe-profiles` |
 | 测试三件套 | UI 对比（`ui_compare` + O03）、流程验证（`flow_verify` + O04）、性能（`performance` + `api_latency` + O02） | `$efe-testing` |
 | 接口与性能 | 方案优先 > 逐接口授权 > 3s 兜底；原始样本与逐接口报告 | `$efe-api-performance` |
@@ -75,7 +79,8 @@ python3 tools/efe_feedback.py --root <项目根> --json
 - **工具缺失 ≠ 业务失败**：缺失必需/按栈需要工具时明确 `BLOCKED_TOOL`/降级说明并建议安装或回退，不判 PASS/FAIL、不伪造通过。
 - **worker 调度**：`worker-plan` 自动生成；默认不自动创建线程/不消耗平台额度，创建 worker 需具备 Capy crew/thread 权限且用户明确确认；一个文件一个 owner、实现与审核分离。
 - **swarm 调度**：`$efe-swarm` 仅在 solution-review 通过且 `human_approved=true`、worker-plan 已生成/结构合法时输出 `swarm-dispatch.md/json`；缺任一停在 `pending_human`/`BLOCKED`、不生成 worker brief；离线只读、不调用平台 API、不创建线程/不消耗额度；创建 worker 需用户明确确认与 Captain 权限；测试/审核独立于实现、一个文件一个 owner；不自动合并/发布/写生产。
+- **新增工作流边界**：`$efe-verify`/`$efe-how`/`$efe-adversarial`/`$efe-playbooks` 与 `docs/10-engineering-principles.md` 只提供流程与判断依据，不替代 `fence_gate.py`/`fence_profiles.py`/profile 检查、8 条清单、独立审核与人工审批；Bombadil/Hegel 等外部工具为可选能力（缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖、不全局安装）；任何 playbook/overnight 都不自动合并、不自动发布、不夜间自动部署；外部来源与许可见 `THIRD_PARTY_NOTICES.md`。
 - 退出码 `0` 只表示材料/所跑检查通过，可进入人工审核；`production_acceptance` 固定 `not_determined`。
 - 本 skill 是流程指引，**不能自动强制门禁**；门禁由脚本退出码、CI 与人工审批执行。
 - 必须人工审批：技术方案/草案确认（human_approved）、凭据/TLS、全局变量、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布、信任阶段升级。
-- 细则：`README.md`、`docs/01`–`docs/09`、`docs/performance-testing.md`、`tools/`、`templates/`、`profiles/`、`examples/all-profiles/`、`examples/miniapp-parallel-poc/`。
+- 细则：`README.md`、`docs/01`–`docs/10`、`docs/performance-testing.md`、`tools/`、`templates/`（含 `verify-skill.md` / `verify-feature.md` / `verify-features-index.md`）、`profiles/`、`examples/all-profiles/`、`examples/miniapp-parallel-poc/`、`THIRD_PARTY_NOTICES.md`。

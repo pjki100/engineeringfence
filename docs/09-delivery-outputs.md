@@ -45,6 +45,13 @@
 
 > 逐项字段与正反例见 [`profiles/delivery/README.md`](../profiles/delivery/README.md)；接口性能细则见 [`docs/performance-testing.md`](./performance-testing.md) 与 [`profiles/api_latency/README.md`](../profiles/api_latency/README.md)。
 
+**证据来源衔接（不改变上表机器契约）**：
+- O03/O04/O05：真实驱动、同状态截图、流程步骤与副作用证据由项目本地验证 skill + 行为级 feature map 提供（`$efe-verify`，`templates/verify-*.md`），再交给 `ui_compare`（O03）/`flow_verify`（O04）做证据门禁；O03 布局与流程业务含义、O04 覆盖与 O05 可用性仍须人工/独立审核。
+- O06 风险：可引用 `$efe-how` 的 blast-radius（安全事实 + 运行证明或 `unproven`）与 `$efe-adversarial` 的属性/对抗发现；未证明项标 unproven/未验证，不写成实测。
+- O08 建议：由 `$efe-review-rsi` 学习循环（reflect / ruminate / meditate / correct）产生，状态严格区分 `proposed / landed / verified`；`verified` 须有验证人与证据并落 ①/②；规则表见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md)。
+- O10 回馈：通用改进脱敏后走 `$efe-feedback`；私有会话、项目细节与原始数据绝不进入公开包；任何 playbook/overnight 都不自动合并/发布/写生产。
+- 任务型工作流按 `$efe-playbooks` 执行（feature / bug-fix / investigation / refactor / perf / visual parity / opening-a-PR / shipping / overnight 等）；overnight 只推进到 verified + CI 绿 + 待人工审批。
+
 ## 3. 状态分列与不可绕过规则
 
 `delivery-outputs.json` 中每项 `status` 只能是：

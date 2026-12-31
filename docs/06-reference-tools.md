@@ -1,10 +1,10 @@
 # 06 参考工具与插件说明
 
-> 本文说明本方案参考的两个工具生态：**pstack** 与 **WorkBuddy 三道闸技能**。每条尽量附来源 URL；写文档前已联网核实的内容标注「已核实」，核实不到的标注「来源待核实」，不编造。
+> 本文说明本方案参考的工具生态：**pstack**、**WorkBuddy 三道闸技能**，以及 2026-12-31 整合学习的 **brainmaxxing**、**how**、**verification-skill-example**、**bombadil**、**noodle**。每条尽量附来源 URL；写文档前已核实的内容标注「已核实」，核实不到的标注「来源待核实」，不编造。
 >
-> 核实日期：2026-12-29。开源仓库内容与技能名可能随作者更新变化，使用前请以仓库当前内容为准。
+> 核实日期：2026-12-29（pstack / WorkBuddy）；2026-12-31（brainmaxxing / how / verification-skill-example / bombadil / noodle，只读克隆阅读并核对许可文件）。开源仓库内容与技能名可能随作者更新变化，使用前请以仓库当前内容为准。
 >
-> WorkBuddy 三个技能的原文已收录在 [`skills/workbuddy/`](../skills/workbuddy/README.md)，为第三方作品，版权归原作者所有，不在本仓库 MIT 许可范围内。
+> WorkBuddy 三个技能的原文已收录在 [`skills/workbuddy/`](../skills/workbuddy/README.md)，为第三方作品，版权归原作者所有，不在本仓库 MIT 许可范围内。2026-12-31 整合的外部来源均为学习后中文改写（MIT 来源保留版权/许可归属；`verification-skill-example` 无 LICENSE，只学结构与做法、不复制原文），完整归属见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。
 
 ## 1. pstack
 
@@ -39,7 +39,13 @@
 | `no-prose` | 审计面向 agent 的非结构化文字，用代码、类型、lint、测试替换可强制规则，再用盲测消融精简剩余文字 | 对应「能用检查 / 模板强制的就不只写文字」 | <https://github.com/backnotprop/pstack/blob/main/skills/no-prose/SKILL.md> |
 | `blast-radius` | 在变更发布前找出 diff 之外可能被破坏的地方，并用真实代码运行证明安全前提 | 对应文件所有权、影响范围评估、回归检查 | <https://github.com/backnotprop/pstack/blob/main/skills/blast-radius/SKILL.md> |
 | `create-verification-skill` | 生成项目本地的验证 skill，像用户一样驱动应用（任意语言 / 框架 / 平台） | 对应 verification CLI 契约与 `verification-review` skill | <https://github.com/backnotprop/pstack/blob/main/skills/create-verification-skill/SKILL.md> |
-| `swarm` | 扇出 N 个并行 worker，汇总为一份报告；支持分片、竞速、混合形态 | 对应并行派发；本方案改写为受串行约束（桌面锁 / 单写端 / 页面锁）限制的并行 | <https://github.com/backnotprop/pstack/blob/main/skills/swarm/SKILL.md> |
+| `swarm` | 扇出 N 个并行 worker，汇总为一份报告；支持分片、竞速、混合形态 | 对应并行派发；本方案改写为受串行约束（桌面锁 / 单写端 / 页面锁）限制的并行；已融入 `$efe-swarm` 编排纪律与 `$efe-playbooks` | <https://github.com/backnotprop/pstack/blob/main/skills/swarm/SKILL.md> |
+| `maintain-verification-skill` | 周期性维护验证 skill 与 feature map：源码并行读取 + 单实例 live sweep + 只提交已证明修正 | 对应 `$efe-verify` 路径 B（clean/changed/blocked）；不编辑产品代码、证据清理后仍存活、unreachable 须有前置条件与尝试路由 | <https://github.com/backnotprop/pstack/blob/main/skills/maintain-verification-skill/SKILL.md> |
+| `interrogate` | 对抗审查：对手尝试击破变更/设计，只有运行证明的发现才保留；不应用修复 | 对应 `$efe-adversarial` 工作流 5（fresh agent 不看测试、只保留有运行证据的发现、drop 风格/未证明项） | <https://github.com/backnotprop/pstack/blob/main/skills/interrogate/SKILL.md> |
+| `figure-it-out` | 无匹配 playbook 时设计可审计工作流：可证伪完成谓词、rigor 级别、验证 harness 先于功能、假设循环、决策轨迹 | 对应 `$efe-playbooks` figure-it-out；VERIFIED / NOT VERIFIED / INCONCLUSIVE（inconclusive 不是 pass） | <https://github.com/backnotprop/pstack/blob/main/skills/figure-it-out/SKILL.md> |
+| `no-comments` | 审计注释/约束：删死代码与过时/绕过注释，能强制的约束先固化再删，不能强制的保留并带原因/到期/批准 | 对应 `$efe-review-rsi` 注释与约束审计、`$efe-playbooks` no-comments、`docs/10` P27 | <https://github.com/backnotprop/pstack/blob/main/skills/no-comments/SKILL.md> |
+| `poteto-mode/playbooks/*` | feature、bug-fix、investigation、refactor、perf-issue、visual-parity、multi-phase-plan、opening-a-pr、shipping、autonomous-run、session-pickup、pause-safely、authoring-a-skill、worktree-cleanup 等任务型步骤 | 对应 `$efe-playbooks` 路由表与 `references/playbooks.md`；全部映射 EFE 门禁/命令/worker 分工；**不采用自动合并、自动发布、夜间自动部署或绕过人工审批** | <https://github.com/cursor/plugins/tree/main/pstack/skills/poteto-mode/playbooks> |
+| `principle-explain-the-number` / `principle-laziness-protocol` / `principle-minimize-reader-load` / `principle-model-the-domain` / `principle-type-system-discipline` / `principle-separate-before-serializing-shared-state` | 数字解释、最小改动、降低读者负担、领域建模、类型纪律、先消除共享再串行 | 对应 `docs/10-engineering-principles.md`（P04/P08/P10/P13/P20/P26）与 perf/refactor/review/parallel 技能 | <https://github.com/cursor/plugins/tree/main/pstack/skills> |
 
 ### 1.3 被采用的 principles
 
@@ -60,9 +66,10 @@
 1. 在 worker 的环境里安装 pstack：`npx skills add backnotprop/pstack`，按需选择上述 skills / principles。
 2. 把 `principle-*` 作为规则引用来源：在 `AGENTS.md` / `CREW.md` 中写明「遵循 pstack 的 prove-it-works / encode-lessons-in-structure / boundary-discipline 等原则」，并链接到具体 skill 文件。
 3. 用 `show-me-your-work` 的 TSV 格式作为 `decision-log.tsv` 的写法参考；用 `correct` 的「先架构、再类型、再 lint、再测试、最后文档」作为纠正固化顺序。
-4. 用 `create-verification-skill` 生成项目本地的验证 skill，再按 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md) 固化命令契约。
-5. 用 `swarm` 做并行扇出时，必须叠加本方案的串行约束与信任阶梯上限；不要因为工具支持扇出就直接开满。
-6. 不要原样复制 pstack 文本；按你的项目术语、技术栈和红线改写，并保留来源链接与致谢。
+4. 用 `create-verification-skill` / `maintain-verification-skill` 生成项目本地的验证 skill，再按 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md) 固化命令契约；本仓库已把这套流程整合为 `$efe-verify` + [`templates/verify-skill.md`](../templates/verify-skill.md) / [`verify-feature.md`](../templates/verify-feature.md) / [`verify-features-index.md`](../templates/verify-features-index.md)，**不需要先安装 pstack**。
+5. 用 `swarm` 做并行扇出时，必须叠加本方案的串行约束与信任阶梯上限；不要因为工具支持扇出就直接开满；编排纪律已整合进 `$efe-swarm`。
+6. `poteto-mode` 的 playbooks、`interrogate`、`figure-it-out`、`no-comments` 等已按 EFE 术语/门禁/红线改写进 `$efe-playbooks`、`$efe-adversarial`、`$efe-review-rsi` 与 `docs/10-engineering-principles.md`；**不引入 Cursor 专属工具/模型 slug 假设**，也不采用自动合并/夜间自动发布。
+7. 不要原样复制 pstack 文本；按你的项目术语、技术栈和红线改写，并保留来源链接与致谢。
 
 ## 2. WorkBuddy 三道闸技能
 
@@ -241,3 +248,67 @@ WorkBuddy 技能市场提供三个行为级闸门技能。本仓库已收录其�
 | 本仓库 WorkBuddy 副本 | `skills/workbuddy/` | 已收录全文（不含 `_icon.png` 与 `_skillhub_meta.json`）；第三方技能，不在 MIT 许可范围 |
 | 信任曲线中文整理 | <https://blog.hyperindex.org/poteto-2000-prs-a-month-trust-agents/> | 已核实（链接存在） |
 | 信任阶梯图解 | <http://haolijie.yryc.wang/LaurenTan_TrustLevelToAgent_WithGrokBot.html> | 已核实（链接存在） |
+
+## 3. 2026-12-31 整合的外部技能包
+
+> 本节记录本轮学习整合的 5 个来源（pstack 已在 §1 覆盖）。所有来源只读克隆到本地临时目录阅读，**未把外部仓库提交进本仓库**；许可与版权归属见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。核心落点：`$efe-verify`（验证 skill + 行为级 feature map）、`$efe-how`（代码理解与批判）、`$efe-adversarial`（对抗/属性验证）、`$efe-playbooks`（场景 playbooks）、`$efe-review-rsi`（学习循环与 UI 质量清单）、`docs/10-engineering-principles.md`（原则与规则强制）。
+
+### 3.1 brainmaxxing
+
+- **仓库**：<https://github.com/poteto/brainmaxxing>（已核实，MIT，Copyright (c) 2026 Lauren Tan）。
+- **是什么**：持久记忆 vault（`brain/` 索引 + 16 条工程原则）与六个技能——学习循环 `reflect`（会话后写记忆）/ `ruminate`（挖掘历史会话）/ `meditate`（审计修剪、提炼原则、审查 skill），结构化工作 `plan` / `review`，以及索引注入/重建 hooks。
+- **学到的核心做法**：① 不是所有东西都值得记：高信号 / 高频 / 高影响三选一；② 先问能否变 lint/脚本/检查/结构强制，能则不写笔记；③ 路由：代码库知识/原则 → 记忆，skill 流程问题 → 直接改 skill，后续工作 → backlog；④ 记忆条目一主题一文件、索引仅链接、定期修剪合并、新原则需独立 + 2+ 证据 + 可执行；⑤ 挖掘历史时按频率/事实准确性/影响积极过滤，引用原话并脱敏。
+- **EFE 落点**：融入 `skills/efe-review-rsi/references/learning-loop.md`、`skills/efe-review-rsi/SKILL.md` 与 `docs/04-self-loop.md` §1.1；**不另起一套台账**（唯一缺陷台账仍是 `lessons-ledger.tsv`，信任曲线/园丁/O08/O10 照旧）；原则融入 `docs/10-engineering-principles.md`。不采用其 Obsidian vault 文件布局或 Claude Code hooks 作为强制依赖。
+
+### 3.2 how
+
+- **仓库**：<https://github.com/poteto/how>（已核实，MIT，Copyright (c) 2026 Lauren Tan）。
+- **是什么**：代码库解释与批判技能。简单问题单代理一次解释；复杂问题拆 2–4 个并行探索角度 → 综合解释（Overview / Key Concepts / How It Works / Where Things Live / Gotchas）；批判模式先解释，再让多个模型/视角按 rubric（抽象契合、数据模型、边界纪律、演进准备、复杂度 vs 价值、一致性）独立找架构问题，lead 按 Act on / Consider / Noted / Dismissed 裁决。
+- **EFE 落点**：新增 `$efe-how`（`skills/efe-how/SKILL.md` + `references/critique-rubric.md` + `references/prompts.md`），并把 `blast-radius`（pstack）作为子流程（找出安全所依赖的一个事实，用真实代码运行证明；未证明写 `unproven`）。适配 Capy 只读子代理/线程与模型路由；无并行能力时串行并如实标注，不写死模型 slug；不采用 Cursor 专属 `Task`/模型名。
+
+### 3.3 verification-skill-example
+
+- **仓库**：<https://github.com/poteto/verification-skill-example>（已核实；**无 LICENSE 文件**，README 自称 heavily fictionalized example / private reference）。
+- **学到的结构与做法**：项目本地验证 skill（launch / doctor / drive / prove / clean up）+ 行为级 feature map（按功能分文件；固定四问：存在什么、用户如何到达、如何驱动、哪里容易骗人；`features/README.md` 给约定与 sweep 顺序；proof bar：走真实用户路径、同一记录包含触发与稳定终态、验证副作用而不只像素、doctor 先行、清理不删证据、随代码或维护通道更新）。
+- **边界**：**没有复制该仓库任何原文、示例应用名/虚构内容、路径或脚本**；仅学习结构与做法，用中文独立改写为 `$efe-verify` 与 `templates/verify-skill.md`、`templates/verify-feature.md`、`templates/verify-features-index.md`，并对接 `flow_verify`（O04）、`ui_compare`（O03）、`feature-map.tsv` 与 O03–O05。
+
+### 3.4 bombadil（含 hegel / hegel-review）
+
+- **仓库**：<https://github.com/antithesishq/bombadil>（已核实，MIT，Copyright (c) 2024 Antithesis）。
+- **是什么**：Web / 终端 UI 的属性测试（property-based testing / fuzzing）工具：用 TypeScript 写 properties（always / eventually / never 等）与 action generators；循环执行 extract state → check properties → choose action → wait for event；支持有界 fuzz、保留 trace、复现、收缩（实验性）、trace 检查；仓库 `.agents/skills/` 含 fuzzing / writing-specifications / investigating-failures 与 Hegel 属性测试、hegel-review 审查清单。
+- **EFE 落点**：新增 `$efe-adversarial`（风险面枚举、accept/reject 属性、定值 vs 有效性、生成器全定义域、UI 随机/组合探索、失败台账分诊、独立对抗审查三视角、PBT 审查清单），并写入 `references/bombadil-optional.md`。**Bombadil / Hegel 均为可选能力**：不随插件分发二进制/源码，不设强制依赖，不全局安装；工具缺失记 `BLOCKED_TOOL`/未运行，不判 PASS/FAIL；不采用其自动下载浏览器/外部脚本执行。
+
+### 3.5 noodle
+
+- **仓库**：<https://github.com/poteto/noodle>（已核实，MIT，Copyright (c) 2026 Lauren Tan）。
+- **是什么**：多 agent 编排/调度工具与技能套件（plan / execute / quality / refine / review / adversarial-review / testing / debugging / meditate / ruminate / reflect / brain / frontend-design / interaction-design / make-interfaces-feel-better / skill-creator 等）：lead 编排不替实现、teammate 在隔离 worktree 实现、review before merge、跨提供方/对抗审查、失败时间盒、one plan at a time、UI 设计与交互打磨原则。
+- **EFE 落点**：编排与角色分工/失败时间盒/一次一个计划等融入 `$efe-swarm` 与 `$efe-playbooks`；验收/审查/调试流程融入 `$efe-playbooks`、`$efe-review-rsi`；UI 打磨（同心圆角、光学居中、阴影、tabular-nums、标题 balance、命中区 ≥40×40、transition 指定属性、will-change 节制、reduced-motion、动效时长档位、空/加载/错误/禁用态）提炼为 `skills/efe-review-rsi/references/ui-quality-checklist.md`，并接入 `$efe-pc-parallel`、`$efe-miniapp-parallel` 与视觉复审。**不引入 Noodle 运行时/调度器/自动合并**；不采用其“自动安装技能/跳过人工确认”的自主模式。
+
+### 3.6 本轮采用 / 改写 / 不采用总表
+
+| 来源条目 | 采用方式 | 落点 | 说明 |
+| --- | --- | --- | --- |
+| pstack playbooks（feature/bug-fix/investigation/refactor/perf/visual-parity/multi-phase-plan/opening-a-pr/shipping/autonomous/session-pickup/pause-safely/authoring-a-skill） | 采用并改写 | `$efe-playbooks` + `references/playbooks.md` | 映射 EFE 门禁/命令/worker 分工；**不采用自动合并、自动发布、夜间自动部署** |
+| pstack `create-verification-skill` / `maintain-verification-skill` + verification-skill-example 结构 | 采用并改写 | `$efe-verify` + `templates/verify-*.md` | 不复制无许可原文；对接 flow_verify/ui_compare/O03/O04 |
+| pstack `how` + poteto/how 多角度解释与批判 rubric | 采用并改写 | `$efe-how` + references | 适配 Capy 只读子代理/线程；不写死模型 slug |
+| pstack `blast-radius` | 采用 | `$efe-how` blast-radius 子流程 | 安全事实 + 运行证明或 unproven |
+| pstack `interrogate` + noodle adversarial-review + bombadil/hegel 对抗审查 | 采用并改写 | `$efe-adversarial` | fresh agent 不看测试；只保留有运行证据的发现；可选工具 |
+| pstack `correct` / `reflect` + brainmaxxing reflect/ruminate/meditate | 采用并改写 | `$efe-review-rsi` 学习循环 + `docs/04` §1.1 | 复用 `lessons-ledger.tsv`/信任曲线/O08/O10；不另起台账 |
+| pstack `no-comments` | 采用并改写 | `$efe-review-rsi` 注释与约束审计 + `$efe-playbooks` no-comments | 能结构化的先固化再删注释；不删安全抑制无等价保障 |
+| pstack / brainmaxxing 工程原则（约 20+ 条） | 采用并本地化 | `docs/10-engineering-principles.md` | 中文改写并映射 EFE 门禁；保留 MIT 归属 |
+| bombadil UI 属性测试与 trace 流程 | 采用并改写 | `$efe-adversarial` + `references/bombadil-optional.md` | 可选工具，不设强制依赖、不随附二进制 |
+| hegel / hegel-review 属性测试与审查清单 | 采用并改写 | `$efe-adversarial/references/pbt-review-checklist.md` | 12 项审查 + EFE 补充检查 |
+| noodle 编排/角色/验收/审查/调试/UI 打磨 | 采用并改写 | `$efe-swarm`、`$efe-playbooks`、`$efe-review-rsi/references/ui-quality-checklist.md`、`$efe-pc-parallel`、`$efe-miniapp-parallel` | 不引入 Noodle 运行时、自动合并或绕过人工确认 |
+| Cursor 专属工具/模型 slug、自动合并/自动发布/夜间自动部署、自动安装全局工具/浏览器、外部仓库源码/二进制 | 不采用 | — | 与 EFE 平台中立、离线/静态门禁、人工审批红线冲突 |
+
+### 3.7 本轮来源核实清单
+
+| 来源 | URL | 许可 / 核实结果 |
+| --- | --- | --- |
+| brainmaxxing | <https://github.com/poteto/brainmaxxing> | 已核实（只读克隆，读取 README、brain/、`.agents/skills/`）；`LICENSE` 为 MIT（Copyright (c) 2026 Lauren Tan） |
+| how | <https://github.com/poteto/how> | 已核实（读取 README、`skills/how/SKILL.md` 与 4 个 references）；`LICENSE` 为 MIT（Copyright (c) 2026 Lauren Tan） |
+| verification-skill-example | <https://github.com/poteto/verification-skill-example> | 已核实（读取 README、`.cursor/skills/verify-atlas/SKILL.md`）；**无 LICENSE 文件**，只学结构与做法、未复制原文 |
+| bombadil | <https://github.com/antithesishq/bombadil> | 已核实（读取 README、manual、`.agents/skills/`、examples）；`LICENCE` 为 MIT（Copyright (c) 2024 Antithesis） |
+| noodle | <https://github.com/poteto/noodle> | 已核实（读取 README、`.agents/skills/` 核心技能与 references）；`LICENSE` 为 MIT（Copyright (c) 2026 Lauren Tan） |
+| cursor/plugins pstack | <https://github.com/cursor/plugins/tree/main/pstack> | 已核实（读取 `pstack/` 的 SKILL/playbooks/principle/references）；`pstack/LICENSE` 为 MIT（Copyright (c) 2026 Lauren Tan）；仓库顶层无 LICENSE，仅引用 `pstack/` 子目录 |
+| 本仓库归属声明 | [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) | 已写入全部 MIT 来源版权/许可与 `verification-skill-example` 无许可边界 |

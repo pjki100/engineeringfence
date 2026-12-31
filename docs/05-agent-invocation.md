@@ -55,6 +55,7 @@ flowchart TD
 | 禁止 force push / amend 他人提交 / rebase 已合入提交 / 删除他人分支 | 保护历史与可追溯性 |
 
 - 门禁通过且 `human_approved=true` 后，按 `$efe-swarm` 产出的 `swarm-dispatch.md/json` 派发：以其中的波次/批次/`parallelism.max_active_workers` 为并行上限，worker brief 作为 `tools.thread.create` 任务说明并用 `tools.message.agent` 派发；排队/失败重试与证据汇总按 `skills/efe-swarm/SKILL.md` 执行；普通环境不得伪造 worker 或结果。
+- **任务路由与只读探索**：任务型工作流按 `$efe-playbooks` 选择（feature / bug-fix / investigation / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight / figure-it-out 等），仍受 S0–S8、D1–D15 与人工审批约束；代码理解/架构批判/blast radius 用 `$efe-how`——简单问题单代理，复杂问题拆 2–4 个互不重叠的只读角度并行（Capy 可用只读子代理/线程；无权限时串行并如实标注），综合后再裁决；验证 skill 维护的源码波用只读子代理（`$efe-verify`）；独立对抗审查用 fresh agent/线程且**不看测试**（`$efe-adversarial`）。只读 brief 必须自包含、不改文件、不伪造并行或结果；大输出解析放子代理，主线程留摘要（`docs/10-engineering-principles.md` P14/P21/P22/P23）。
 
 ## 4. 集成节奏
 
@@ -122,9 +123,11 @@ flowchart TD
 | --- | --- | --- |
 | `AGENTS.md` | 规则 | 负责人自己的常驻规则（只注入负责人） |
 | `CREW.md` | 规则 | 所有 crew 线程共用规则（每回合读） |
-| `skills/verification-review` | skill | 对比报告审核流程 + 8 条清单 |
+| `skills/efe` / `skills/efe-*` | skills | EFE 插件 15 个技能：`$efe` 默认流水线；`$efe-verify`（项目验证 skill + 行为级 feature map）、`$efe-how`（代码理解与架构批判 + blast radius）、`$efe-adversarial`（属性/对抗验证，Bombadil/Hegel 可选）、`$efe-playbooks`（场景 playbooks）、`$efe-swarm`、`$efe-profiles`、`$efe-testing`、`$efe-api-performance`、`$efe-delivery`、`$efe-review-rsi`（审核 + 学习循环 + UI 质量清单）、`$efe-feedback`、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-tools` |
+| `docs/10-engineering-principles.md` | 文档 | 工程原则与“规则 → 由什么强制”对照表（pstack / brainmaxxing / noodle 改写） |
+| `skills/verification-review` | skill | 对比报告审核流程 + 8 条清单（可并入项目验证 skill / `$efe-review-rsi`） |
 | 门闸文档 01–09 | 文档 | 全局约束、代码规范、UI 交互、功能质量、门闸与验收、并行围栏、审核打回、切片清单、信任曲线、自循环 |
-| `templates/*` | 模板 | 验收合同、门控报告、门控决策 JSON、O01–O10 交付索引（`delivery-outputs.json` / `delivery-outputs.md`）、决策日志、worker 交接、feature map、skill eval rubric、verification CLI 契约、ownership、fence-profiles、lessons-ledger |
+| `templates/*` | 模板 | 验收合同、门控报告、门控决策 JSON、O01–O10 交付索引（`delivery-outputs.json` / `delivery-outputs.md`）、决策日志、worker 交接、feature map、skill eval rubric、verification CLI 契约、ownership、fence-profiles、lessons-ledger、项目验证 skill 模板（`verify-skill.md` / `verify-feature.md` / `verify-features-index.md`） |
 | `tools/fence_gate.py` | 校验器 | 无依赖 Python 标准库材料门校验（决策/报告/合同/交接/台账/所有权/证据/head/阈值/适用性声明）；只看材料，不执行必跑项；`tests/test_fence_gate.py` 正反例回归 |
 | `tools/fence_profiles.py` | 统一入口 | 读取项目显式 `fence-profiles.json`（可选 `profile_roots` 指定各 profile 子目录），只运行工具仓固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery}/check.py`；可选联动材料门；不执行目标项目脚本；正式验收（`require_acceptance=true` 或 `--require-acceptance`）时 baseline 不算验收，且必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；预检时 `acceptance_satisfied=false`、未要求的 `*_satisfied=false`，backend 仅代码静态预检并警告“非接口验收”；`tests/test_fence_profiles.py` 集成测试 |
 | `profiles/backend/`、`profiles/pc/`、`profiles/miniapp/`、`profiles/performance/`、`profiles/api_latency/`、`profiles/delivery/`、`profiles/ui_compare/`、`profiles/flow_verify/` | profile 模块 | 八个已集成的可信模块（各含 `check.py` / `test_check.py` / `README.md`）；backend 为 RuoYi 风格 Java / 严格 MVC / 单表使用脚手架 MyBatis-Plus 封装、手写与自定义 SQL 在 Mapper XML / 新业务表八字段 / 建表迁移静态检查（禁止注解/Provider/Java 字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除；默认强制 tenant_id 与 del_flag；历史表/非 MySQL 方言不强行套新库 DDL 规则但新增业务表不豁免），pc 为 Vue 3 + TypeScript 静态检查（支持 `--baseline` 冻结存量），miniapp 仅 uni-app → mp-weixin（并行模式见其 README），performance 是预算 + 结果、不发流量，api_latency 是 API-3S 后端接口性能硬门（适用性能方案优先/3s 兜底/逐接口授权/中文报告），delivery 是 O01–O10 交付输出清单（非 D16，不改 D1–D15），ui_compare 是 UI 对比像素门禁（O03，不启动浏览器），flow_verify 是流程验证证据门禁（O04，不执行目标项目代码）；多模块项目可用 manifest `profile_roots` 指定各 profile 子目录；`$efe` 默认流水线可用 `tools/efe_run.py` 汇总到 `efe-output/`（不执行目标项目命令、不伪造 pass） |

@@ -42,6 +42,11 @@
 | **C. 已有项目接入 / 交付前检查** | `$efe 检查当前项目：先做工具 preflight 表格，再跑适用 profiles 与交付检查，列出缺测与待人工。` | 先出 preflight 表格；缺必需/按栈需要工具记 `BLOCKED_TOOL`/降级建议，**不伪造 PASS**；不自动合并/发布。 |
 | **D. 把项目经验做 RSI 上游回馈** | 调用 `$efe-feedback`，或 `python3 tools/efe_feedback.py --root <项目根> --json`（输入模板 `templates/feedback-input.json`）。 | 默认停在待人工；自动拒绝私有路径/内部代号/人员/凭据/原始数据；无改动输出 `no_upstream_change`；你确认脱敏并授权 `--authorized-submit --human-confirmed` 才发公开 PR，不自动合并/不改 main。 |
 | **E. 方案已确认，自动分工开发/测试/审核** | `$efe-swarm`（或 `python3 tools/efe_swarm.py --root <项目根> --out efe-output --json`） | 仅在 solution-review 通过且 `human_approved=true`、worker-plan 已生成时输出 `swarm-dispatch.md/json`（每个 worker 的 brief、独占文件范围、验收命令、报告路径、依赖波次、并行上限）；测试/审核 worker 独立于实现 worker；方案确认后仍需你**再次明确确认创建 worker**，Captain 才按波次用 `tools.thread.create` + `tools.message.agent` 派发；缺任一条件停在 `pending_human`/`BLOCKED`、不生成 worker brief；不自动合并/发布/写生产。 |
+| **F. 项目验证 skill + 行为级 feature map** | `$efe-verify`（模板 `templates/verify-skill.md`、`templates/verify-feature.md`、`templates/verify-features-index.md`） | 生成/维护项目本地 `verify-<app>`（Launch/Doctor/Drive/Evidence/Cleanup）与按功能分文件的 feature map（四问：存在什么/用户如何到达/如何驱动/哪里容易骗人）；必须端到端实跑一次并保留证据（清理不删证据）；对接 `flow_verify`（O04）、`ui_compare`（O03）与 O03–O05；不修改产品代码来让验证变绿。 |
+| **G. 理解代码 / 架构批判 / 影响半径** | `$efe-how` | 简单问题单代理解释；复杂问题 2–4 个只读角度并行（无权限串行并如实标注）后综合；批判模式先解释再多视角 critic + rubric，按 Act on/Consider/Noted/Dismissed 裁决；blast radius 找出安全所依赖的事实并用真实代码运行证明（未证明写 `unproven`）；只读，不改代码。 |
+| **H. 属性/随机探索与对抗审查** | `$efe-adversarial` | 不变量/属性（accept/reject、roundtrip、等价路径、文档语义定值）、风险面枚举、随机/组合 UI 探索、失败 trace 复现/收缩/台账分诊、fresh agent 不看测试的独立对抗审查；Bombadil/Hegel 等为可选工具（缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖）；不得弱化失败或加宽容度 hack。 |
+| **I. 按任务类型走 EFE 流程** | `$efe-playbooks` | feature / bug-fix / investigation / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight / session pickup / pause safely / authoring-a-skill / no-comments / figure-it-out，映射现有门禁、命令与 worker 分工；overnight 只到 verified + CI 绿 + 待人工，不自动合并/发布/夜间自动部署。 |
+| **J. 学习循环与 UI 质量** | `$efe-review-rsi`（`references/learning-loop.md`、`references/ui-quality-checklist.md`） | reflect/ruminate/meditate/correct 与 `lessons-ledger.tsv`/信任曲线/O08/O10 衔接（不另起台账）；PC/小程序/视觉复审按实用 UI/交互质量清单检查（同心圆角、tabular-nums、命中区 ≥40×40、reduced-motion、transition 指定属性等）。 |
 
 **需要你确认的四件事**
 
@@ -198,6 +203,11 @@ flowchart LR
 | `/swarm` 自动分工调度 | `python3 tools/efe_swarm.py --root <根> --out efe-output [--json]` | `swarm-dispatch.md/json`（worker brief、独占文件、验收命令、报告路径、波次、并行上限）；退出码 `0` ready、`1` pending_human/blocked（仍写清单但无 worker brief）、`2` 参数错误 | 仅 solution-review 通过且 `human_approved=true`、worker-plan 已生成/结构合法时 ready；缺任一停在 pending_human/BLOCKED，不自动生成/批准方案；离线只读、不调用平台 API/不创建线程/不消耗额度；Captain 需用户确认+权限才用 `tools.thread.create`/`tools.message.agent`；实现与测试/审核分离；不自动合并/发布/写生产 |
 | `$efe` 默认流水线 | `python3 tools/efe_run.py --root <项目根> --out efe-output [--human-approved --approved-by <确认人>] [--require-acceptance]` | `efe-output/` 汇总/结果/草稿；退出码同统一入口；技术方案门禁未通过/未确认时退出 `1`（空项目无 profile 时仍为 `3`） | 只跑可信工具脚本；不执行项目命令；preflight → solution-review →（通过且人工确认后）worker-plan → profiles；草稿恒 `pass=false`；不自动审批/合并；工具缺失不伪造 PASS |
 | 上游回馈（O10） | `python3 tools/efe_feedback.py --root <项目根> --json`（提交需 `--authorized-submit --human-confirmed`；可 `--dry-run`） | `efe-output/feedback/feedback.md`、`feedback.json`、可选 patch/待人工；退出码 `0/1/2/3` | 默认不 push/开 PR/合并/改 main；自动扫描后仍需人工复核；无权限走 fork；待提交不得写成已提交 |
+| 项目验证 skill + feature map | `$efe-verify`；模板 `templates/verify-skill.md`、`verify-feature.md`、`verify-features-index.md` | `verify-<app>/SKILL.md`（Launch/Doctor/Drive/Evidence/Cleanup）、`features/README.md` + `features/*.md`、证据路径 | 必须端到端实跑一次并确认清理后证据仍在；不改产品代码；只读/合成数据；对接 `flow_verify`（O04）/`ui_compare`（O03）；不替代人工验收 |
+| 代码理解与架构批判 | `$efe-how`；`skills/efe-how/references/{critique-rubric,prompts}.md` | 解释（Overview/Key Concepts/How It Works/Where Things Live/Gotchas）、批判裁决（Act on/Consider/Noted/Dismissed）、blast radius（安全事实 + 运行证明或 `unproven`） | 只读；简单单代理/复杂 2–4 只读角度并行（无权限串行并注明）；每条结论带真实 file:line；不编造 caller/API |
+| 对抗与属性验证（可选工具） | `$efe-adversarial`；`references/{pbt-review-checklist,bombadil-optional}.md` | 风险面覆盖清单、属性测试/探索结果、trace/复现/收缩证据、独立对抗审查报告 | Bombadil/Hegel 可选、不随附二进制、不全局安装；缺失记 `BLOCKED_TOOL`/未运行；不弱化失败属性、不加宽容度 hack；不替代真实驱动与人工验收 |
+| 场景 playbooks | `$efe-playbooks`；`references/playbooks.md` | 任务型步骤与验收/反例；决策日志、基线→对比、失败→通过、等价性证明等证据 | 映射现有门禁/命令/worker 分工；**不自动合并、不自动发布、不夜间自动部署**；人工审批不可绕过 |
+| 学习循环与 UI 质量 | `$efe-review-rsi`（`references/learning-loop.md`、`references/ui-quality-checklist.md`）；`docs/10-engineering-principles.md` | Reflect/Ruminate/Meditate Summary、规则表（规则→强制）、原则引用、UI/交互缺陷单 | 复用 `lessons-ledger.tsv`/信任曲线/O08/O10，不另起台账；判断类原则保留并附反例；不替代 8 条清单、像素门禁与人工签认 |
 | 浏览器/桌面取证 | Ego Lite、computer use、Orca CLI、OpenSkyDrive（macOS 实验性） | 截图/断言/布局 JSON/日志 | 工具失败记 `BLOCKED_TOOL`；截图脱敏；同页动作串行；Ego 仅浏览器工具，Space ≠ 登录隔离 |
 | 自动化与人机通道 | automation / incoming webhook / 飞书 / 应用内消息 / 模型路由 | 巡检记录、脱敏摘要、决策留痕 | 不得绕过门闸自动合并；只传脱敏摘要；模型路由不改变红线 |
 | CI | `.github/workflows/fence-ci.yml` | 统一测试 + 8 profile 自测 + `all-profiles` 正式验收正例 | 只用公开合成示例；不联网业务/私有数据、不部署、不付费 |
@@ -207,22 +217,31 @@ flowchart LR
 | 技能 | 调用 | 覆盖 |
 | --- | --- | --- |
 | 入口/默认流水线 | `$efe` | 默认全自动流水线（preflight 工具检查 → 技术方案审核/AI 草案门禁 + human_approved → 自动 worker 分工调度 → profiles/交付）、全流程地图、最小步骤、必须运行的脚本与人工审批边界 |
-| 自动分工调度（`/swarm`） | `$efe-swarm` | 门禁通过 + `human_approved=true` + worker-plan 就绪后生成 `swarm-dispatch.md/json`（worker brief/独占文件/验收命令/报告路径/波次/并行上限）；开发/测试/审核/集成编排、Capy 分波次创建与派发/回收、排队/重试、证据汇总；缺门禁停在 pending_human/BLOCKED；不自动合并/发布/写生产 |
-| 六项基础 profiles | `$efe-profiles` | backend / pc / miniapp / performance / api_latency / delivery（另含 ui_compare / flow_verify 入口） |
-| 交付闸门与 O01–O10 | `$efe-delivery` | S0–S8、D1–D15、质量门、O01–O10、上游回馈 |
+| 自动分工调度（`/swarm`） | `$efe-swarm` | 门禁通过 + `human_approved=true` + worker-plan 就绪后生成 `swarm-dispatch.md/json`（worker brief/独占文件/验收命令/报告路径/波次/并行上限）；开发/测试/审核/集成编排、编排纪律（lead 编排/fresh worker/一次一个计划/失败时间盒）、Capy 分波次创建与派发/回收、排队/重试、证据汇总；缺门禁停在 pending_human/BLOCKED；不自动合并/发布/写生产 |
+| 项目验证 skill 与 feature map | `$efe-verify` | 生成/维护 `verify-<app>`（Launch/Doctor/Drive/Evidence/Cleanup/Helpers）与行为级 feature map（四问 + sweep 顺序）；端到端证明、维护通道（clean/changed/blocked）、源码只读波 + 单实例 live pass；对接 `flow_verify`（O04）、`ui_compare`（O03）、`feature-map.tsv` 与 O03–O05 |
+| 代码理解与架构批判 | `$efe-how` | 解释/批判/放置/blast radius；简单单代理、复杂 2–4 并行只读探索；批判 rubric 六镜头 + Act on/Consider/Noted/Dismissed；安全事实运行证明或 `unproven`；适配 Capy 子代理/线程与模型路由 |
+| 对抗与属性验证 | `$efe-adversarial` | 风险面枚举、accept/reject 与定值属性、生成器全定义域、随机/组合 UI 探索、失败 trace 复现/收缩/台账分诊、独立对抗审查（fresh agent 不看测试）；Bombadil/Hegel 可选工具与 PBT 审查清单；不设强制依赖 |
+| 场景 playbooks | `$efe-playbooks` | feature / bug-fix / investigation / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight / session pickup / pause safely / authoring-a-skill / no-comments / figure-it-out；映射现有门禁/命令/worker 分工；不自动合并/发布/夜间自动部署 |
+| 六项基础 profiles | `$efe-profiles` | backend / pc / miniapp / performance / api_latency / delivery（另含 ui_compare / flow_verify 入口）；不新增 profile |
+| 交付闸门与 O01–O10 | `$efe-delivery` | S0–S8、D1–D15、质量门、O01–O10、上游回馈；衔接验证 skill/feature map、how、adversarial、playbooks 与学习循环证据 |
 | 接口与性能 | `$efe-api-performance` | API-3S（方案优先/逐接口授权/3s 兜底）、性能测试与原始样本 |
-| 测试三件套 | `$efe-testing` | UI 对比（`ui_compare` + O03）、流程验证（`flow_verify` + O04）、性能（`performance` + `api_latency` + O02） |
-| PC 并行 | `$efe-pc-parallel` | 独立 worktree/端口/缓存/浏览器会话、共享文件单写端、汇合交叉回归与 UI 同状态对比 |
-| 小程序并行 | `$efe-miniapp-parallel` | 并行隔离/汇合交叉回归、uni-app 静态门禁、合成 PoC 复跑 |
-| 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书、模型路由及 `BLOCKED_TOOL` 约束 |
-| 审核与 RSI | `$efe-review-rsi` | 8 条清单 + 视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 |
-| 上游回馈 | `$efe-feedback` | O10 脱敏 RSI 回馈包、私有内容/越界拒绝、`no_upstream_change`、待人工与授权公开 PR（direct/fork） |
+| 测试三件套 | `$efe-testing` | UI 对比（`ui_compare` + O03）、流程验证（`flow_verify` + O04）、性能（`performance` + `api_latency` + O02）；配合 `$efe-verify` 真实驱动与 `$efe-adversarial` 可选对抗验证 |
+| PC 并行 | `$efe-pc-parallel` | 独立 worktree/端口/缓存/浏览器会话、共享文件单写端、汇合交叉回归与 UI 同状态对比；UI/交互质量清单与 visual parity |
+| 小程序并行 | `$efe-miniapp-parallel` | 并行隔离/汇合交叉回归、uni-app 静态门禁、合成 PoC 复跑；小程序 UI 质量（触摸目标/安全区/胶囊避让/reduced-motion）与 visual parity |
+| 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书、模型路由、可选 Bombadil/Hegel 与只读子代理/线程路由及 `BLOCKED_TOOL` 约束 |
+| 审核与 RSI | `$efe-review-rsi` | 8 条清单 + 视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、学习循环（reflect/ruminate/meditate/correct）、UI/交互质量清单、注释与约束审计、人类优化建议 |
+| 上游回馈 | `$efe-feedback` | O10 脱敏 RSI 回馈包、私有内容/越界拒绝、`no_upstream_change`、待人工与授权公开 PR（direct/fork）；与学习循环衔接 |
 
 ## 7. 参考来源
 
 | 来源 | 采用内容 | 边界 |
 | --- | --- | --- |
-| [pstack](https://github.com/backnotprop/pstack)（[cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack)，作者 Lauren Tan / Poteto；MIT） | 工程原则与 skills 风格（`show-me-your-work`、`correct`、`no-prose`、`blast-radius`、`create-verification-skill`、`swarm` 等）；本仓库插件/技能布局参考其根 `plugin.json` + `skills/<name>/SKILL.md`；安装 `npx skills add backnotprop/pstack` | 只吸收原则并通用化改写，不照搬 pstack 原文 |
+| [pstack](https://github.com/backnotprop/pstack)（[cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack)，作者 Lauren Tan / Poteto；MIT） | 工程原则与 skills 风格（`show-me-your-work`、`correct`、`no-prose`、`blast-radius`、`create-verification-skill` / `maintain-verification-skill`、`interrogate`、`figure-it-out`、`no-comments`、`swarm` 等）与任务 playbooks（feature/bug-fix/investigation/refactor/perf/visual-parity/multi-phase-plan/opening-a-pr/shipping/autonomous/session-pickup/pause-safely/authoring-a-skill）；本仓库插件/技能布局参考其根 `plugin.json` + `skills/<name>/SKILL.md` | 中文改写并映射 EFE 门禁/红线；不照搬 pstack 原文、Cursor 专属工具/模型 slug、自动合并或夜间自动发布；不安装也可用（已整合为 `$efe-verify`/`$efe-how`/`$efe-adversarial`/`$efe-playbooks` 与 `docs/10`） |
+| [brainmaxxing](https://github.com/poteto/brainmaxxing)（Lauren Tan；MIT） | 持久记忆与学习循环（reflect / ruminate / meditate）、高信号/高频/高影响质量门槛、纠正→结构强制路由、工程原则 | 融入 `$efe-review-rsi` 学习循环与 `docs/04-self-loop.md` §1.1（复用 `lessons-ledger.tsv`/信任曲线/O08/O10，不另起台账）；不采用 Obsidian vault/hooks 作为强制依赖 |
+| [how](https://github.com/poteto/how)（Lauren Tan；MIT） | 代码解释（简单单代理/复杂 2–4 并行探索）与多视角架构批判 rubric | 中文改写为 `$efe-how`；适配 Capy 子代理/线程；只读，不替代审核与验收 |
+| [verification-skill-example](https://github.com/poteto/verification-skill-example)（**无 LICENSE 文件**） | 项目本地验证 skill + 行为级 feature map（四问、sweep 顺序、proof bar、随代码维护）的结构与做法 | **只学结构与做法，未复制原文、示例应用名/虚构内容或脚本**；独立改写为 `$efe-verify` 与 `templates/verify-*.md` |
+| [bombadil](https://github.com/antithesishq/bombadil)（Antithesis；MIT）与 hegel / hegel-review | Web/终端 UI 属性测试与随机探索（属性/动作生成器、trace 复现/收缩/检查）、PBT 审查清单与独立对抗审查 | 改写为 `$efe-adversarial` 与 `references/`；**可选能力**，不随附二进制、不设强制依赖、不全局安装；缺失记 `BLOCKED_TOOL`/未运行 |
+| [noodle](https://github.com/poteto/noodle)（Lauren Tan；MIT） | 多 agent 编排/角色分工/失败时间盒、plan/execute/quality/refine/review/adversarial-review/testing/debugging、skill authoring、UI/交互打磨原则 | 融入 `$efe-swarm`、`$efe-playbooks`、`$efe-review-rsi/references/ui-quality-checklist.md` 与 PC/小程序技能；不引入 Noodle 运行时、自动合并或绕过人工确认 |
 | [Lauren Tan / Poteto 信任曲线](https://blog.hyperindex.org/poteto-2000-prs-a-month-trust-agents/) 与 [信任阶梯图解](http://haolijie.yryc.wang/LaurenTan_TrustLevelToAgent_WithGrokBot.html) | 信任曲线、三根支柱、Stage 0–5 信任阶梯、约束分层、skill eval、纠正固化、园丁 | 信任升级需人类确认，不自动放权 |
 | WorkBuddy 三个行为级技能 | `preflight-no-false-start`（S0–S8）、`delivery-no-pseudoblock`（D1–D12）、`delivery-quality-gate`（G1–G12）；G 已并入 **D1–D15**（只跑一遍） | 原文收录在 [`skills/workbuddy/`](./skills/workbuddy/README.md)，**版权归原作者，不在本仓库 MIT 范围**；本方案只做通用化整合 |
 | Boris Cherny《This is how I use Claude Code today》（X 长帖 2135821781680509089） | 目标式验收、verify 负例、显式非目标、量化巡检、独立复现（映射见 `docs/01` §7） | 不照搬放权/自动合并等做法 |
@@ -230,15 +249,18 @@ flowchart LR
 | [mp-headless-runtime](https://www.npmjs.com/package/mp-headless-runtime) 1.6.0 | 可选无头小程序运行时（合成 PoC 使用；非微信官方） | 不随仓库分发第三方源码/二进制；许可见 PoC `THIRD_PARTY_NOTICES.md` |
 | 其他公开实践 | GitHub required checks、Anthropic evals、OpenAI Harness、Google SRE 有界重试、OWASP Complete mediation | 只采用与现有门闸兼容的增量 |
 
+> 外部来源的版权/许可归属、改编边界与“未复制无许可内容”声明统一见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)；详细采用清单见 [`docs/06-reference-tools.md`](./docs/06-reference-tools.md) §3。
+
 ## 8. 目录结构（精简）
 
 ```text
 .
-├── plugin.json                   # Agent Plugins 清单（name: efe）
+├── plugin.json                   # Agent Plugins 清单（name: efe，v1.4.0）
+├── THIRD_PARTY_NOTICES.md        # 外部来源、MIT 版权归属与改编边界
 ├── scaffold/README.md            # 本地原包校验与离线初始化
 ├── fence-diagram.html            # 6 页签交互图示（与 docs/assets/fence-diagram/*.png 同版本）
 ├── docs/
-│   ├── 01–09 专题文档            # 约束分层 / 信任曲线 / 三道闸 / 自循环 / 工具 / 参考 / 使用 / profile / 交付输出
+│   ├── 01–10 专题文档            # 约束分层 / 信任曲线 / 三道闸 / 自循环 / 工具 / 参考 / 使用 / profile / 交付输出 / 工程原则与规则强制
 │   ├── performance-testing.md    # 性能测试与 API-3S 规范
 │   ├── standards/                # PC、后端、数据库、小程序代码规范
 │   └── assets/fence-diagram/     # README 6 张图示截图
@@ -254,12 +276,12 @@ flowchart LR
 │   ├── efe_run.py                # $efe 默认流水线辅助脚本（preflight → solution-review → worker-plan → profiles；不执行项目命令）
 │   └── efe_feedback.py           # O10 脱敏上游回馈包（默认停在待人工，不自动发 PR）
 ├── profiles/                     # backend / pc / miniapp / performance / api_latency / delivery / ui_compare / flow_verify
-├── skills/                       # efe 及 10 个 efe-* 技能 + 第三方 workbuddy（不在 MIT）
-├── templates/                    # 验收合同、质量门、O01–O10、manifest、台账、feedback-input 等模板
+├── skills/                       # efe 及 14 个 efe-* 技能（含 verify/how/adversarial/playbooks 与 references）+ 第三方 workbuddy（不在 MIT）
+├── templates/                    # 验收合同、质量门、O01–O10、manifest、台账、feedback-input、verify-skill/verify-feature/verify-features-index 等模板
 ├── examples/
 │   ├── all-profiles/             # 8 profile 合成正例（复制到工具仓外运行）
 │   └── miniapp-parallel-poc/     # 合成双 worker 并行 PoC 源码（产物本地复跑生成）
-├── tests/                        # 统一测试、profile 集成测试、efe_run / preflight / solution_review / plan / swarm / feedback 测试
+├── tests/                        # 统一测试、profile 集成测试、efe_run / preflight / solution_review / plan / swarm / feedback 测试、技能文档/frontmatter/链接/来源一致性测试
 └── .github/workflows/fence-ci.yml
 ```
 
@@ -267,7 +289,7 @@ flowchart LR
 
 [`.github/workflows/fence-ci.yml`](./.github/workflows/fence-ci.yml)：`pull_request`、`push`（`main`）与 `workflow_dispatch` 触发；`permissions: contents: read`；Python 3.12；`concurrency` 取消同分支旧运行。执行：
 
-1. 统一测试：`python -m unittest discover -s tests -v`（覆盖 `fence_gate` / `fence_profiles` / `efe_run` / `efe_preflight` / `efe_solution_review` / `efe_plan` / `efe_swarm` / `efe_feedback`：swarm 严格门禁/调度契约/离线边界，脱敏回馈包、拒绝场景、`no_upstream_change`、`--dry-run` 与模拟 `gh` 的 direct/fork 提交，不真实发 PR）
+1. 统一测试：`python -m unittest discover -s tests -v`（覆盖 `fence_gate` / `fence_profiles` / `efe_run` / `efe_preflight` / `efe_solution_review` / `efe_plan` / `efe_swarm` / `efe_feedback`：swarm 严格门禁/调度契约/离线边界，脱敏回馈包、拒绝场景、`no_upstream_change`、`--dry-run` 与模拟 `gh` 的 direct/fork 提交，不真实发 PR；以及 `test_efe_skill_docs.py` 检查技能 frontmatter/命名/关键契约、相对链接、plugin.json 版本与关键词、`THIRD_PARTY_NOTICES.md` 来源归属与模板四问）
 2. 八个 profile 各自测试：`profiles/{backend,pc,miniapp,performance,api_latency,delivery,ui_compare,flow_verify}` 的 `test_check.py`
 3. `examples/all-profiles` 正式验收正例（复制到工具仓外运行 `--require-acceptance`）
 
@@ -284,11 +306,15 @@ flowchart LR
 - **swarm 调度边界**：`$efe-swarm` / `tools/efe_swarm.py` 只读取已通过门禁且人工确认的 `solution-review.json` 与 `worker-plan.json`，产出 `swarm-dispatch.md/json`；缺任一条件停在 `pending_human`/`BLOCKED`、不生成 worker brief；离线只读、不调用平台 API、不创建线程/不消耗额度；创建 worker 需用户明确确认与 Captain 权限；测试/审核独立于实现、一个文件一个 owner；不自动合并/发布/写生产。
 - **上游回馈（`$efe-feedback`）边界**：默认停在待人工；自动脱敏扫描通过仍需人工复核，只有人类确认并授权才调用 `gh` 发公开 PR（无权限走 fork），不自动合并/不改 main；无改动时输出 `no_upstream_change` + rationale，不伪造 patch/PR。
 - **PoC 边界**：`examples/miniapp-parallel-poc/` 只收录可复跑源码与脚本，不含 `node_modules`、`dist`、`workers`、`results` 或预生成截图/证据；为无头合成验证，不代表微信真机/开发者工具验收，本分支仅做语法校验，运行方式见其 `README.md`。
-- **第三方范围**：`skills/workbuddy/` 原文不在 MIT 范围；PoC 依赖的第三方许可见 `THIRD_PARTY_NOTICES.md`。
+- **验证 skill / feature map 边界**：`$efe-verify` 生成/维护项目本地 `verify-<app>` 与行为级 feature map；必须实跑并保留证据，清理不删证据；不修改产品代码让验证变绿；产品回归只报告；维护通道只提交已证明修正（clean/changed/blocked）；不替代 `flow_verify`/`ui_compare` 门禁、8 条清单、视觉复审与人工验收。
+- **理解/批判/对抗边界**：`$efe-how` 只读，不替代真实运行证据；`$efe-adversarial` 的 Bombadil/Hegel 等工具为可选能力（不随附二进制、不全局安装、缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖）；不得弱化/删除失败属性或加宽容度 hack；独立对抗审查者不得是实现者本人。
+- **playbooks / overnight 边界**：`$efe-playbooks` 与 figure-it-out 只映射流程与纪律，不新增绕过人工审批的自动合并、自动发布、夜间自动部署或生产写入；overnight/autonomous 只推进到 verified + CI 绿 + 待人工审批；合并/发布仍需人类批准。
+- **学习循环边界**：reflect/ruminate/meditate/correct 融入现有 RSI/`lessons-ledger.tsv`/信任曲线/O08/O10，不另起重复台账；原则见 `docs/10-engineering-principles.md`，规则表“规则 → 由什么强制”须随纠正维护；判断类原则保留并附反例。
+- **第三方范围**：`skills/workbuddy/` 原文不在 MIT 范围；PoC 依赖的第三方许可见 `THIRD_PARTY_NOTICES.md`。本轮整合的 MIT 来源（pstack、brainmaxxing、how、noodle、bombadil/hegel）版权归属与许可文本见根 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)；`verification-skill-example` 无 LICENSE，只学结构与做法、未复制原文；外部仓库未提交进本仓库，Bombadil/Hegel/Noodle 运行时未分发。
 - **待人工**：合并/发布审批、真实外部对接/设备签认、凭据/TLS、全局变量与范围变更、信任阶段升级、人类验收。
 
 ## License
 
 本项目采用 [MIT License](./LICENSE)，版权归 Yang Chen 所有（包括根 `plugin.json` 与 `skills/efe*/` 插件技能）。
 
-`skills/workbuddy/` 下收录的 WorkBuddy 三个技能为第三方作品，版权归原作者所有，**不在本仓库 MIT 许可范围内**；详见 [`skills/workbuddy/README.md`](./skills/workbuddy/README.md)。
+`skills/workbuddy/` 下收录的 WorkBuddy 三个技能为第三方作品，版权归原作者所有，**不在本仓库 MIT 许可范围内**；详见 [`skills/workbuddy/README.md`](./skills/workbuddy/README.md)。本轮整合的外部来源（pstack、brainmaxxing、how、noodle、bombadil/hegel 等）版权与 MIT 许可归属见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)；`verification-skill-example` 无 LICENSE，仅学习结构与做法、未复制原文。

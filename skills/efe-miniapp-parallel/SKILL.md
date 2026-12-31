@@ -1,6 +1,6 @@
 ---
 name: efe-miniapp-parallel
-description: "EFE 小程序端并行开发与测试：uni-app→mp-weixin 静态门禁与多 agent 隔离规范（独立工作区/构建输出/无头运行时/登录态存储/网络 mock/证据，汇合后重建同版本交叉回归，任一失败整体不通过），以及 mp-headless-runtime 合成双 worker PoC 的复跑入口。用户要并行开发/测试小程序、检查 uni-app 规范或复跑小程序并行 PoC 时使用。"
+description: "EFE 小程序端并行开发与测试：uni-app→mp-weixin 静态门禁与多 agent 隔离规范（独立工作区/构建输出/无头运行时/登录态存储/网络 mock/证据，汇合后重建同版本交叉回归，任一失败整体不通过），以及 mp-headless-runtime 合成双 worker PoC 的复跑入口；并衔接项目验证 skill/feature map、visual parity playbook 与 UI/交互质量清单（触摸目标、安全区、胶囊避让、减弱动效）。用户要并行开发/测试小程序、检查 uni-app 规范或复跑小程序并行 PoC 时使用。"
 ---
 
 # EFE · 小程序端检查与并行模式
@@ -34,6 +34,16 @@ python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --requir
 - `mp-headless-runtime@1.6.0` 是**可选**工具（非微信官方）；无头结果不能替代微信开发者工具、真机、真实登录/支付/原生组件验收。
 - 不新增默认依赖或必须使用该工具的硬要求；不引入内部路径和项目资料；不修改 ego（ego 继续用于浏览器）。
 
+## UI / 交互质量（小程序与视觉复审配合）
+
+按 [`skills/efe-review-rsi/references/ui-quality-checklist.md`](../efe-review-rsi/references/ui-quality-checklist.md) 检查并保留证据（不替代真机/开发者工具验收、像素门禁与人工审核）：
+
+- 触摸命中区 ≥40×40px、间距不误触；安全区/胶囊按钮避让正确；不同机型宽度下无溢出/遮挡/操作不可达；
+- 空态/加载态/错误态/禁用态齐全；加载不跳布局；错误可恢复；文案与术语一致；无占位/调试残留；
+- 动效只过渡会变的属性，优先 `transform`/`opacity`，尊重 `prefers-reduced-motion`；不把不同 Space/无头运行时当登录隔离；
+- 正常/取消/错误/空/持久化路径用项目验证 skill（`$efe-verify`）真实驱动；UI 对照同状态截图对接 `ui_compare`（O03）；视觉迁移按 `$efe-playbooks` 的 visual parity（基线即规格，非零差异即 fail）。
+- 边界：Bombadil 等 Web/终端 UI 属性测试工具只覆盖其支持的表面，不声称覆盖微信小程序原生渲染/真机；未验证项如实标注（`$efe-adversarial` 为可选能力）。
+
 ## 合成 PoC 复跑
 
 源码在仓库 `examples/miniapp-parallel-poc/`（说明见该目录 `README.md`、`uni-app/BUILD.md`、`THIRD_PARTY_NOTICES.md`）；仓库只收录可复跑源码，`node_modules`、`dist`、`workers`、`results` 与截图由本地运行生成。
@@ -52,4 +62,4 @@ npm run poc:all
 ## 必须运行脚本与人工审批
 
 - 必须运行 `profiles/miniapp/check.py`（或统一入口）与需要时的 PoC 脚本；构建、真机与发布验收由项目负责人/人类确认。
-- 本 skill 是流程指引，不能自动强制门禁；门禁由脚本退出码、CI 与人工审批执行。
+- 本 skill 是流程指引，不能自动强制门禁；门禁由脚本退出码、CI 与人工审批执行。相关技能：`$efe-verify`、`$efe-playbooks`、`$efe-review-rsi`、`$efe-testing`、`$efe-delivery`。

@@ -1,6 +1,6 @@
 ---
 name: efe-pc-parallel
-description: "EFE PC 端并行开发与测试：多个 agent 并行开发 Vue 3 + TypeScript PC 管理端时的隔离与汇合规范——独立 git worktree/分支与文件所有权、独立 dev server 端口与严格端口模式、独立构建缓存/输出、独立浏览器 profile/会话与测试账号或 mock、共享组件与依赖锁文件串行协调；各自运行 pc profile、vue-tsc/ESLint、单测与浏览器截图回归，汇合后重建同一版本跑全量检查、交叉回归与 UI 同状态对比，任一失败整体拒绝。用户要并行开发/测试 PC 前端或排查端口/缓存/登录态串扰时使用。"
+description: "EFE PC 端并行开发与测试：多个 agent 并行开发 Vue 3 + TypeScript PC 管理端时的隔离与汇合规范——独立 git worktree/分支与文件所有权、独立 dev server 端口与严格端口模式、独立构建缓存/输出、独立浏览器 profile/会话与测试账号或 mock、共享组件与依赖锁文件串行协调；各自运行 pc profile、vue-tsc/ESLint、单测与浏览器截图回归，汇合后重建同一版本跑全量检查、交叉回归与 UI 同状态对比，任一失败整体拒绝；并衔接项目验证 skill/feature map、visual parity playbook 与 UI/交互质量清单。用户要并行开发/测试 PC 前端或排查端口/缓存/登录态串扰时使用。"
 ---
 
 # EFE · PC 端并行开发与测试
@@ -70,6 +70,15 @@ yarn build:type && yarn lint && yarn stylelint && yarn build
 - [ ] 汇合后重建同一版本，全量检查 + 交叉回归 + UI 同状态对比全部通过；无失败才可交付
 - [ ] 未用 `--baseline` 掩盖新增违规；未把静态预检当作真实接口/浏览器/性能验收
 
+## UI / 交互质量（与视觉复审配合）
+
+并行开发 PC 管理端时，每个 agent 在提交前按 [`skills/efe-review-rsi/references/ui-quality-checklist.md`](../efe-review-rsi/references/ui-quality-checklist.md) 自查并保留截图/布局证据（不替代像素门禁、布局实测与人工视觉复审）：
+
+- 同心圆角（外 = 内 + padding）、图标光学居中、阴影代替硬边框、动态数字 `tabular-nums`、标题 `text-wrap: balance`、图片细 outline；
+- 只过渡会变的属性（禁止 `transition: all`）；优先 `transform`/`opacity`；`will-change` 只用于可合成属性且确有卡顿时；尊重 `prefers-reduced-motion`；
+- 空态/加载态/错误态/禁用态齐全；焦点态可见且 Tab 顺序合理；命中区 ≥40×40px；对比度可读且不只靠颜色表达状态；
+- 正常/取消/错误/空/持久化路径用项目验证 skill（`$efe-verify`）真实驱动；同状态截图与布局实测对接 `ui_compare`（O03）；视觉迁移按 `$efe-playbooks` 的 visual parity（基线即规格，非零差异即 fail，不改基线让差异通过）。
+
 ## 汇合与交叉回归
 
 - 汇合后必须**重建同一版本**（同一集成提交/依赖锁），再跑全量检查：`pc` profile、`vue-tsc`/ESLint、单测、构建、全量浏览器回归与 UI 同状态对比。
@@ -80,4 +89,4 @@ yarn build:type && yarn lint && yarn stylelint && yarn build
 
 - 本技能定义的是并行隔离与汇合的工程规范，**不声称**任何浏览器自动化工具、Ego 或平台已实测支持多 agent 并发多账号/多会话隔离；具体工具能力以实际验证结果为准，未验证项如实标注。
 - 本 skill 只是流程指引，**不能自动强制门禁**；门禁由 `profiles/pc/check.py`、项目工具链、CI 与人工审批执行。
-- 人类审批：凭据/TLS、真实账号、范围/基线变更、真实外部对接、发布/合并；不得由 agent 自签。
+- 人类审批：凭据/TLS、真实账号、范围/基线变更、真实外部对接、发布/合并；不得由 agent 自签。相关技能：`$efe-verify`、`$efe-playbooks`、`$efe-review-rsi`、`$efe-testing`、`$efe-delivery`。

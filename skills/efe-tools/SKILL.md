@@ -1,6 +1,6 @@
 ---
 name: efe-tools
-description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作的围栏约束——computer use（桌面截图/点击/键盘）、Ego Lite（浏览器自动化/截图/断言/视口）、Orca CLI（浏览器/桌面）、OpenSkyDrive（开源语音+屏幕控制，macOS 实验性）、automation/incoming webhook、飞书/应用内人机通道与模型路由。工具失败记 BLOCKED_TOOL 不判 PASS/FAIL，保留原始错误与恢复尝试，截图脱敏，同页依赖动作串行，自动化不得绕过门闸自动合并。用户要选用取证工具、接入自动化/通知或处理工具失败时使用。"
+description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作的围栏约束——computer use（桌面截图/点击/键盘）、Ego Lite（浏览器自动化/截图/断言/视口）、Orca CLI（浏览器/桌面）、OpenSkyDrive（开源语音+屏幕控制，macOS 实验性）、automation/incoming webhook、飞书/应用内人机通道、模型路由，以及可选属性/对抗工具（Bombadil、Hegel 等，不设强制依赖）与 Capy 只读子代理/线程路由。工具失败记 BLOCKED_TOOL 不判 PASS/FAIL，保留原始错误与恢复尝试，截图脱敏，同页依赖动作串行，自动化不得绕过门闸自动合并。用户要选用取证工具、接入自动化/通知或处理工具失败时使用。"
 ---
 
 # EFE · 工具与执行层
@@ -37,6 +37,18 @@ description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作�
 - **人机通道**：升级到人类按 `docs/03-three-gates.md` §4.5 条件执行，写清已尝试 / 缺什么 / 需要人做什么；人类未回复前不推进依赖该决策的不可逆步骤；人类意见与决定必须留痕，不虚构。
 - **模型路由**：部分模型只能在特定入口使用，不支持的推理档位会失败而非降级；免费/无零数据保留（No ZDR）模型不得输入凭据、敏感个人数据、客户敏感数据或私有网络地址；敏感数据改用付费 ZDR、BYOK 或脱敏摘要；视觉复审使用不同模型/底座，避免自我复核。
 
+## 可选工具与子代理路由（不设强制依赖）
+
+| 能力 | 用法 | 围栏要求 |
+| --- | --- | --- |
+| Bombadil（可选） | Web/终端 UI 属性测试与随机探索（extract state → check properties → choose action → wait → repeat）；复现/收缩/trace 调查 | 项目本地可执行或 devDependency 优先；不全局安装、不随插件分发二进制；运行有界（seed/次数/时间）；失败 trace 保留；缺失记 `BLOCKED_TOOL`/未运行，不判 PASS/FAIL；不替代 `flow_verify`/`ui_compare`/人工验收；用法见 `$efe-adversarial` |
+| Hegel / PBT 库（可选） | 属性测试（accept/reject、roundtrip、不变量）；优先项目已有测试栈（proptest/quickcheck/fast-check/jqwik 等） | 不弱化/删除失败属性；不加 tolerance hack；独立对抗审查由不看测试的 fresh agent/线程执行；审查清单见 `$efe-adversarial/references/pbt-review-checklist.md` |
+| Capy 子代理 / 只读线程 | 代码理解与批判的多角度只读探索（`$efe-how`）、验证 skill 维护的源码波（`$efe-verify`）、独立对抗审查（`$efe-adversarial`） | 只读 brief 自包含；优先 `subagent.create` + `machine: "shared"` 或只读线程；无权限/不支持时串行并如实标注；大输出解析放子代理，主线程留摘要；不伪造并行结果 |
+| 模型路由 | 探索/解释/批判/视觉复审按场景选模型或不同底座 | 只决定由谁执行，不改变红线与门禁；不写死模型 slug；视觉复审与对抗审查避免同一模型自审；免费/No ZDR 模型不输入敏感数据（见 §模型路由） |
+
+- **可选工具不是必需项**：preflight/项目计划中可把 Bombadil/Hegel 标为可选；缺失时记录未运行原因与替代方案（手写属性/边界枚举/现有 E2E），不把工具缺失当业务失败，也不伪造通过。
+- 不执行外部未知脚本；外部工具使用前核对项目实际安装版本、帮助与许可，不假设新版选项存在。
+
 ## 证据与升级模板
 
 ```text
@@ -57,4 +69,4 @@ description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作�
 
 - 工具结果不能替代 `tools/fence_gate.py`、`tools/fence_profiles.py`、profile 检查、CI 与独立审核；门禁仍由脚本退出码与人工审批执行。
 - 必须人工审批：凭据/TLS、真实账号、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布、信任升级。
-- 本 skill 只是流程指引，**不能自动强制门禁**；细则见 `docs/05-agent-invocation.md` 与 `docs/03-three-gates.md`。
+- 本 skill 只是流程指引，**不能自动强制门禁**；细则见 `docs/05-agent-invocation.md`、`docs/03-three-gates.md`、`skills/efe-how/SKILL.md`、`skills/efe-verify/SKILL.md`、`skills/efe-adversarial/SKILL.md` 与 `THIRD_PARTY_NOTICES.md`。
