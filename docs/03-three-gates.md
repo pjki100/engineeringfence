@@ -1,6 +1,6 @@
 # 03 三道闸：开工前 / 交付前 / 审核
 
-> 三道闸来自 WorkBuddy 的 `preflight-no-false-start`（S0–S8）、`delivery-no-pseudoblock`（D1–D12）与 `delivery-quality-gate`（G1–G12 行为级交付闸门），并结合 pstack 的 `prove-it-works`、`sequence-verifiable-units`、`never-block-on-the-human` 等原则做了通用化改写。本方案把 D1–D12 与 G1–G12 去重合并为 **D1–D15**；第三道闸「交付质量门流水线」为本方案自建（源自真实项目打样沉淀），不是 WorkBuddy `delivery-quality-gate`。
+> 三道闸来自 WorkBuddy 的 `preflight-no-false-start`（S0–S8）、`delivery-no-pseudoblock`（D1–D12）与 `delivery-quality-gate`（G1–G12 行为级交付闸门），并结合 pstack 的 `prove-it-works`、`sequence-verifiable-units`、`never-block-on-the-human`、`attack-the-premise` 等原则与 brainmaxxing / noodle 的学习循环与编排纪律做了通用化改写（来源与许可见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)、[`docs/10-engineering-principles.md`](./10-engineering-principles.md)）。本方案把 D1–D12 与 G1–G12 去重合并为 **D1–D15**；第三道闸「交付质量门流水线」为本方案自建（源自真实项目打样沉淀），不是 WorkBuddy `delivery-quality-gate`。
 
 ## 0. 总览
 
@@ -292,7 +292,9 @@ python3 tools/fence_profiles.py --root . \
 补充审核：
 
 - 先跑机器校验：`python3 tools/fence_gate.py --root . --decision <path>`（只看材料）；若项目声明了必跑 profile，正式验收再跑 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision <path> --json`；退出码非 0 直接打回；退出码 0 只表示材料/必跑项通过，仍须按 8 条清单 + 视觉复审全量审核。
-- 独立复核意见写清位置（文件:行 / 页面 / 接口）与复现条件；重复问题回到对应检查项并登记 `lessons-ledger.tsv`。
+- 独立复核意见写清位置（文件:行 / 页面 / 接口）与复现条件；重复问题回到对应检查项并登记 `lessons-ledger.tsv`，按 `correct` 修到最高层。
+- 审核输入可结合 `$efe-how`（解释、架构批判、blast-radius 安全事实 + 运行证明或 `unproven`）与 `$efe-adversarial`（fresh agent 不看测试的独立对抗审查，只保留有运行证据的发现）；它们不替代 8 条清单、视觉复审与人工验收。
+- 覆盖证据优先来自项目本地验证 skill + 行为级 feature map（`$efe-verify`；`features/*.md` 四问 + `feature-map.tsv`）；真实驱动证据对接 `flow_verify`/`ui_compare`。
 - 门控产物齐全：`QUALITY_GATE_REPORT.md`、`QUALITY_GATE_DECISION.json`、验收合同、决策日志、交接、`ownership.tsv`、`lessons-ledger.tsv`；`pass` 与计数一致，`evidence_paths` 真实存在；`gate_list` 为 `D1-D15`。
 - 闸门快照：D1–D15 逐项有实际核对内容（不是只写「未命中」）；D13–D15 与豁免边界见第 2 节；G↔D 对照见第 2.1 节。
 - 硬约束前置：HC-01～HC-14 必须全绿；任一红直接打回，不进入内容审核。
@@ -304,6 +306,7 @@ python3 tools/fence_profiles.py --root . \
 ### 4.2 视觉复审
 
 - 视觉 / UI 交付在内容审核之外增加一轮**独立视觉复审**：由不同模型 / 不同视角的审核者（例如具备视觉能力的模型）对照截图与布局 JSON 检查布局、遮挡、截断、列序、面板位置、脱敏与可读性。
+- 视觉复审同时按 [`skills/efe-review-rsi/references/ui-quality-checklist.md`](../skills/efe-review-rsi/references/ui-quality-checklist.md) 检查实用 UI/交互质量（同心圆角、图标光学居中、阴影、动态数字 `tabular-nums`、命中区 ≥40×40、焦点态、空/加载/错误/禁用态、`transition` 只指定属性、`will-change` 节制、`prefers-reduced-motion`、小程序安全区/胶囊避让等）；发现的问题按缺陷单记录，不替代布局实测与像素门禁。
 - 视觉复审同样输出缺陷单（卡片 ID、问题、所需证据、级别、负责人），不通过则打回 owner 重做。
 - 视觉复审不能替代 8 条清单；8 条清单也不能替代视觉复审。
 

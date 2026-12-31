@@ -103,6 +103,9 @@
 
 ### 2.2 实现中
 
+- 按任务类型选 `$efe-playbooks`（feature / bug-fix / investigation / refactor / perf / visual parity 等）；先复述目标与最小改动、写清可检查完成谓词、记录决策日志（`templates/decision-log.tsv`）；两个以上共享前提的修复失败时先质疑前提（attack-the-premise）；原则见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md)。
+- 复杂子系统先理解再改：用 `$efe-how` 做解释/架构批判/blast radius（安全事实需运行证明，未证明写 `unproven`）；只读结论不能替代验收。
+- 真实驱动与取证用项目验证 skill + 行为级 feature map（`$efe-verify`，`templates/verify-*.md`）；需要属性/随机探索或独立对抗审查时用 `$efe-adversarial`（Bombadil/Hegel 可选，不设强制依赖）。
 - 按小单元实现，每个单元以可验证状态结束；一次只做一件事。
 - 只改自己 lane 所有权内的文件（`ownership.tsv` 唯一 owner）；公共文件向协调者提变更请求；改动文件由 `fence_gate.py` 对照 `ownership.tsv` 与真实 diff 校验。
 - 写动作：确认写集 / 事务边界 / 单写端 / 写后回读 / 审计日志；后端严格 MVC、手写/自定义 SQL 只在 Mapper XML，单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装（BaseMapperPlus/IService/ServiceImpl/Wrapper/PageQuery），禁止注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除；新业务表八字段（含 `del_flag`/`tenant_id NOT NULL`）；逻辑删除默认、物理 DELETE 仅限白名单；禁止应用/ Mapper XML 中 DDL（迁移放 `script/sql` 评审）。
@@ -158,7 +161,7 @@
 ### 第 2 步：复制门闸文档与模板
 
 - 把本仓库 `docs/` 作为门闸文档起点，按项目术语改写。
-- 复制 `templates/` 全部 11 个模板到项目；初始化 `feature-map.tsv`、`ownership.tsv` 与 `lessons-ledger.tsv`。
+- 复制 `templates/` 模板到项目（含新增的 `verify-skill.md`、`verify-feature.md`、`verify-features-index.md`）；初始化 `feature-map.tsv`、`ownership.tsv` 与 `lessons-ledger.tsv`。
 - 复制 `tools/fence_gate.py`（以及可选的 `tests/test_fence_gate.py`）到项目；需要项目规范 / 性能等必跑项时，按 [`docs/08-profile-entry.md`](./08-profile-entry.md) 配置 `fence-profiles.json` 与可信 `profiles/<name>/`（含 `check.py`、`test_check.py`、`README.md`），并复制 `tools/fence_profiles.py` 与 `tests/test_fence_profiles.py`；复制 `fence-diagram.html` 作为团队全景图（6 页签，含规范与门禁入口；可按项目改名）。
 
 ### 第 3 步：配硬约束 CI
@@ -171,8 +174,10 @@
 ### 第 4 步：配验证 CLI 契约 + feature map
 
 - 按 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md) 定义 `build / test / check / run / shot / layout / viewport / assert / report` 命令、输入、输出、退出码与证据路径。
+- 用 `$efe-verify` 生成项目本地验证 skill（Launch / Doctor / Drive / Evidence / Cleanup / Helpers，模板 [`templates/verify-skill.md`](../templates/verify-skill.md)）与行为级 feature map（每个功能一个文件，固定四问：存在什么 / 用户如何到达 / 如何驱动 / 哪里容易骗人；索引与 sweep 顺序见 [`templates/verify-features-index.md`](../templates/verify-features-index.md)，功能文件见 [`templates/verify-feature.md`](../templates/verify-feature.md)）；生成后必须端到端实跑一次（launch → doctor → drive 1 个功能 → 取证 → cleanup → 证据仍在），清理不删证据，不修改产品代码来让验证变绿。
 - 把现有一次性脚本收敛到 CLI；CLI 自身也要有 eval（正例 / 负例 / 工具阻塞 / 硬约束红 / 零断言 / 脱敏）；每个可复用 verify 步骤同时给正常样例与故意失败样例，记录实际运行 / 观察 / 失败输出。
-- 用 `feature-map.tsv` 登记范围内功能、入口、源码、证据、用例、owner；新增功能先登记再写用例 / 代码 / 证据。
+- 用 `feature-map.tsv` 登记范围内功能、入口、源码、证据、用例、owner；新增功能先登记再写用例 / 代码 / 证据；行为级 `features/*.md` 与 TSV 同步维护（新增/修改功能与 UI 变更同一 PR 更新，或走 `$efe-verify` 维护通道：源码只读核对 + 单实例 live pass + clean/changed/blocked 结论）。
+- 证据对接：`flow_verification/plan.json` + `results.json` 交给 `flow_verify`（O04）；同状态截图交给 `ui_compare`（O03）；UI 复审按 `skills/efe-review-rsi/references/ui-quality-checklist.md` 检查。
 - 项目规范 / 性能 / 接口性能 / 交付输出清单等必跑项统一走 `tools/fence_profiles.py`：项目在 `fence-profiles.json` 显式声明适用清单，固定白名单 `profiles/{backend,pc,miniapp,performance,api_latency,delivery,ui_compare,flow_verify}/`，每个目录含 `check.py`、`test_check.py`、`README.md`；只读离线，不执行目标项目命令或脚本，工具仓与被扫根分离；多模块项目可用可选 `profile_roots` 为各 profile 指定 `--root` 内相对子目录（默认 `.`）；选中后缺包 / 未跑 / 空扫 / 失败 / 不适用 / 异常 / 声明与结果矛盾均非零；`performance` 是预算 + 结果，不是发流量，`baseline_established` 仅建立基线、不是验收；项目硬门要求验收时在 manifest 设 `require_acceptance: true`，只接受 `actual_conclusion=pass` 且 `expected_conclusion=pass`（明确 acceptance 预算 + 达标结果），且必须同时选择并通过 `delivery`（O01–O10），选择 `backend` 时还必须同时选择并通过 `api_latency`（API-3S）；`require_acceptance=false` 时 `backend` 仅代码静态预检，统一入口警告“非接口验收”。`api_latency` 按适用性能方案优先、3s 兜底、逐接口人类授权与中文报告；`delivery` 核对 O01–O10 状态分列、证据、独立审核与 O10 上游回馈。`miniapp` 只适用 uni-app → mp-weixin；默认不传 `--dist` 时开发目录估算不能当作真实发布包体积；并行模式见 [`profiles/miniapp/README.md`](../profiles/miniapp/README.md) 第 1.1 节。`backend` 要求严格 MVC、手写/自定义 SQL 只在 Mapper XML；单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装（BaseMapperPlus/IService/ServiceImpl/Wrapper/PageQuery）；禁止注解/Provider/Java 字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除；新业务表八字段（`id bigint NOT NULL` 主键、`tenant_id varchar(20) NOT NULL` 默认强制、审计五字段、`del_flag char(1) NOT NULL DEFAULT '0'`）；历史表/非 MySQL 方言不强行套新库 DDL 规则，但新增业务表不因历史表豁免；`pc` 支持 `--baseline` 冻结存量但不替代 `vue-tsc` / ESLint / 构建 / 浏览器实测。`ui_compare`（O03）做真实 PNG 像素差异/显式阈值/签认差异门禁，`flow_verify`（O04）做流程计划/结果/证据/hash 一致性与失败缺测模拟门禁；二者不启动浏览器、不执行目标项目代码。八个正式模块均已集成；八 profile 合成示例见 [`examples/all-profiles/`](../examples/all-profiles/README.md)。性能规范见 [`docs/performance-testing.md`](./performance-testing.md)，O01–O10 契约见 [`docs/09-delivery-outputs.md`](./09-delivery-outputs.md)。
 
 ### 第 5 步：配审核清单 + 视觉复审
@@ -184,8 +189,9 @@
 ### 第 6 步：配自循环
 
 - 指定园丁（协调者指定或轮值）。
-- 初始化 `lessons-ledger.tsv`；约定每次缺陷 / 纠正必须登记并选固化落点。
-- 配巡检自动化（定时或每波）：按指标 / 频率列证据（见 [`docs/04-self-loop.md`](./04-self-loop.md) 第 4 节）——台账未闭环项、证据存在性、feature map 覆盖、硬约束状态、镜像同步。
+- 初始化 `lessons-ledger.tsv`；约定每次缺陷 / 纠正必须登记并选固化落点；维护“规则 → 由什么强制”表（见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md) §1）。
+- 配学习循环：每波收尾 reflect（先问能否结构化 → 台账/skill/规则/backlog）；周期 ruminate（按需挖掘历史、积极过滤、用户确认）；定期 meditate（修剪/合并/提炼原则/审查 skill）；同类错误 ≥2 次用 correct 修到最高层并证明检查在旧错误上变红。步骤见 [`docs/04-self-loop.md`](./04-self-loop.md) §1.1 与 [`skills/efe-review-rsi/references/learning-loop.md`](../skills/efe-review-rsi/references/learning-loop.md)。
+- 配巡检自动化（定时或每波）：按指标 / 频率列证据（见 [`docs/04-self-loop.md`](./04-self-loop.md) 第 4 节）——台账未闭环项、证据存在性、feature map 覆盖、验证 skill 维护、硬约束状态、规则强制覆盖、镜像同步。
 - 约定每波收尾做机制评审。
 
 ### 第 7 步：按信任阶梯放量
@@ -239,8 +245,14 @@
 **Q10：什么时候可以扩大并行规模？**
 按信任阶梯：Stage 1–2 起步 2–3 个；Stage 3（关键 skill eval 10/10 + CI 硬约束必红 + 连续 2 轮零 BLOCKER / 零 MAJOR）才可扩到 4–8；Stage 4 / 5 需人类批准。不信任一个 agent 就不要开一百个。
 
-**Q11：pstack / WorkBuddy 技能要全部安装吗？**
-不需要。按 [`docs/06-reference-tools.md`](./06-reference-tools.md) 的采用清单选择需要的 skill / principle；安装后按项目术语与红线改写，不要原样照搬。
+**Q11：pstack / WorkBuddy / brainmaxxing / how / bombadil / noodle 技能要全部安装吗？**
+不需要。按 [`docs/06-reference-tools.md`](./06-reference-tools.md) 的采用清单选择；本插件已把可迁移做法改写为 `$efe-verify`、`$efe-how`、`$efe-adversarial`、`$efe-playbooks` 与 `docs/10-engineering-principles.md`，无需安装外部技能即可使用。Bombadil / Hegel 等外部工具是可选能力（缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖）；`verification-skill-example` 无 LICENSE，只学结构与做法，未复制原文。安装任何外部技能/工具前确认许可、版本与项目授权，不全局安装、不执行未知脚本。
+
+**Q12：项目验证 skill / feature map 与 `flow_verify`、`ui_compare` 是什么关系？**
+`$efe-verify` 生成/维护“怎么启动/doctor/驱动/取证/清理”的项目本地验证 skill 与行为级 feature map（四问：存在什么/用户如何到达/如何驱动/哪里容易骗人），负责真实驱动与证据；`flow_verify`（O04）只校验计划/结果/证据/hash 一致性，`ui_compare`（O03）只做 PNG 像素差异/显式阈值/签认区域门禁。二者不互相替代，也不替代 8 条清单、视觉复审与人工验收。
+
+**Q13：Bombadil / 属性测试必须用吗？**
+不是。`$efe-adversarial` 把属性/不变量、随机/组合探索、失败 trace 复现/收缩与独立对抗审查作为可选增强：项目已有测试栈优先；Bombadil/Hegel 可用则本地有界运行并保留 trace，不可用则记录未运行与替代方案（手写属性/边界枚举/现有 E2E），不把工具缺失当业务失败，也不伪造 PASS；不弱化/删除失败属性或加宽容度 hack。
 
 **Q12：这套方案和敏捷 / Scrum 冲突吗？**
 不冲突。围栏约束的是「agent 怎么开工、怎么交付、怎么审核、怎么固化」，可以嵌入现有迭代节奏；每波收尾的机制评审可以并入现有回顾会。

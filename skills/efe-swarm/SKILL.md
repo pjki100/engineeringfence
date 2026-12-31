@@ -59,6 +59,18 @@ python3 tools/efe_swarm.py --root <项目根> --out efe-output [--json]
 - 汇合后由 integrator 跑交叉回归（`tools/fence_profiles.py --require-acceptance`、`tools/fence_gate.py`、全量适用 profiles），再由 independent-reviewer 独立复核，零缺陷后提交人类验收。
 - 人类仍负责：技术方案确认（`human_approved=true`）、创建 worker 的确认、范围/基线变更、凭据/真实外部系统、合并、发布与生产变更。
 
+## 编排纪律（映射 pstack / noodle，不改变门禁）
+
+- **Lead 编排、不替实现**：协调者/Captain 负责定目标、分工、审阅 diff 与汇总；实现由 worker 完成，审核由独立 worker 完成；不信任一个 agent 就不开一百个（受信任阶梯与 `parallelism` 上限约束）。
+- **默认 fresh worker**：修复轮、后续任务、重试优先给全新 worker（原始 brief + 后续指令 + 前序报告与分支），只有工作需要其本地状态（未提交改动/运行中的进程/checkout）时才续用同一 worker；每个 brief 自包含目标、独占文件、验收命令、证据路径与停止条件。
+- **一次一个计划收敛**：同一计划/目标的阶段按波次推进到可交付，不把工作摊到多个计划各推一点；阻塞时先解决或按 `pending_human`/`BLOCKED` 上报，不无意义上下文切换。
+- **失败时间盒**：同一 lane 最多重试 2 次；连续失败先定位原因或拆分任务，同一错误连续两次无新信息转 `BLOCKED`/升级，不无限重试。
+- **任务路由**：按任务类型选 `$efe-playbooks`（feature / bug-fix / investigation / refactor / perf / visual parity / PR 等）；只读理解与 blast radius 用 `$efe-how`；真实面验证用 `$efe-verify`；属性/对抗审查用 `$efe-adversarial`（可选）；原则见 `docs/10-engineering-principles.md`。
+- **共享状态先隔离再串行**：独立 worktree/分支/端口/输出目录/浏览器会话优先；真实不变量才用单写端/锁/顺序阶段；一个文件一个 owner、实现与测试/审核分离。
+- **上下文与成本**：大输出/日志解析放子代理，主线程留摘要；委派前估预算并设范围上限；按 `$efe-tools` 模型路由，不写死 slug；不改变红线与门禁。
+- **Prove it works**：每个 worker 的完成声明必须有真实命令输出/证据路径；协调者核对改动是否在 `owns` 内、失败/未测/模拟是否分列；不伪造 PASS、不把排队当完成。
+- **边界不变**：swarm 只编排到 verified + 证据汇总 + 独立审核 + 待人工；**不自动合并、不自动发布、不夜间自动部署、不写生产**；人类仍负责方案确认、创建 worker 确认、合并与发布审批。
+
 ## 对接 Capy `/swarm`（由 Captain 执行，不由脚本执行）
 
 ### 何时由 Captain 用 `tools.thread.create` 创建 worker
@@ -112,4 +124,4 @@ python3 tools/efe_swarm.py --root <项目根> --out efe-output [--json]
 - 一个文件一个 owner；实现与测试/审核分离；测试 worker 独立于实现 worker；实现者不得审核自己的实现。
 - 不自动合并、不自动发布、不自动改生产/写库；不处理未授权凭据、真实外部系统/设备；不伪造 PASS；失败/缺测/模拟/待人工分列；工具失败记 `BLOCKED_TOOL`。
 - 本 skill 是流程指引，**不能自动强制门禁**；门禁由 `tools/efe_swarm.py` 退出码、门禁脚本、CI 与人工审批执行。
-- 相关技能：`$efe`（默认流水线）、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-testing`、`$efe-delivery`、`$efe-review-rsi`、`$efe-tools`；上游回馈可用 `$efe-feedback`（若版本已包含）。
+- 相关技能：`$efe`（默认流水线）、`$efe-playbooks`（任务型工作流）、`$efe-how`（理解/批判/blast radius）、`$efe-verify`（项目验证 skill + feature map）、`$efe-adversarial`（属性/对抗审查，可选工具）、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-testing`、`$efe-delivery`、`$efe-review-rsi`、`$efe-tools`、`$efe-feedback`；原则见 `docs/10-engineering-principles.md`。

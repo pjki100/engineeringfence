@@ -28,6 +28,12 @@ description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/
 | `ui_compare` | UI 对比像素门禁（O03） | 读取 `ui-compare/manifest.json`；真实 PNG 逐像素差异、显式阈值、签认区域；不启动浏览器/不生成截图；退出 `0/1/2` | `profiles/ui_compare/README.md` |
 | `flow_verify` | 流程验证证据门禁（O04） | 读取 `flow-verification/plan.json`+`results.json` 或 `flow-evidence.json`；失败/缺测/模拟分列；不执行目标项目代码；退出 `0/1/2` | `profiles/flow_verify/README.md` |
 
+## 与验证 skill / playbooks 的分层（不新增 profile）
+
+- 八项 profiles 是**静态/证据门禁层**（只读、离线、固定白名单，不新增第九个 profile）；真实驱动与取证由项目本地验证 skill + 行为级 feature map 承担（`$efe-verify`，`templates/verify-*.md`），再交给 `ui_compare`/`flow_verify`/`performance`/`api_latency`/`delivery` 做证据门禁。
+- 任务型工作流（feature / bug-fix / investigation / refactor / perf / visual parity / PR / overnight 等）按 `$efe-playbooks` 执行；理解与架构批判用 `$efe-how`；属性/对抗验证用 `$efe-adversarial`（可选工具）；原则见 `docs/10-engineering-principles.md`。这些都不改变 profiles 白名单、退出码与正式验收规则。
+- `profiles/backend`、`pc`、`miniapp` 静态预检 ≠ 完整验收；`ui_compare`/`flow_verify` 只做证据门禁 ≠ 人工 O03/O04 审核；`$efe-verify`/playbooks 也不替代 `fence_profiles.py` 与人工审批。
+
 ## 命令
 
 ```bash
@@ -60,4 +66,4 @@ python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --
 
 - 必须运行 `tools/fence_profiles.py`（以及需要时 `tools/fence_gate.py` / `tools/efe_run.py`）；CI 见 `.github/workflows/fence-ci.yml` 与 `docs/08-profile-entry.md`。
 - 规则调整、豁免、baseline 冻结与验收放行须人工确认；不能靠省略 manifest 字段或删除 profile 降级。
-- 细则：`docs/08-profile-entry.md`、`profiles/README.md`、各 profile `README.md`。
+- 细则：`docs/08-profile-entry.md`、`profiles/README.md`、各 profile `README.md`、`docs/10-engineering-principles.md`。

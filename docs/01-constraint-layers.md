@@ -33,6 +33,8 @@
 
 > 只写进 skill 或风格指南不算固化完成；重复两次仍无硬约束动作，应升级处理。
 
+**规则表与 `correct`**：在 `AGENTS.md` / `CREW.md` 或项目规则文档维护“规则 → 由什么强制 → 落点”表（示例见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md) §1）。每次纠正按 `correct` 在能生效的最高层修：架构消除 → 类型/静态检查/CI（错误信息直接给出正确用法）→ 行为测试 → 文档/规则最后；证明新检查在真实历史错误上变红；规则已在却无强制 = 重复缺陷，当次修到最高层；错误已不可能发生就删规则。学习循环（reflect / ruminate / meditate / correct）见 [`docs/04-self-loop.md`](./04-self-loop.md) §1.1 与 [`skills/efe-review-rsi/references/learning-loop.md`](../skills/efe-review-rsi/references/learning-loop.md)。
+
 ## 4. 硬约束清单示例（HC-01～HC-14）
 
 下面是一套可复用的硬约束清单。项目可按技术栈替换命令，但保留「检查命令 / 变红条件 / 落点」三列。
@@ -83,3 +85,8 @@
 | Google SRE — [Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/) / [Handling Overload](https://sre.google/sre-book/handling-overload/) | 同一错误签名连续两次无新信息则停止自动重试，转 BLOCKED/升级，不跳过修复（REV-04） | 重试次数/预算由项目自定，原文数字不是标准 |
 | OWASP GenAI — [LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | 权限在执行端强制（分支保护/凭证/DB 角色）；高影响动作人工审批 | 日志/限流只限损害，不防过度代理；低风险可逆动作不必一律审批 |
 | Boris Cherny — [This is how I use Claude Code today](https://x.com/bcherny/status/2135821781680509089)（[线程整理](https://threadreaderapp.com/thread/2135821781680509089)，2026-12-23 UTC） | S7 验收合同写目标+信号源+阈值+频率；D9/第三道闸给正常+故意失败 verify 样例；S0/S6 补非目标与必要边界；复核意见写位置/复现条件 | 仅采用与现有 S/D 检查兼容的增量，不新增审批或自动放权；原文以公开线程为准 |
+| [pstack](https://github.com/cursor/plugins/tree/main/pstack) / [brainmaxxing](https://github.com/poteto/brainmaxxing)（MIT，Lauren Tan） | 工程原则与 `correct` 最高层固化、`encode-lessons-in-structure`、`attack-the-premise`、`prove-it-works`、`explain-the-number` 等；规则表与学习循环 | 中文改写进 `docs/10-engineering-principles.md` 与 `docs/04-self-loop.md` §1.1；不采用无人工阻塞/自动合并等与红线冲突部分；版权归属见 `THIRD_PARTY_NOTICES.md` |
+| [how](https://github.com/poteto/how)（MIT，Lauren Tan） | 代码解释与多视角架构批判 rubric | 改写为 `$efe-how`；只读输入，不替代审核与验收 |
+| [bombadil](https://github.com/antithesishq/bombadil)（MIT，Antithesis）与 hegel / hegel-review | 属性测试、随机/组合探索、失败 trace 复现/收缩、PBT 审查清单 | 改写为 `$efe-adversarial` 可选能力；不随附二进制/不设强制依赖；工具缺失记 `BLOCKED_TOOL`/未运行 |
+| [verification-skill-example](https://github.com/poteto/verification-skill-example)（无 LICENSE） | 项目本地验证 skill + 行为级 feature map（四问、sweep 顺序、proof bar）的结构与做法 | **只学结构与做法，未复制原文/示例内容**；改写为 `$efe-verify` 与 `templates/verify-*.md`，对接 `flow_verify`/`ui_compare`/O03–O05 |
+| [noodle](https://github.com/poteto/noodle)（MIT，Lauren Tan） | 多 agent 编排/角色分工/失败时间盒、plan/execute/quality/refine/review/adversarial-review/testing/debugging、UI/交互打磨清单 | 改写进 `$efe-swarm`、`$efe-playbooks`、`$efe-review-rsi/references/ui-quality-checklist.md`；不引入 Noodle 运行时、自动合并或夜间自动发布 |
