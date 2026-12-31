@@ -252,6 +252,39 @@ class TestTemplatesAndDocs(unittest.TestCase):
                 self.assertIn(needle, text, "%s missing %s" % (skill, needle))
 
 
+class TestPortableSwarmConsistency(unittest.TestCase):
+    def test_plugin_v15_harness_neutral_swarm(self):
+        data = json.loads(read(REPO_ROOT / "plugin.json"))
+        parts = [int(x) for x in data["version"].split(".")]
+        self.assertGreaterEqual(tuple(parts), (1, 5, 0))
+        desc = data["description"]
+        for needle in (
+            "harness-neutral", "swarm-workers/<lane>.md", "generic agent harness",
+            "manual/single-agent serial", "never launches external CLIs/agents",
+            "--harness", "--no-worker-briefs", "non-Capy",
+        ):
+            self.assertIn(needle, desc)
+        keywords = set(data["keywords"])
+        for kw in ("harness-neutral", "portable-dispatch", "worker-briefs", "non-capy", "manual-serial"):
+            self.assertIn(kw, keywords)
+
+    def test_non_capy_swarm_docs_and_skills_consistency(self):
+        swarm_skill = read(SKILLS_DIR / "efe-swarm" / "SKILL.md")
+        for needle in (
+            "harness-neutral", "非 Capy", "swarm-workers", "--harness", "--no-worker-briefs",
+            "不依赖 Capy", "如实标注", "不自动启动任何外部 CLI/agent",
+        ):
+            self.assertIn(needle, swarm_skill)
+        for path in (REPO_ROOT / "README.md", DOCS_DIR / "05-agent-invocation.md", DOCS_DIR / "07-how-to-use.md"):
+            text = read(path)
+            for needle in ("harness-neutral", "swarm-workers", "--harness", "generic", "manual", "非 Capy"):
+                self.assertIn(needle, text, "%s missing %s" % (path.name, needle))
+        for skill in ("efe", "efe-playbooks"):
+            text = read(SKILLS_DIR / skill / "SKILL.md")
+            self.assertIn("swarm-workers", text)
+            self.assertIn("非 Capy", text)
+
+
 class TestMarkdownLinks(unittest.TestCase):
     LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 

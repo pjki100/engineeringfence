@@ -21,15 +21,19 @@ Strict gate:
 - Missing any condition stops at pending_human/BLOCKED and produces no worker
   briefs; this tool never generates or approves a technical solution/plan.
 
-Capy /swarm boundary:
+Harness-neutral / portable boundary:
 - Offline, read-only for target-project code: never executes project scripts,
   never uses the network, never calls platform APIs, never creates threads or
-  spends quota, never prints credentials.
-- Only writes inside <root>/<out>/swarm-dispatch.md/json.
-- The Captain creates workers via tools.thread.create and dispatches briefs via
-  tools.message.agent only when status=ready, the user explicitly confirms and
-  the Captain has Capy crew/thread permission. Ordinary environments only get
-  the dispatch manifest; workers/results are never fabricated.
+  spends quota, never launches external CLIs/agents, never prints credentials.
+- Only writes inside <root>/<out>/: swarm-dispatch.md/json and, when ready,
+  one self-contained worker brief per lane under <out>/swarm-workers/<lane>.md.
+- Three execution modes are always described in the output: Capy native
+  dispatch (tools.thread.create + tools.message.agent, only after explicit user
+  confirmation and with crew/thread permission), generic agent harness
+  (hand each worker brief file to any harness's fresh agent/session/task), and
+  manual/single-agent serial execution (same batch/run order, truthfully
+  labeled). No Capy tool is required outside Capy; workers are never
+  fabricated and no mode may claim threads/workers were created.
 
 Exit codes:
   0  dispatch ready (status=ready)
@@ -42,6 +46,7 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -49,7 +54,85 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 TOOL_NAME = "efe_swarm"
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
+
+WORKER_BRIEFS_DIRNAME = "swarm-workers"
+WORKER_BRIEF_MARKER_PREFIX = "<!-- efe-swarm-worker-brief:"
+WORKER_BRIEF_MARKER_VERSION = "v1"
+
+HARNESS_ALIASES = {
+    "auto": "auto",
+    "capy": "capy",
+    "capy-native": "capy",
+    "capy_native": "capy",
+    "generic": "generic",
+    "generic-harness": "generic",
+    "generic_harness": "generic",
+    "harness": "generic",
+    "manual": "manual",
+    "manual-serial": "manual",
+    "manual_serial": "manual",
+    "serial": "manual",
+}
+
+HARNESS_MODE_IDS = {
+    "capy": "capy_native",
+    "generic": "generic_harness",
+    "manual": "manual_serial",
+}
+
+HARNESS_MODE_LABELS = {
+    "capy_native": "Capy 原生派发（Captain + crew 线程）",
+    "generic_harness": "通用 agent harness 派发（Cursor / Claude Code / Codex / 其他 agent 工具）",
+    "manual_serial": "人工 / 单 agent 串行执行",
+}
+
+# Only environment variable *names* are inspected; values are never printed.
+HARNESS_ENV_SIGNALS = (
+    ("capy_native", "capy", "CAPY_THREAD_ID"),
+    ("capy_native", "capy", "CAPY_JAM_ID"),
+    ("capy_native", "capy", "CAPY_AGENT_ID"),
+    ("capy_native", "capy", "CAPY_MACHINE_ID"),
+    ("capy_native", "capy", "CAPY_APP"),
+    ("capy_native", "capy", "CAPY_GIT_CO_AUTHOR"),
+    ("generic_harness", "claude-code", "CLAUDECODE"),
+    ("generic_harness", "claude-code", "CLAUDE_CODE_ENTRYPOINT"),
+    ("generic_harness", "claude-code", "CLAUDE_CODE_SSE_PORT"),
+    ("generic_harness", "cursor", "CURSOR_TRACE_ID"),
+    ("generic_harness", "cursor", "CURSOR_SESSION_ID"),
+    ("generic_harness", "cursor", "CURSOR_AGENT"),
+    ("generic_harness", "codex", "CODEX_SANDBOX"),
+    ("generic_harness", "codex", "CODEX_HOME"),
+    ("generic_harness", "codex", "CODEX_SESSION_ID"),
+)
+
+PORTABLE_STOP_CONDITIONS = [
+    "完成 owns 范围内改动、真实运行验收命令、按 report_path 写报告与证据后停止并交回；不继续改其他 lane 或扩大范围。",
+    "依赖 lane 报告缺失/失败/未测/partial/BLOCKED_TOOL 或门禁未通过时停止并标 BLOCKED/pending，不提前开始、不声称完成。",
+    "需要修改 owns 之外文件、共享文件、技术方案、solution-review.json、worker-plan.json 或审批记录时停止，向 integrator 提变更请求或上报人类。",
+    "缺工具/权限/凭据/真实外部系统/需人类审批（合并/发布/生产/迁移/不可逆动作）时停止，记 BLOCKED_TOOL/BLOCKED 并写明已尝试什么/缺什么/需要人做什么。",
+    "同一错误连续两次无新信息，或同一 lane 重试达到 2 次上限时停止并升级 BLOCKED，不无限重试。",
+    "不得伪造 PASS/worker 线程/执行日志/截图/命令输出；不自动合并/发布/写生产/写库。",
+]
+
+PORTABLE_COLLECT_CHECKS = [
+    "报告存在且可读：按 report_path 读取（dev/test: workers/<lane>/report.md；integrator: verification/integration/report.md；review: verification/review/review-report.md）。",
+    "必填字段齐全：lane, worker_type, status, tested_head, changed_files, commands, evidence_paths, unfinished, blocked, needs_human。",
+    "status 判定：pass / fail / blocked / partial / 未测 / BLOCKED_TOOL；缺失、失败、未测、partial、BLOCKED_TOOL 均不得当作完成或 PASS。",
+    "文件范围：changed_files 必须在 worker.owns + report_path 内；跨 lane/共享文件改动视为越界，打回或升级。",
+    "证据核对：命令、版本、退出码与原始输出真实；evidence_paths 指向的文件真实存在且可打开；被测 head 与集成/审核对象一致；截图/证据已脱敏。",
+    "分列要求：已通过、失败、未测、模拟、待人工分列；证据不足判未测/待补，不判通过。",
+    "放行条件：当前 batch/wave 的依赖 lane 全部报告齐全且核对通过后，才放行下一批/波；不要求整批同时完成，槽位释放后按 dispatch_batches 顺序补位。",
+]
+
+PORTABLE_BOUNDARIES = [
+    "不调用外部平台 API、不自动启动任何外部 CLI/agent；generic_harness 的分发由用户或外部 orchestrator 手工执行。",
+    "不自动创建线程/worker、不消耗平台额度；无 Capy 权限时绝不声称已创建线程/worker/派发消息。",
+    "不伪造 worker、执行日志、截图、命令输出、证据或 PASS；报告缺失/失败/未测/partial/BLOCKED_TOOL 不得当作完成。",
+    "一个文件一个 owner；实现与测试/审核分离；测试 worker 独立于实现 worker；实现者不得审核自己的实现；共享文件由 integrator 单写端维护。",
+    "汇合后由 integrator 重建同一版本跑交叉回归，independent-reviewer 独立审核；零缺陷才提交人类验收。",
+    "不自动合并、不自动发布、不自动写生产/写库；合并/发布/生产变更/凭据/真实外部系统/信任升级/最终验收须人类审批。",
+]
 
 PROFILE_ORDER = (
     "backend", "pc", "miniapp", "performance",
@@ -142,6 +225,152 @@ def read_text_file(path: Path) -> str:
 
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def normalize_harness_arg(value: str) -> str:
+    key = (value or "").strip().lower()
+    if key not in HARNESS_ALIASES:
+        raise SwarmError(
+            "E_HARNESS",
+            "--harness 取值无效：%r；可用 auto / capy / generic / manual" % value,
+        )
+    return HARNESS_ALIASES[key]
+
+
+def detect_harness_signals(env: Dict[str, str]) -> Dict[str, Any]:
+    detected: List[Dict[str, str]] = []
+    for mode_id, harness, var in HARNESS_ENV_SIGNALS:
+        val = env.get(var)
+        if isinstance(val, str) and val.strip():
+            detected.append({"mode": mode_id, "harness": harness, "env_var": var})
+    return {
+        "signals": detected,
+        "env_var_names": [d["env_var"] for d in detected],
+        "harnesses": list(dict.fromkeys(d["harness"] for d in detected)),
+        "modes": list(dict.fromkeys(d["mode"] for d in detected)),
+    }
+
+
+def select_execution_mode(requested: str, env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    env_map = env if isinstance(env, dict) else os.environ
+    normalized = normalize_harness_arg(requested or "auto")
+    warnings: List[str] = []
+    env_choice = (env_map.get("EFE_HARNESS") or "").strip()
+    env_mode = ""
+    if env_choice:
+        key = env_choice.lower()
+        if key in HARNESS_ALIASES:
+            env_mode = HARNESS_ALIASES[key]
+        else:
+            warnings.append("环境变量 EFE_HARNESS=%r 无效，已忽略；可用 auto / capy / generic / manual" % env_choice)
+    detected = detect_harness_signals(env_map)
+    source = ""
+    selected_key = ""
+    basis = ""
+    if normalized != "auto":
+        selected_key = normalized
+        source = "cli"
+        basis = "--harness %s 显式选择" % normalized
+    elif env_mode and env_mode != "auto":
+        selected_key = env_mode
+        source = "env"
+        basis = "环境变量 EFE_HARNESS=%s 显式选择" % env_mode
+    if not selected_key:
+        if "capy_native" in detected["modes"]:
+            selected_key = "capy"
+            source = "auto_detect"
+            capy_vars = [d["env_var"] for d in detected["signals"] if d["mode"] == "capy_native"]
+            basis = "检测到 Capy 环境变量名（%s）；仅表示可能在 Capy 中，不确认 crew/thread 权限，也不代表已创建线程/worker" % (
+                ", ".join(capy_vars))
+        elif "generic_harness" in detected["modes"]:
+            selected_key = "generic"
+            source = "auto_detect"
+            generic_vars = [d["env_var"] for d in detected["signals"] if d["mode"] == "generic_harness"]
+            basis = "检测到 agent harness 环境变量名（%s）；具体并行/子任务能力由该 harness 决定，未确认" % (
+                ", ".join(generic_vars))
+        else:
+            selected_key = "generic"
+            source = "default"
+            basis = "未检测到 Capy 或已知 harness 环境信号；默认推荐通用 agent harness 协议（不依赖 Capy）；若当前环境无并行/fresh agent 能力，按 manual_serial 串行执行并如实标注"
+    return {
+        "requested": normalized,
+        "selected": selected_key,
+        "selected_mode": HARNESS_MODE_IDS[selected_key],
+        "selected_label": HARNESS_MODE_LABELS[HARNESS_MODE_IDS[selected_key]],
+        "source": source,
+        "basis": basis,
+        "capability_confirmed": False,
+        "requires_capy_tools": False,
+        "detected_signals": detected["signals"],
+        "detected_env_vars": detected["env_var_names"],
+        "detected_harnesses": detected["harnesses"],
+        "warnings": warnings,
+        "note": "本工具只做显式选择或环境变量名提示，不探测权限、不调用平台 API、不创建线程/worker、不自动启动外部 CLI/agent；任何模式下都需用户确认派发且不得声称已创建 worker。",
+    }
+
+
+def safe_brief_filename(lane_id: str) -> str:
+    raw = str(lane_id or "").strip()
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", raw).strip("._")
+    if not slug:
+        slug = "lane"
+    return slug + ".md"
+
+
+def assign_brief_filenames(lane_ids: Iterable[str]) -> Dict[str, str]:
+    used: Set[str] = set()
+    out: Dict[str, str] = {}
+    for lane_id in lane_ids:
+        base = safe_brief_filename(lane_id)
+        stem = base[:-3] if base.endswith(".md") else base
+        name = base
+        n = 2
+        while name.lower() in used:
+            name = "%s-%d.md" % (stem, n)
+            n += 1
+        used.add(name.lower())
+        out[lane_id] = name
+    return out
+
+
+def build_brief_file_content(lane_id: str, brief: str) -> str:
+    marker_lane = safe_brief_filename(lane_id)[:-3]
+    marker = "%s %s lane=%s -->" % (WORKER_BRIEF_MARKER_PREFIX, WORKER_BRIEF_MARKER_VERSION, marker_lane)
+    return marker + "\n\n" + brief.rstrip() + "\n"
+
+
+def is_generated_brief_file(path: Path) -> bool:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return text.startswith(WORKER_BRIEF_MARKER_PREFIX)
+
+
+def cleanup_stale_briefs(briefs_dir: Path, keep_names: Set[str]) -> List[str]:
+    removed: List[str] = []
+    if not briefs_dir.is_dir():
+        return removed
+    for child in sorted(briefs_dir.iterdir()):
+        if not child.is_file():
+            continue
+        if child.name in keep_names:
+            continue
+        if child.suffix.lower() != ".md":
+            continue
+        if not is_generated_brief_file(child):
+            continue
+        try:
+            child.unlink()
+            removed.append(child.name)
+        except OSError:
+            pass
+    try:
+        if not any(briefs_dir.iterdir()):
+            briefs_dir.rmdir()
+    except OSError:
+        pass
+    return removed
 
 
 def load_json_file(path: Path) -> Tuple[Optional[Any], str]:
@@ -1101,19 +1330,23 @@ def build_risks(plan: Optional[Dict[str, Any]], preflight: Dict[str, Any]) -> Li
     risks.extend([
         {
             "risk": "worker 线程排队/并发超限或平台额度不足",
-            "mitigation": "按波次/批次与并行上限派发；排队时等待回收，不重复创建、不伪造完成；失败按重试策略处理，仍失败 BLOCKED 上报人类",
+            "mitigation": "按波次/批次与并行上限派发；排队时等待回收，不重复创建、不伪造完成；非 Capy 环境按同一 dispatch_batches 顺序分发或串行执行；失败按重试策略处理，仍失败 BLOCKED 上报人类",
         },
         {
             "risk": "worker 失败/缺证被误当通过",
-            "mitigation": "每个 worker 回报原始命令/退出码/证据路径/被测 head；integrator 汇合重建同一版本跑交叉回归；independent-reviewer 独立复核；失败/未测/模拟/待人工分列，不伪造 PASS",
+            "mitigation": "每个 worker 按 report_path 回报原始命令/退出码/证据路径/被测 head；报告缺失/失败/未测/partial/BLOCKED_TOOL 不得当作完成；integrator 汇合重建同一版本跑交叉回归；independent-reviewer 独立复核；失败/未测/模拟/待人工分列，不伪造 PASS",
         },
         {
             "risk": "共享文件或报告路径冲突",
             "mitigation": "一个文件一个 owner；dev/test 报告写 workers/<lane>/（swarm 附加独占所有权）；integrator 单写端维护 verification/** 与交付汇总；跨 lane 改动向 integrator 提变更请求",
         },
         {
+            "risk": "非 Capy 环境误以为已派发/并行执行",
+            "mitigation": "使用 swarm-workers/<lane>.md 自包含 brief 与 dispatch_batches 手工/外部 orchestrator 分发；无并行能力时按 run_order 串行执行并如实标注；不依赖 Capy 工具名、不伪造 worker/线程/执行结果；无 Capy 权限绝不声称已创建 worker",
+        },
+        {
             "risk": "swarm 被误解为自动合并/发布",
-            "mitigation": "swarm 只产出调度清单，不自动合并/发布/写生产；创建 worker 需用户明确确认与 Captain 权限；合并/发布/生产变更/凭据/真实外部系统须人类审批",
+            "mitigation": "swarm 只产出调度清单与 brief 文件，不调用平台 API、不自动启动外部 CLI/agent、不自动合并/发布/写生产；Capy 创建 worker 需用户明确确认与权限；合并/发布/生产变更/凭据/真实外部系统须人类审批",
         },
     ])
     out: List[Dict[str, str]] = []
@@ -1146,6 +1379,8 @@ def build_worker_brief(worker: Dict[str, Any], ctx: Dict[str, Any]) -> str:
     lines: List[str] = []
     lines.append("# EFE swarm worker brief — %s" % worker["lane_id"])
     lines.append("")
+    lines.append("> 自包含 worker brief（harness-neutral）：可交给 Capy 原生线程、通用 agent harness（Cursor / Claude Code / Codex / 其他）或人工/单 agent 串行执行；**不依赖 Capy 专属工具**，完成后按 `report_path` 写报告与证据即可回收。")
+    lines.append("")
     lines.append("- worker 类型：%s（`%s`）；lane：`%s`；wave：%d；依赖：%s" % (
         worker["worker_type_label"], worker["worker_type"], worker["lane_id"], worker["wave"],
         ", ".join("`%s`" % d for d in worker["depends_on"]) or "无",
@@ -1155,6 +1390,10 @@ def build_worker_brief(worker: Dict[str, Any], ctx: Dict[str, Any]) -> str:
         ctx["approved_by"] or "-"))
     lines.append("- 分支/worktree 建议：`%s` / `%s`（不自动创建）" % (
         worker["branch_suggestion"], worker["worktree_suggestion"]))
+    lines.append("- 执行位置：wave %d；batch %d；顺序 #%d / %d；派发模式：Capy 原生 / 通用 agent harness / 人工串行（本 brief 自包含，不依赖额外上下文）" % (
+        worker["wave"], ctx["batch"], ctx["run_order"], ctx["run_total"]))
+    lines.append("- brief 文件：`%s`；调度清单：`%s/swarm-dispatch.md` / `%s/swarm-dispatch.json`" % (
+        ctx["brief_path"], ctx["out_rel"], ctx["out_rel"]))
     lines.append("")
     lines.append("## 目标与范围")
     lines.append(worker["scope"] or worker["name"])
@@ -1164,15 +1403,18 @@ def build_worker_brief(worker: Dict[str, Any], ctx: Dict[str, Any]) -> str:
         lines.append("- 可修改：`%s`" % pat)
     lines.append("- 报告/交接路径：`%s`（仅你可写；报告目录 `workers/%s/**` 为 swarm 附加独占所有权）" % (
         worker["report_path"], worker["lane_id"]))
+    lines.append("")
+    lines.append("## 禁止修改项（must not edit）")
     if worker["must_not_edit"]:
         lines.append("- 明确禁止修改：%s" % ", ".join("`%s`" % p for p in worker["must_not_edit"]))
     lines.append("- 不得修改其他 lane 的文件、技术方案、`solution-review.json`、`worker-plan.json`、审批记录；跨 lane/共享文件改动向 `%s` 提变更请求，由单写端处理。" % (
         ctx["convergence_owner"]))
+    lines.append("- 不执行未授权命令、不联网业务、不写生产库、不改 main；合并/发布/生产变更须人类审批。")
     lines.append("")
     lines.append("## 依赖与波次")
-    lines.append("- 所属波次：wave %d；依赖：%s" % (
-        worker["wave"], ", ".join("`%s`" % d for d in worker["depends_on"]) or "无"))
-    lines.append("- 必须等依赖 lane 完成并回收报告后再开始/合并；按并行上限 `%d` 分波次/批次执行；排队时等待，不重复创建。" % (
+    lines.append("- 所属波次：wave %d；batch %d；依赖：%s" % (
+        worker["wave"], ctx["batch"], ", ".join("`%s`" % d for d in worker["depends_on"]) or "无"))
+    lines.append("- 必须等依赖 lane 完成、按 report_path 回收报告且证据核对通过后再开始/合并；按并行上限 `%d` 分波次/批次执行；排队时等待，不重复创建；无并行能力时按同一 dispatch_batches/run_order 串行执行并如实标注“串行执行（无并行）”。" % (
         ctx["max_active_workers"]))
     lines.append("")
     lines.append("## 验收命令（必须真实运行并保留命令、版本、退出码与原始输出）")
@@ -1185,11 +1427,23 @@ def build_worker_brief(worker: Dict[str, Any], ctx: Dict[str, Any]) -> str:
         lines.append("- %s" % e)
     lines.append("")
     lines.append("## 报告与回收")
-    lines.append("- 完成后在 `%s` 写报告，并向 Captain 回报（`tools.message.agent`）：状态（pass/fail/blocked/partial/未测）、被测 head、改动文件、命令与退出码、证据路径、未完成项、阻塞项、需人工事项。" % (
+    lines.append("- 完成后在 `%s` 写报告；在 Capy 原生模式可同时向 Captain 回报（`tools.message.agent`）；在通用 harness / 人工串行模式无需任何 Capy 工具，直接按 `report_path` 落盘报告与证据即可回收。" % (
         worker["report_path"]))
     lines.append("- 报告字段：%s。" % ", ".join(REPORT_REQUIRED_FIELDS))
+    lines.append("- 状态取值：pass / fail / blocked / partial / 未测 / BLOCKED_TOOL；缺证据不得写 pass，失败/未测/模拟/待人工分列。")
+    lines.append("- 证据要求：引用被测 head、真实命令与退出码、证据路径（文件真实存在）；改动文件必须在 owns + report_path 内；不伪造 PASS/截图/命令输出。")
     lines.append("- 审核 owner：`%s`；实现/测试/审核分离：不得审核自己的实现，测试 worker 不修改实现文件，审核 worker 只写审核记录/缺陷单，集成/共享文件由 integrator 单写端。" % (
         worker["review_owner"] or "-"))
+    lines.append("")
+    lines.append("## 停止条件（满足任一即停止并交回/上报）")
+    for item in ctx.get("stop_conditions") or PORTABLE_STOP_CONDITIONS:
+        lines.append("- %s" % item)
+    lines.append("")
+    lines.append("## 人工审批边界")
+    lines.append("- 方案/范围/基线/验收标准变更须人类确认（human_approved）；确认过期须重新审核确认。")
+    lines.append("- 凭据/TLS、真实外部系统/设备、数据库写操作/迁移/不可逆动作须人类准备与审批。")
+    lines.append("- 合并/发布/生产变更、信任阶段升级、超过并行上限/批量创建 worker 须人类审批。")
+    lines.append("- 最终人类验收：零缺陷且证据齐全后提交人类验收；机器退出码 0 不代表业务验收/生产放行；完整审批点见 `swarm-dispatch.md`「人工审批点」/ `swarm-dispatch.json` `human_approval_points`。")
     lines.append("")
     lines.append("## 硬边界")
     lines.append("- 不自动合并/发布/改生产/写库；不处理未授权凭据、真实外部系统/设备；方案/范围变更须人类重新确认。")
@@ -1210,13 +1464,14 @@ def build_evidence_aggregation() -> Dict[str, Any]:
         "reviewer_report": "verification/review/review-report.md",
         "required_report_fields": list(REPORT_REQUIRED_FIELDS),
         "rules": [
-            "每个 worker 完成后在各自报告路径写报告，并向 Captain 回报（tools.message.agent）；报告必须引用被测 head、真实命令与退出码、证据路径。",
+            "每个 worker 完成后在各自报告路径写报告；Capy 原生模式可同时向 Captain 回报（tools.message.agent），通用 harness / 人工串行模式无需 Capy 工具，直接按 report_path 落盘即可回收；报告必须引用被测 head、真实命令与退出码、证据路径。",
             "状态分列：pass / fail / blocked / partial / 未测 / 模拟；工具失败记 BLOCKED_TOOL，不伪造 PASS。",
             "integrator 在汇合时重建同一版本、跑交叉回归并汇总所有 worker 报告到 verification/** 与 O01–O10 交付证据；不覆盖/篡改 worker 原始报告。",
             "independent-reviewer 独立审核最新被测 head 与证据，写缺陷单与审核轮次；实现者不得审核自己的实现。",
             "人类负责方案确认、合并与发布审批；swarm 不自动合并/发布/写生产。",
+            "非 Capy 环境（无 Capy crew/thread 权限或用户选择通用 harness / 人工串行）按 swarm-dispatch.json 的 dispatch_batches / workers[].brief_path / run_order 执行与回收；报告缺失、失败、未测、partial、BLOCKED_TOOL 均不得当作完成或 PASS；无并行能力时按同顺序串行并如实标注。",
         ],
-        "note": "仅在 status=ready 后适用；未就绪时不生成 worker 报告要求。",
+        "note": "仅在 status=ready 后适用；未就绪时不生成 worker 报告要求，也不生成 worker brief 文件。",
     }
 
 
@@ -1234,16 +1489,192 @@ def build_capy_swarm_block(
             "tools.thread.get（只读查看线程状态/结果）",
             "wait / subscribe（等待 worker 完成或外部事件）",
         ],
-        "when": "仅当 status=ready、用户明确确认创建 worker、且 Captain 具备 Capy crew/thread 权限时，由 Captain 按波次与批次用 tools.thread.create 创建 worker 线程，并用 tools.message.agent 将对应 worker.brief 派发给线程 code/id；本工具不调用平台 API、不创建线程、不消耗额度。",
+        "when": "仅在 Capy 原生模式、status=ready、用户明确确认创建 worker、且 Captain 具备 Capy crew/thread 权限时，由 Captain 按波次与批次用 tools.thread.create 创建 worker 线程，并用 tools.message.agent 将对应 worker.brief 派发给线程 code/id；本工具不调用平台 API、不创建线程、不消耗额度。无 Capy 权限时改用 generic_harness 或 manual_serial，不得声称已创建线程/worker。",
+        "requires_capy_permission": True,
+        "fallback_modes": ["generic_harness", "manual_serial"],
         "wave_order": wave_order if ready else [],
         "max_active_workers": max_active if ready else 0,
         "queue_policy": queue_policy,
         "retry_policy": dict(RETRY_POLICY),
-        "ordinary_environment_policy": "普通环境（无 Capy crew/thread 权限、用户未确认或离线）只产出 swarm-dispatch.md/json 与手工派发说明；不得伪造 worker 线程、派发记录、执行结果或证据。",
+        "ordinary_environment_policy": "普通环境（无 Capy crew/thread 权限、用户未确认或离线）不得伪造 worker 线程、派发记录、执行结果或证据；只产出调度清单与 swarm-workers/<lane>.md 自包含 brief，改用通用 agent harness 或人工串行按 dispatch_batches 执行，并如实标注串行；不依赖 Capy 专属工具名。",
     }
 
 
-def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> Dict[str, Any]:
+def build_portable_block(
+    selected: Dict[str, Any],
+    ready: bool,
+    max_active: int,
+    queue_policy: str,
+    workers: List[Dict[str, Any]],
+    dispatch_batches: List[Dict[str, Any]],
+    wave_order: List[int],
+    briefs_enabled: bool,
+    will_write: bool,
+    briefs_dir: str = "",
+) -> Dict[str, Any]:
+    brief_files: List[Dict[str, Any]] = []
+    if ready and briefs_enabled:
+        for w in workers:
+            brief_files.append({
+                "lane_id": w["lane_id"],
+                "path": w["brief_path"],
+                "sha256": w["brief_sha256"],
+                "written": bool(will_write),
+            })
+    written = bool(ready and briefs_enabled and will_write)
+    if not ready:
+        brief_note = "未就绪：不生成任何 worker brief 文件、不派发 worker。"
+    elif not briefs_enabled:
+        brief_note = "已通过 --no-worker-briefs 跳过写出；worker.brief 仍在 swarm-dispatch.md/json 中，派发前可从清单复制或去掉该选项重跑。"
+    elif not will_write:
+        brief_note = "已通过 --no-write 跳过写出；以下为计划路径，实际文件未写入磁盘。"
+    else:
+        brief_note = "每个 worker 的 brief 已写出为自包含 Markdown，可交给任意 harness 的 fresh agent/会话/任务或人工串行执行；worker 按 report_path 写报告与证据即可回收。"
+
+    modes = [
+        {
+            "id": "capy_native",
+            "label": HARNESS_MODE_LABELS["capy_native"],
+            "requires_capy": True,
+            "requires_capy_tools": True,
+            "capy_tools": ["tools.thread.create", "tools.message.agent", "wait", "subscribe", "tools.thread.get"],
+            "available_when": [
+                "status=ready",
+                "用户明确确认创建 worker",
+                "Captain 具备 Capy crew/thread 权限",
+            ],
+            "dispatch": "由 Captain 按 dispatch_batches 分波次/批次用 tools.thread.create 创建 worker 线程（标题取 suggested_thread_title），用 tools.message.agent 发送对应 worker.brief；每批同时运行不超过 parallelism.max_active_workers。",
+            "collect": "worker 完成后按 report_path 写报告，并可用 tools.message.agent 回复 Captain；Captain 用 wait/subscribe/tools.thread.get 回收，核对证据后再放行下一批。",
+            "when_unavailable": "改用 generic_harness 或 manual_serial；不得声称已创建线程/worker，不得依赖 Capy 工具名继续。",
+        },
+        {
+            "id": "generic_harness",
+            "label": HARNESS_MODE_LABELS["generic_harness"],
+            "requires_capy": False,
+            "requires_capy_tools": False,
+            "capy_tools": [],
+            "available_when": [
+                "status=ready",
+                "可把单个 worker brief 交给独立 agent/会话/子任务（或由外部 orchestrator 分发）",
+                "遵守波次/批次与并行上限",
+            ],
+            "dispatch": "按 dispatch_batches 顺序，把 <out>/swarm-workers/<lane>.md（或 worker.brief）完整交给一个 fresh agent/会话/子任务（不依赖 Capy 工具）；不混入其他 lane brief；依赖完成并核对报告后才放行下一批。",
+            "collect": "worker 按 report_path 写报告与证据；外部 orchestrator 或人读取 report_path，核对 status/被测 head/改动文件/命令退出码/证据路径/未完成/阻塞/需人工；不依赖 tools.message.agent。",
+            "examples": [
+                "Cursor：新建独立会话/子任务，把单个 brief 文件内容作为任务说明，使用独立 worktree/分支",
+                "Claude Code：用独立会话或子代理（若可用）执行单个 brief；无子代理时一次只执行一个并如实标注串行",
+                "Codex / 其他 CLI agent：把 brief 文件作为单次任务输入，在独立会话执行",
+                "外部 orchestrator：读取 swarm-dispatch.json 的 dispatch_batches / workers[].brief_path 逐个分发（本工具不启动任何外部 CLI/agent）",
+            ],
+            "when_unavailable": "退回 manual_serial：按同一 dispatch_batches/run_order 串行执行并如实标注“串行执行（无并行）”；不得伪造 worker 或并行结果。",
+        },
+        {
+            "id": "manual_serial",
+            "label": HARNESS_MODE_LABELS["manual_serial"],
+            "requires_capy": False,
+            "requires_capy_tools": False,
+            "capy_tools": [],
+            "available_when": [
+                "status=ready",
+                "无并行 agent 能力，或用户选择串行",
+            ],
+            "dispatch": "按 dispatch_batches 与 workers[].run_order 一次只执行一个 worker brief（不依赖 Capy 工具）；每个完成后先核对报告与证据，再进入下一个；不跳过依赖。",
+            "collect": "读取 report_path 报告与证据；缺失/失败/未测/partial/BLOCKED_TOOL 不得当作完成；核对通过后才进入下一波/下一 lane。",
+            "truthful_labeling": "必须如实标注“串行执行（无并行）”；不得声称创建了多个 worker 或并行运行；实现/测试/审核仍须分离（fresh 会话/独立 agent 或人工审核；无法独立审核时标 needs_human/BLOCKED，不伪造独立审核）。",
+        },
+    ]
+
+    steps = [
+        "1. 确认 status=ready（退出码 0）、人类已确认方案（human_approved=true）并确认开始派发；不满足时不派发、不生成 worker brief。",
+        "2. 选择执行模式：Capy 原生（需权限+用户确认）或通用 agent harness / 人工串行（不依赖 Capy 工具）；无 Capy 权限时不得声称已创建线程/worker。",
+        "3. 按 dispatch_batches 顺序分波次/批次执行：先 wave 1 batch 1；同批同时运行数不超过 parallelism.max_active_workers；超过上限的 lane 在后续 batch 排队，任一 active worker 完成并核对报告后释放槽位补位（不要求整批完成）。",
+        "4. 每个 worker 只接收自己的 brief（worker.brief 或 swarm-workers/<lane>.md），不混入其他 lane brief；只写 owns + report_path；共享文件/跨 lane 改动向 integrator 提变更请求，由单写端处理。",
+        "5. 回收：按 report_path 读取报告（dev/test: workers/<lane>/report.md；integrator: verification/integration/report.md；review: verification/review/review-report.md）；报告缺失、失败、未测、partial、BLOCKED_TOOL 均不得当作完成或通过。",
+        "6. 核对证据：changed_files 是否都在 owns + report_path 内；是否给出被测 head、真实命令与退出码、证据路径且文件存在；失败/未测/模拟/待人工是否分列；证据不足不判通过。",
+        "7. 放行：当前 batch/wave 的依赖 lane 全部报告齐全且核对通过后才放行下一批/波；无并行能力时按 workers[].run_order 同顺序串行执行并如实标注“串行执行（无并行）”。",
+        "8. 失败处理：同一 lane 最多重试 2 次（fresh worker 优先，记录失败原因/原始日志/重试次数）；仍失败标 BLOCKED 上报人类，不跳过验收、不把下游 lane 当作已完成。",
+        "9. 汇合：integrator 收集全部 worker 报告，在集成分支重建同一版本跑交叉回归（cross_regression_commands）；集成期间单写端，不并行重启服务或跑写用例。",
+        "10. 独立审核：independent-reviewer 审核最新被测 head 与证据，写缺陷单；有缺陷打回 owner，零缺陷才提交人类验收。",
+        "11. 人类验收与审批：合并/发布/生产变更/凭据/真实外部系统/信任升级须人类审批；swarm 不自动合并/发布/写生产。",
+    ]
+
+    batches_summary = [
+        {
+            "wave": b.get("wave"),
+            "batch": b.get("batch"),
+            "lanes": list(b.get("lanes") or []),
+            "active_limit": b.get("active_limit"),
+            "depends_on": list(b.get("depends_on") or []),
+            "queue_after": list(b.get("queue_after") or []),
+        }
+        for b in dispatch_batches
+    ]
+
+    return {
+        "schema_version": 1,
+        "harness_neutral": True,
+        "requires_capy_tools": False,
+        "selected_mode": selected["selected_mode"],
+        "selected_mode_label": selected["selected_label"],
+        "capability_confirmed": False,
+        "selection": {
+            "requested": selected["requested"],
+            "source": selected["source"],
+            "basis": selected["basis"],
+            "detected_env_vars": list(selected["detected_env_vars"]),
+            "detected_harnesses": list(selected["detected_harnesses"]),
+            "detected_signals": list(selected["detected_signals"]),
+            "warnings": list(selected["warnings"]),
+            "capability_confirmed": False,
+            "note": selected["note"],
+        },
+        "modes": modes,
+        "worker_briefs": {
+            "dir": briefs_dir or (Path(".") / WORKER_BRIEFS_DIRNAME).as_posix(),
+            "dir_relative_to_out": WORKER_BRIEFS_DIRNAME,
+            "file_pattern": "<lane>.md",
+            "enabled": bool(briefs_enabled),
+            "written": written,
+            "count": len(brief_files),
+            "defined_count": len(workers) if ready else 0,
+            "files": brief_files,
+            "note": brief_note,
+        },
+        "runbook": {
+            "wave_order": list(wave_order) if ready else [],
+            "serial_order": [w["lane_id"] for w in workers] if ready else [],
+            "dispatch_batches": batches_summary,
+            "concurrency": {
+                "max_active_workers": max_active if ready else 0,
+                "queue_policy": queue_policy,
+                "no_parallel_fallback": "无并行能力（或手动模式）时按 dispatch_batches 与 workers[].run_order 同顺序串行执行，并如实标注“串行执行（无并行）”；不得伪造并行 worker 或结果；实现/测试/审核分离与独立审核仍须保留（fresh 会话/独立 agent 或人工审核，无法独立审核时标 needs_human/BLOCKED）。",
+            },
+            "steps": steps,
+            "status_values": ["pass", "fail", "blocked", "partial", "未测", "BLOCKED_TOOL"],
+            "required_report_fields": list(REPORT_REQUIRED_FIELDS),
+            "collect_checks": list(PORTABLE_COLLECT_CHECKS),
+            "evidence_rule": "报告缺失/失败/未测/partial/BLOCKED_TOOL/证据不足均不得当作完成或 PASS；缺证记未测/待补，工具失败记 BLOCKED_TOOL；已通过、失败、未测、模拟、待人工必须分列。",
+            "retry_policy": dict(RETRY_POLICY),
+            "stop_conditions": list(PORTABLE_STOP_CONDITIONS),
+            "boundaries": list(PORTABLE_BOUNDARIES),
+            "external_execution": "本工具不调用外部平台 API、不自动启动任何外部 CLI/agent、不自动合并/发布/写生产；generic_harness 的分发由用户或外部 orchestrator 手工执行。",
+        },
+        "no_capy_claims": "无 Capy crew/thread 权限、用户未确认或离线时，绝不声称已创建线程/worker/派发消息；改用通用 agent harness 或人工串行，按 report_path 回收；不得伪造 worker、执行日志、截图、命令输出或 PASS。",
+    }
+
+
+def build_dispatch(
+    root: Path,
+    out_rel: str,
+    review_rel: str,
+    plan_rel: str,
+    harness: str = "auto",
+    write_briefs: bool = True,
+    will_write: bool = True,
+    env: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    selection = select_execution_mode(harness, env)
+    briefs_dir_rel = (Path(out_rel) / WORKER_BRIEFS_DIRNAME).as_posix()
     review_res = evaluate_review(root, review_rel)
     review_info = review_res["info"]
     plan_res = evaluate_plan(root, plan_rel, review_res["state"])
@@ -1338,6 +1769,8 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
         "worker_plan": plan_info,
         "checks": checks,
     }
+    human_approval_points = build_human_approval_points(plan_data)
+    brief_files_map: Dict[str, str] = {}
 
     if ready and validated is not None and isinstance(plan_data, dict):
         effective = plan_info["effective_profiles"]
@@ -1382,13 +1815,23 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
                 })
 
         sorted_lanes = sorted(validated["lanes"], key=lambda l: (l["wave"], l["_index"]))
+        brief_names = assign_brief_filenames([l["id"] for l in sorted_lanes])
+        batch_by_lane: Dict[str, int] = {}
+        for batch in dispatch_batches:
+            for lid in batch["lanes"]:
+                batch_by_lane[lid] = batch["batch"]
         workers: List[Dict[str, Any]] = []
-        for lane in sorted_lanes:
+        brief_written = bool(write_briefs and will_write)
+        for idx, lane in enumerate(sorted_lanes):
             ownership_patterns = [
                 {"pattern": o["pattern"], "note": o["note"]}
                 for o in validated["combined_ownership"]
                 if o["owner"] == lane["id"]
             ]
+            brief_path = (Path(briefs_dir_rel) / brief_names[lane["id"]]).as_posix()
+            brief_file = (Path(WORKER_BRIEFS_DIRNAME) / brief_names[lane["id"]]).as_posix()
+            run_order = idx + 1
+            batch_no = batch_by_lane.get(lane["id"], 1)
             worker: Dict[str, Any] = {
                 "lane_id": lane["id"],
                 "worker_type": lane["worker_type"],
@@ -1413,6 +1856,21 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
                 "acceptance_commands": build_acceptance_commands(lane, plan_data, validated),
                 "suggested_thread_title": "EFE worker · %s · wave %d" % (lane["id"], lane["wave"]),
                 "dispatch_via": "tools.message.agent",
+                "dispatch_via_modes": {
+                    "capy_native": "tools.message.agent（Captain 创建线程后派发；需权限+用户确认）",
+                    "generic_harness": "将 brief_path 文件内容交给任一 harness 的 fresh agent/会话/任务（无需 Capy 工具）",
+                    "manual_serial": "人工/单 agent 按 run_order 串行执行 brief_path（如实标注串行）",
+                },
+                "dispatch_batch": batch_no,
+                "run_order": run_order,
+                "run_total": len(sorted_lanes),
+                "brief_path": brief_path,
+                "brief_file": brief_file,
+                "brief_sha256": "",
+                "brief_written": brief_written,
+                "requires_capy_tools": False,
+                "execution_modes": ["capy_native", "generic_harness", "manual_serial"],
+                "stop_conditions": list(PORTABLE_STOP_CONDITIONS),
                 "brief": "",
             }
             worker["brief"] = build_worker_brief(worker, {
@@ -1420,7 +1878,17 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
                 "convergence_owner": conv_owner,
                 "max_active_workers": max_active,
                 "preflight_note": preflight_note,
+                "brief_path": brief_path,
+                "out_rel": out_rel,
+                "batch": batch_no,
+                "run_order": run_order,
+                "run_total": len(sorted_lanes),
+                "stop_conditions": PORTABLE_STOP_CONDITIONS,
             })
+            content = build_brief_file_content(lane["id"], worker["brief"])
+            worker["brief_sha256"] = sha256_text(content)
+            if write_briefs:
+                brief_files_map[brief_path] = content
             workers.append(worker)
 
         cross_regression = []
@@ -1440,7 +1908,7 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
             "review_owner": ", ".join(review_lanes) if review_lanes else "independent-reviewer",
             "human_approval": "合并/发布/生产变更须人类审批；swarm 不自动合并/发布/写生产/写库",
             "sequence": [
-                "各 lane 按波次/批次执行并在各自报告路径写报告，向 Captain 回报；未就绪/未确认时不派发。",
+                "各 lane 按波次/批次执行并在各自报告路径写报告；Capy 原生可同时向 Captain 回报，非 Capy 直接按 report_path 落盘回收；未就绪/未确认时不派发。",
                 "integrator 收集所有 worker 报告，在集成分支重建同一版本并运行交叉回归命令。",
                 "independent-reviewer 独立审核最新被测 head 与证据，写缺陷单；有缺陷打回 owner，零缺陷才提交人类验收。",
                 "人类确认验收并审批合并/发布；swarm 不自动合并/发布/写生产。",
@@ -1449,7 +1917,7 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
 
         queue_policy = (
             "按波次串行推进；同一波次内最多 %d 个 worker 同时运行；超过上限的 lane 拆成批次排队，等任一 active worker 完成并回收报告后再派发下一批；"
-            "Capy 线程排队/额度限制时由 Captain 等待或重试派发，不重复创建、不伪造完成。" % max_active
+            "Capy 线程排队/额度限制时由 Captain 等待或重试派发，不重复创建、不伪造完成；非 Capy 环境按同一 dispatch_batches 顺序由外部 orchestrator/人分发或串行执行，报告缺失/失败/未测不得当作完成。" % max_active
         )
         parallelism_out = {
             "trust_stage": validated["trust_stage"],
@@ -1461,8 +1929,8 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
             "queue_policy": queue_policy,
         }
         next_action = (
-            "调度清单已就绪（swarm-dispatch.md/json）；请人类确认是否创建 worker 线程；Captain 仅在具备 Capy crew/thread 权限且用户明确确认后，"
-            "按波次/批次用 tools.thread.create 创建，并用 tools.message.agent 派发对应 worker.brief；不得自动合并/发布/写生产。"
+            "调度清单与可移植 worker brief 包已就绪（swarm-dispatch.md/json + %s/<lane>.md）；请确认执行模式：Capy 原生需用户明确确认且 Captain 具备 crew/thread 权限后按波次/批次用 tools.thread.create + tools.message.agent 派发；"
+            "非 Capy 用通用 agent harness 或人工串行按 dispatch_batches 把单个 brief 交给 fresh agent/会话/任务，按 report_path 回收并核对证据后再放行下一批；不得自动合并/发布/写生产。" % briefs_dir_rel
         )
     else:
         waves_out = []
@@ -1471,7 +1939,7 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
         convergence_out = {}
         effective = plan_info.get("effective_profiles") or []
         max_active = 0
-        queue_policy = "未就绪：不派发 worker；补齐门禁/人工确认/worker-plan 后重新运行 tools/efe_swarm.py。"
+        queue_policy = "未就绪：不派发 worker、不生成 worker brief 文件；补齐门禁/人工确认/worker-plan 后重新运行 tools/efe_swarm.py。"
         parallelism_out = {
             "trust_stage": None,
             "stage_cap": None,
@@ -1495,12 +1963,17 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
         else:
             next_action = "状态异常：请检查 blockers。"
 
-    human_approval_points = build_human_approval_points(plan_data)
     risks = build_risks(plan_data, preflight)
     undetermined = build_undetermined(plan_data, preflight)
+    portable = build_portable_block(
+        selection, ready, max_active, queue_policy, workers, dispatch_batches,
+        [w["wave"] for w in waves_out], write_briefs, will_write, briefs_dir_rel,
+    )
     outputs = {
         "dispatch_markdown": (Path(out_rel) / "swarm-dispatch.md").as_posix(),
         "dispatch_json": (Path(out_rel) / "swarm-dispatch.json").as_posix(),
+        "worker_briefs_dir": briefs_dir_rel,
+        "worker_brief_files": [w["brief_path"] for w in workers] if (ready and write_briefs) else [],
     }
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     dispatch: Dict[str, Any] = {
@@ -1513,6 +1986,8 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
         "status": status,
         "dispatch_ready": ready,
         "exit_code": 0 if ready else 1,
+        "execution_mode": selection["selected_mode"],
+        "harness_neutral": True,
         "gate": gate,
         "blockers": blockers,
         "pending_human": pending,
@@ -1520,8 +1995,9 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
         "parallelism": parallelism_out,
         "auto_create_workers": False,
         "spawn_confirmation_required": True,
-        "worker_creation_policy": "默认不自动创建 worker 线程、不消耗平台额度；仅当 status=ready、具备 Capy crew/thread 权限且用户明确确认后，才由 Captain 按波次/批次用 tools.thread.create 创建 worker，并用 tools.message.agent 派发 brief；本工具不调用平台 API。",
+        "worker_creation_policy": "默认不自动创建 worker 线程、不消耗平台额度、不自动启动外部 CLI/agent；Capy 原生模式仅在 status=ready、具备 Capy crew/thread 权限且用户明确确认后，才由 Captain 按波次/批次用 tools.thread.create 创建 worker，并用 tools.message.agent 派发 brief；非 Capy 模式使用 swarm-workers/<lane>.md 自包含 brief，由通用 agent harness 或人工串行执行与回收，不依赖 Capy 工具；本工具不调用平台 API。",
         "capy_swarm": build_capy_swarm_block(ready, [w["wave"] for w in waves_out], max_active, queue_policy),
+        "portable": portable,
         "waves": waves_out,
         "dispatch_batches": dispatch_batches,
         "workers": workers,
@@ -1535,10 +2011,11 @@ def build_dispatch(root: Path, out_rel: str, review_rel: str, plan_rel: str) -> 
         "risks": risks,
         "undetermined": undetermined,
         "outputs": outputs,
-        "notes": "本清单由 tools/efe_swarm.py 离线只读生成，只做调度清单与门禁核对；不调用平台 API、不创建线程、不消耗额度、不执行目标项目代码、不联网、不打印凭据；不自动生成或批准技术方案，不自动合并/发布/写生产；普通环境不得伪造 worker 或执行结果。",
+        "notes": "本清单由 tools/efe_swarm.py 离线只读生成，只做调度清单与门禁核对；不调用平台 API、不创建线程、不消耗额度、不执行目标项目代码、不联网、不自动启动外部 CLI/agent、不打印凭据；不自动生成或批准技术方案，不自动合并/发布/写生产；harness-neutral：Capy 原生 / 通用 agent harness / 人工串行三种模式均不伪造 worker 或执行结果，无 Capy 权限时绝不声称已创建线程/worker。",
     }
     markdown = render_markdown(dispatch)
     dispatch["markdown"] = markdown
+    dispatch["_brief_files"] = brief_files_map
     return dispatch
 
 
@@ -1552,12 +2029,20 @@ def render_markdown(dispatch: Dict[str, Any]) -> str:
     lines: List[str] = []
     lines.append("# EFE swarm 调度清单（swarm-dispatch）")
     lines.append("")
-    lines.append("> 本清单由 `tools/efe_swarm.py` 离线只读生成；**不调用平台 API、不创建 worker 线程、不消耗额度、不执行目标项目代码**。仅当 `status=ready`、用户明确确认且 Captain 具备 Capy crew/thread 权限时，才由 Captain 按波次/批次用 `tools.thread.create` 创建 worker，并用 `tools.message.agent` 派发 `worker.brief`。")
+    lines.append("> 本清单由 `tools/efe_swarm.py` 离线只读生成；**不调用平台 API、不创建 worker 线程、不消耗额度、不执行目标项目代码、不自动启动外部 CLI/agent**。执行模式为 harness-neutral：Capy 原生（仅当 `status=ready`、用户明确确认且 Captain 具备 Capy crew/thread 权限时，才由 Captain 用 `tools.thread.create` 创建 worker、用 `tools.message.agent` 派发 `worker.brief`）、通用 agent harness（把 `swarm-workers/<lane>.md` 交给任意 harness 的 fresh agent/会话/任务）、人工/单 agent 串行（按 `dispatch_batches`/`run_order` 执行并如实标注）。非 Capy 模式不依赖 Capy 专属工具名。")
     lines.append("")
+    port = dispatch.get("portable") or {}
+    sel = port.get("selection") or {}
+    wb = port.get("worker_briefs") or {}
     lines.append("- 生成时间：%s" % dispatch["generated_at"])
     lines.append("- 项目根：`%s`；输出目录：`%s`" % (dispatch["root"], dispatch["out_dir"]))
     lines.append("- 调度状态：**%s**（`dispatch_ready=%s`，退出码 `%s`）" % (
         dispatch["status"], str(dispatch["dispatch_ready"]).lower(), dispatch["exit_code"]))
+    lines.append("- 执行模式（推荐/选择）：`%s`（%s）；requested=`%s`；source=`%s`；能力确认=`false`" % (
+        port.get("selected_mode") or "-", port.get("selected_mode_label") or "-",
+        sel.get("requested") or "-", sel.get("source") or "-"))
+    lines.append("- worker brief 包：`%s`（written=`%s`，count=`%s`）；不依赖 Capy 工具：`requires_capy_tools=false`" % (
+        wb.get("dir") or "-", str(wb.get("written")).lower(), wb.get("count", 0)))
     lines.append("- 自动创建 worker：`%s`（`auto_create_workers=false`）；创建前需用户确认：`%s`" % (
         str(dispatch["auto_create_workers"]).lower(), str(dispatch["spawn_confirmation_required"]).lower()))
     lines.append("- 下一步：%s" % dispatch["next_action"])
@@ -1616,10 +2101,65 @@ def render_markdown(dispatch: Dict[str, Any]) -> str:
         "；".join(RETRY_POLICY["non_retryable"]), RETRY_POLICY["on_failure"]))
     lines.append("")
 
+    if port:
+        lines.append("## 执行模式与能力选择（harness-neutral）")
+        lines.append("")
+        lines.append("- 当前选择：`%s`（%s）；requested=`%s`；source=`%s`；capability_confirmed=`false`" % (
+            port.get("selected_mode") or "-", port.get("selected_mode_label") or "-",
+            sel.get("requested") or "-", sel.get("source") or "-"))
+        lines.append("- 选择依据：%s" % (sel.get("basis") or "-"))
+        lines.append("- 能力确认：`false`（本工具只做显式选择/环境变量名提示，不确认权限、不探测平台能力、不创建线程/worker、不调用外部 CLI/agent）")
+        if sel.get("detected_env_vars"):
+            lines.append("- 检测到的环境变量名（不读取/不打印值）：%s" % ", ".join("`%s`" % v for v in sel["detected_env_vars"]))
+        for warning in sel.get("warnings") or []:
+            lines.append("- 选择警告：%s" % warning)
+        lines.append("- 不依赖 Capy 工具：`requires_capy_tools=false`；任何模式下都不得伪造 worker/线程/执行结果。")
+        lines.append("- 无 Capy 权限时：%s" % port.get("no_capy_claims"))
+        lines.append("")
+        lines.append("| 模式 | 适用环境 | 依赖 Capy 工具 | 派发 / 回收 | 不可用时 |")
+        lines.append("| --- | --- | --- | --- | --- |")
+        for m in port.get("modes") or []:
+            capy_dep = ("是：" + ", ".join(m.get("capy_tools") or [])) if m.get("requires_capy") else "否（无 Capy 工具也可继续）"
+            fallback = m.get("when_unavailable") or m.get("truthful_labeling") or "-"
+            lines.append("| `%s`（%s） | %s | %s | 派发：%s；回收：%s | %s |" % (
+                m["id"], md_cell(m.get("label") or "-"), md_cell("；".join(m.get("available_when") or [])),
+                md_cell(capy_dep), md_cell(m.get("dispatch") or "-"), md_cell(m.get("collect") or "-"),
+                md_cell(fallback)))
+        lines.append("")
+        lines.append("### 可移植 worker 派发包")
+        lines.append("")
+        lines.append("- 目录：`%s`（相对输出目录：`%s`）；文件模式：`%s`；enabled=`%s`；written=`%s`；count=`%s`" % (
+            wb.get("dir") or "-", wb.get("dir_relative_to_out") or "-", wb.get("file_pattern") or "-",
+            str(wb.get("enabled")).lower(), str(wb.get("written")).lower(), wb.get("count", 0)))
+        lines.append("- 说明：%s" % (wb.get("note") or "-"))
+        if wb.get("files"):
+            lines.append("")
+            lines.append("| lane | brief 文件 | sha256 | 已写出 |")
+            lines.append("| --- | --- | --- | --- |")
+            for f in wb["files"]:
+                lines.append("| `%s` | `%s` | `%s` | %s |" % (
+                    md_cell(f["lane_id"]), md_cell(f["path"]), md_cell(f.get("sha256") or "-"),
+                    "是" if f.get("written") else "否"))
+        lines.append("")
+        lines.append("确定性命令示例（不自动启动任何外部 CLI/agent；仅生成派发包，由人/外部 orchestrator 分发）：")
+        lines.append("")
+        lines.append("```bash")
+        lines.append("# 生成调度清单 + 每个 worker 的自包含 brief 文件（默认写出 <out>/swarm-workers/<lane>.md）")
+        lines.append("python3 tools/efe_swarm.py --root <项目根> --out %s --harness generic --json" % dispatch["out_dir"])
+        lines.append("# 人工/单 agent 串行模式（同一波次/批次顺序执行并如实标注串行）")
+        lines.append("python3 tools/efe_swarm.py --root <项目根> --out %s --harness manual --json" % dispatch["out_dir"])
+        lines.append("# 只生成调度清单、不写出 swarm-workers/*.md")
+        lines.append("python3 tools/efe_swarm.py --root <项目根> --out %s --no-worker-briefs --json" % dispatch["out_dir"])
+        lines.append("# 通用 harness 派发：读取 dispatch_batches / workers[].brief_path，把单个 brief 文件内容交给任一 harness 的 fresh agent/会话/任务；")
+        lines.append("# worker 按 report_path 写报告与证据；orchestrator/人核对证据后再放行下一批；不依赖 tools.message.agent。")
+        lines.append("```")
+        lines.append("")
+
     if not dispatch["dispatch_ready"]:
         lines.append("## 不可派发（无 worker brief）")
         lines.append("")
         lines.append("- 当前状态为 `%s`：**不生成任何 worker brief、不创建 worker 线程、不消耗额度**。" % dispatch["status"])
+        lines.append("- 不写出 `swarm-workers/*.md`；在写出模式下会清理此前由本工具生成的过期 brief 文件（保留非本工具生成的文件；`--no-write` 时不改动磁盘）。")
         lines.append("- 缺任一条件（solution-review 通过且 human_approved=true、worker-plan 已生成且就绪）时停在 `pending_human`/`BLOCKED`；本工具不会自动生成或批准技术方案，也不会手改门禁产物。")
         lines.append("- 解决 blockers / pending_human 后，重新运行 `python3 tools/efe_solution_review.py` → `python3 tools/efe_plan.py` → `python3 tools/efe_swarm.py --root <项目根> --out efe-output --json`。")
         lines.append("")
@@ -1647,12 +2187,14 @@ def render_markdown(dispatch: Dict[str, Any]) -> str:
 
         lines.append("## Worker 派发清单（%d）" % len(dispatch["workers"]))
         lines.append("")
-        lines.append("| lane | 类型 | 波次 | 依赖 | 独占文件范围 | 报告路径 | 审核 owner | 分支 / worktree |")
-        lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
+        lines.append("| lane | 类型 | 波次 | batch / 顺序 | 依赖 | 独占文件范围 | brief 文件 | 报告路径 | 审核 owner | 分支 / worktree |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for w in dispatch["workers"]:
-            lines.append("| %s | %s（%s） | %d | %s | %s | `%s` | %s | `%s` / `%s` |" % (
+            lines.append("| %s | %s（%s） | %d | %d / #%d | %s | %s | `%s` | `%s` | %s | `%s` / `%s` |" % (
                 md_cell(w["lane_id"]), md_cell(w["worker_type_label"]), w["worker_type"], w["wave"],
+                w.get("dispatch_batch", 1), w.get("run_order", 0),
                 md_cell(", ".join(w["depends_on"]) or "-"), md_cell(", ".join(w["owns"])),
+                md_cell(w.get("brief_path") or "-"),
                 md_cell(w["report_path"]), md_cell(w["review_owner"] or "-"),
                 md_cell(w["branch_suggestion"]), md_cell(w["worktree_suggestion"])))
         lines.append("")
@@ -1661,8 +2203,13 @@ def render_markdown(dispatch: Dict[str, Any]) -> str:
         for w in dispatch["workers"]:
             lines.append("#### `%s` — %s（wave %d）" % (w["lane_id"], w["name"], w["wave"]))
             lines.append("")
-            lines.append("- 类型：`%s`（%s）；建议线程标题：`%s`；派发通道：`%s`" % (
-                w["worker_type"], w["worker_type_label"], w["suggested_thread_title"], w["dispatch_via"]))
+            lines.append("- 类型：`%s`（%s）；建议线程标题：`%s`；Capy 派发通道：`%s`；非 Capy：`%s`（不依赖 Capy 工具）" % (
+                w["worker_type"], w["worker_type_label"], w["suggested_thread_title"],
+                w["dispatch_via"], w.get("brief_path") or "-"))
+            lines.append("- 执行位置：wave %d；batch %d；顺序 #%d / %d" % (
+                w["wave"], w.get("dispatch_batch", 1), w.get("run_order", 0), w.get("run_total", len(dispatch["workers"]))))
+            lines.append("- brief 文件：`%s`（sha256=`%s`；written=`%s`）" % (
+                w.get("brief_path") or "-", w.get("brief_sha256") or "-", str(w.get("brief_written")).lower()))
             lines.append("- 独占文件范围：%s" % ", ".join("`%s`" % p for p in w["owns"]))
             lines.append("- 报告路径：`%s`（仅本 lane 可写）" % w["report_path"])
             lines.append("- 验收命令：")
@@ -1723,6 +2270,58 @@ def render_markdown(dispatch: Dict[str, Any]) -> str:
     lines.append("- 不伪造：不得伪造 worker 线程、派发记录、执行结果、截图、命令输出或证据；缺证记未测/待补，工具失败记 `BLOCKED_TOOL`。")
     lines.append("")
 
+    rb = port.get("runbook") or {}
+    if rb:
+        lines.append("## 非 Capy 执行手册（通用 harness / 人工串行）")
+        lines.append("")
+        if not dispatch["dispatch_ready"]:
+            lines.append("- 当前状态为 `%s`：**不派发 worker、不生成 worker brief 文件**；补齐门禁/人工确认/worker-plan 后重跑。" % dispatch["status"])
+            lines.append("")
+        lines.append("### 波次/批次顺序与并发")
+        lines.append("")
+        lines.append("- 波次顺序：%s；串行顺序（无并行时）：%s；最大同时运行 worker：`%s`" % (
+            ", ".join(str(w) for w in rb.get("wave_order") or []) or "-",
+            " → ".join(rb.get("serial_order") or []) or "-",
+            (rb.get("concurrency") or {}).get("max_active_workers", 0)))
+        lines.append("- 并发/排队：%s" % ((rb.get("concurrency") or {}).get("queue_policy") or "-"))
+        lines.append("- 无并行能力回退：%s" % ((rb.get("concurrency") or {}).get("no_parallel_fallback") or "-"))
+        batches = rb.get("dispatch_batches") or []
+        if batches:
+            lines.append("")
+            lines.append("| wave | batch | lanes | active_limit | 依赖 |")
+            lines.append("| --- | --- | --- | --- | --- |")
+            for b in batches:
+                lines.append("| %d | %d | %s | %d | %s |" % (
+                    b["wave"], b["batch"], md_cell(", ".join(b["lanes"])), b["active_limit"],
+                    md_cell(", ".join(b.get("depends_on") or []) or "-")))
+        lines.append("")
+        lines.append("### 运行步骤")
+        lines.append("")
+        for step in rb.get("steps") or []:
+            lines.append("- %s" % step)
+        lines.append("")
+        lines.append("### 回收与证据核对")
+        lines.append("")
+        lines.append("- 状态取值：%s" % ", ".join(rb.get("status_values") or []))
+        lines.append("- 必填报告字段：%s" % ", ".join(rb.get("required_report_fields") or []))
+        lines.append("- 证据规则：%s" % (rb.get("evidence_rule") or "-"))
+        for chk in rb.get("collect_checks") or []:
+            lines.append("- %s" % chk)
+        lines.append("")
+        lines.append("### 停止条件与边界")
+        lines.append("")
+        for sc in rb.get("stop_conditions") or []:
+            lines.append("- %s" % sc)
+        for bd in rb.get("boundaries") or []:
+            lines.append("- %s" % bd)
+        lines.append("- 外部执行：%s" % (rb.get("external_execution") or "-"))
+        lines.append("")
+        for m in port.get("modes") or []:
+            for example in m.get("examples") or []:
+                lines.append("- 通用 harness 示例：%s" % example)
+        if any(m.get("examples") for m in port.get("modes") or []):
+            lines.append("")
+
     lines.append("## 人工审批点（%d）" % len(dispatch["human_approval_points"]))
     lines.append("")
     for p in dispatch["human_approval_points"]:
@@ -1764,15 +2363,16 @@ def render_markdown(dispatch: Dict[str, Any]) -> str:
     lines.append("## 下一步")
     lines.append("")
     if dispatch["dispatch_ready"]:
-        lines.append("1. 请人类确认是否创建 worker 线程（方案确认与派发确认是两件事；不得把方案已确认当作已授权开线程）。")
-        lines.append("2. Captain 具备 Capy crew/thread 权限且用户明确确认后，按波次/批次用 `tools.thread.create` 创建 worker，并用 `tools.message.agent` 派发对应 `worker.brief`；每批不超过并行上限 `%s`。" % par.get("max_active_workers"))
-        lines.append("3. 回收每个 worker 的报告（`workers/<lane>/report.md`、`verification/integration/report.md`、`verification/review/review-report.md`）与消息回报；失败按重试策略处理，仍失败标 `BLOCKED` 上报人类。")
-        lines.append("4. 汇合后由 integrator 重建同一版本跑交叉回归，independent-reviewer 独立审核；零缺陷才提交人类验收。")
-        lines.append("5. 合并/发布/生产变更/凭据/真实外部系统由人类审批；swarm 不自动合并/发布/写生产。")
+        lines.append("1. 选择执行模式并确认派发（方案确认与派发确认是两件事；不得把方案已确认当作已授权创建 worker）：Capy 原生需用户明确确认且 Captain 具备 crew/thread 权限；非 Capy 使用通用 agent harness 或人工串行，不依赖 Capy 工具。")
+        lines.append("2. Capy 原生：Captain 具备 Capy crew/thread 权限且用户明确确认后，按波次/批次用 `tools.thread.create` 创建 worker，并用 `tools.message.agent` 派发对应 `worker.brief`；每批不超过并行上限 `%s`。" % par.get("max_active_workers"))
+        lines.append("3. 非 Capy（通用 harness / 人工串行）：按 `dispatch_batches` 与 `workers[].run_order`，把单个 `swarm-workers/<lane>.md` 交给任一 harness 的 fresh agent/会话/任务或人工执行；每批不超过并行上限 `%s`；无并行能力时按同顺序串行执行并如实标注“串行执行（无并行）”。" % par.get("max_active_workers"))
+        lines.append("4. 回收每个 worker 的报告（`workers/<lane>/report.md`、`verification/integration/report.md`、`verification/review/review-report.md`）；核对报告字段、文件范围、命令退出码、证据路径与被测 head；缺失、失败、未测、partial、BLOCKED_TOOL 不得当作完成；失败按重试策略处理，仍失败标 `BLOCKED` 上报人类。")
+        lines.append("5. 汇合后由 integrator 重建同一版本跑交叉回归，independent-reviewer 独立审核；零缺陷才提交人类验收。")
+        lines.append("6. 合并/发布/生产变更/凭据/真实外部系统由人类审批；swarm 不自动合并/发布/写生产，不自动启动外部 CLI/agent。")
     else:
         lines.append("1. 按 blockers / pending_human 解决门禁或人工确认问题；不得跳过门禁或伪造 ready。")
         lines.append("2. 重新运行 `tools/efe_solution_review.py` → `tools/efe_plan.py` → `tools/efe_swarm.py`，直到 `status=ready`。")
-        lines.append("3. 就绪后仍需人类明确确认创建 worker，Captain 才可用 `tools.thread.create` / `tools.message.agent` 分波次派发。")
+        lines.append("3. 就绪后选择执行模式：Capy 原生需用户明确确认且 Captain 具备权限，才可用 `tools.thread.create` / `tools.message.agent` 分波次派发；非 Capy 使用 `swarm-workers/<lane>.md`（通用 harness / 人工串行），不得伪造 worker 或线程。")
     lines.append("")
     return "\n".join(lines)
 
@@ -1782,22 +2382,39 @@ def write_outputs(root: Path, out_rel: str, dispatch: Dict[str, Any], markdown: 
     out_dir.mkdir(parents=True, exist_ok=True)
     payload = dict(dispatch)
     payload.pop("markdown", None)
+    payload.pop("_brief_files", None)
     (out_dir / "swarm-dispatch.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     (out_dir / "swarm-dispatch.md").write_text(markdown, encoding="utf-8", newline="\n")
+    briefs = dispatch.get("_brief_files") if isinstance(dispatch.get("_brief_files"), dict) else {}
+    briefs_dir = out_dir / WORKER_BRIEFS_DIRNAME
+    keep_names: Set[str] = set()
+    if dispatch.get("dispatch_ready") and briefs:
+        briefs_dir.mkdir(parents=True, exist_ok=True)
+        for rel_path, content in sorted(briefs.items()):
+            rel = normalize_rel_path(rel_path, "worker brief")
+            target = (root / rel).resolve(strict=False)
+            if not is_within(target, out_dir):
+                raise SwarmError("E_PATH", "worker brief 路径越界: %s" % rel_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8", newline="\n")
+            keep_names.add(target.name)
+    cleanup_stale_briefs(briefs_dir, keep_names)
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="efe_swarm.py",
-        description="EFE swarm dispatch manifest: strict gate (solution-review pass + human_approved + ready worker-plan), per-worker briefs, ownership, acceptance commands, waves and parallelism cap (offline; never creates workers or executes target code).",
+        description="EFE swarm dispatch manifest: strict gate (solution-review pass + human_approved + ready worker-plan), per-worker self-contained briefs under <out>/swarm-workers/, ownership, acceptance commands, waves, parallelism cap, and harness-neutral dispatch protocols (Capy native / generic agent harness / manual serial). Offline; never calls platform APIs, never creates workers, never launches external CLIs/agents, never executes target code.",
     )
     p.add_argument("--root", default=".", help="target project root (default: .)")
     p.add_argument("--out", default="efe-output", help="output directory relative to --root (default: efe-output)")
     p.add_argument("--review", default=None, help="solution-review.json path relative to --root (default: <out>/solution-review.json)")
     p.add_argument("--plan", default=None, help="worker-plan.json path relative to --root (default: <out>/worker-plan.json)")
+    p.add_argument("--harness", default="auto", help="dispatch protocol preference: auto | capy | generic | manual (default: auto; all harness-neutral modes are always described; never auto-creates workers)")
+    p.add_argument("--no-worker-briefs", action="store_true", help="do not write per-worker brief files under <out>/swarm-workers/ (worker.brief stays in swarm-dispatch.md/json; stale generated brief files are removed)")
     p.add_argument("--json", action="store_true", help="print dispatch JSON to stdout instead of Markdown")
-    p.add_argument("--no-write", action="store_true", help="do not write swarm-dispatch.md/json files")
+    p.add_argument("--no-write", action="store_true", help="do not write swarm-dispatch.md/json or worker brief files")
     p.add_argument("--version", action="version", version="%s %s" % (TOOL_NAME, TOOL_VERSION))
     return p
 
@@ -1818,7 +2435,13 @@ def run(argv: Optional[List[str]] = None) -> int:
         out_rel = normalize_out_arg(args.out)
         review_rel = normalize_rel_path(args.review, "--review") if args.review else (Path(out_rel) / "solution-review.json").as_posix()
         plan_rel = normalize_rel_path(args.plan, "--plan") if args.plan else (Path(out_rel) / "worker-plan.json").as_posix()
-        dispatch = build_dispatch(root, out_rel, review_rel, plan_rel)
+        harness = normalize_harness_arg(args.harness)
+        dispatch = build_dispatch(
+            root, out_rel, review_rel, plan_rel,
+            harness=harness,
+            write_briefs=not args.no_worker_briefs,
+            will_write=not args.no_write,
+        )
         if not args.no_write:
             write_outputs(root, out_rel, dispatch, dispatch["markdown"])
     except SwarmError as exc:
@@ -1831,12 +2454,15 @@ def run(argv: Optional[List[str]] = None) -> int:
     if args.json:
         out = dict(dispatch)
         out.pop("markdown", None)
+        out.pop("_brief_files", None)
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
         print(dispatch["markdown"])
-        print("[swarm] status=%s；workers=%d；waves=%d；并行上限=%s；auto_create_workers=false" % (
+        print("[swarm] status=%s；workers=%d；waves=%d；并行上限=%s；auto_create_workers=false；harness=%s；worker_briefs=%d" % (
             dispatch["status"], len(dispatch["workers"]), len(dispatch["waves"]),
-            dispatch["parallelism"].get("max_active_workers", 0)))
+            dispatch["parallelism"].get("max_active_workers", 0),
+            dispatch.get("execution_mode", "-"),
+            (dispatch.get("portable") or {}).get("worker_briefs", {}).get("count", 0)))
     return 0 if dispatch["dispatch_ready"] else 1
 
 

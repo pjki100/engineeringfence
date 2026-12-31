@@ -54,7 +54,7 @@ description: "EFE 场景 playbooks：把 pstack/noodle 的任务型工作流映�
 - `$efe-how`：解释/批判/blast radius，供 investigation、feature、refactor、bug-fix 前置。
 - `$efe-verify`：项目本地验证 skill + feature map，供 feature/bug-fix/visual parity/overnight 的真实面验证与 O03/O04 证据。
 - `$efe-adversarial`：属性测试/随机探索/独立对抗审查，供 bug-fix/refactor/feature 的可选强化。
-- `$efe-testing` / `$efe-delivery` / `$efe-review-rsi` / `$efe-swarm` / `$efe-pc-parallel` / `$efe-miniapp-parallel` / `$efe-api-performance` / `$efe-feedback`：门禁、证据、并行、回馈。
+- `$efe-testing` / `$efe-delivery` / `$efe-review-rsi` / `$efe-swarm` / `$efe-pc-parallel` / `$efe-miniapp-parallel` / `$efe-api-performance` / `$efe-feedback`：门禁、证据、并行、回馈。`$efe-swarm` 在非 Capy 环境使用 `swarm-workers/<lane>.md` 自包含 brief，由通用 agent harness 或人工串行执行并按 `report_path` 回收，不依赖 Capy 工具、不伪造 worker。
 - 详细步骤、输入输出与每类 playbook 的验收/反例见 [`references/playbooks.md`](references/playbooks.md)；原则依据见 [`docs/10-engineering-principles.md`](../../docs/10-engineering-principles.md)。
 
 ## 正例 / 反例与验收
@@ -69,10 +69,10 @@ description: "EFE 场景 playbooks：把 pstack/noodle 的任务型工作流映�
 - [ ] 失败→修复或基线→对比证据真实存在；未用代理指标/自述替代
 - [ ] 决策日志/交接/报告齐全；失败、缺测、模拟、`BLOCKED_TOOL`、待人工分列
 - [ ] 未自动合并/发布/写生产/夜间自动部署；合并与发布仍待人类审批
-- [ ] worker 分工符合一个文件一个 owner、实现与测试/审核分离（若用了并行）
+- [ ] worker 分工符合一个文件一个 owner、实现与测试/审核分离（若用了并行）；非 Capy 派发使用 `swarm-workers/<lane>.md` 并按 `dispatch_batches` 回收证据，无并行能力时如实标注串行、不伪造 worker
 
 ## 必须运行脚本与人工审批
 
 - 必须运行：按所选 playbook 与项目 manifest 运行 `tools/fence_gate.py`、`tools/fence_profiles.py`（正式验收显式 `--require-acceptance`）、对应 profile 的 `check.py`、项目验证 skill 与授权范围内的项目测试命令；`$efe` 默认流水线可用 `tools/efe_run.py`。
-- 人工审批：技术方案确认（`human_approved`）、创建 worker 的确认、范围/基线变更、凭据/TLS、真实外部对接/设备、临床/财务签认、不可逆动作、**合并、发布、生产写入**、信任升级。**任何 playbook 都不自动合并、不自动发布、不夜间自动部署**。
+- 人工审批：技术方案确认（`human_approved`）、创建 worker/开始派发的确认、范围/基线变更、凭据/TLS、真实外部对接/设备、临床/财务签认、不可逆动作、**合并、发布、生产写入**、信任升级。**任何 playbook 都不自动合并、不自动发布、不夜间自动部署，也不自动启动外部 CLI/agent 派发 worker**。
 - 本 skill 是流程指引，**不能自动强制门禁**；门禁由脚本退出码、CI 与人工审批执行。外部来源与许可见 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md)。

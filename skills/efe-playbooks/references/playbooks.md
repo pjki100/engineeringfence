@@ -10,7 +10,7 @@
 2. **定数据形状与领域模型**：先命名核心类型/状态机/表/registry/reducer，再写逻辑；避免用散落布尔/if-else 堆行为（model-the-domain）。
 3. **S0–S8 + 验收合同**：按 `docs/03-three-gates.md` §1 贴快照；写 `acceptance-contract.md`（目标+信号源+阈值+频率、非目标与必要边界、证据路径）。
 4. **技术方案门禁**：已有方案按 `tools/efe_solution_review.py` 审核（不重写人类方案）；只有需求时先起草 `technical-solution.draft.md`（AI 草案，需人类审核）；未通过门禁或未 `human_approved=true` 停在待人工，不生成 worker-plan、不开始实现。
-5. **分工**：`tools/efe_plan.py` 生成 worker-plan；需要派发时按 `$efe-swarm` 的门禁/波次/独占文件/并行上限执行（创建线程需用户明确确认与 Captain 权限）。
+5. **分工**：`tools/efe_plan.py` 生成 worker-plan；需要派发时按 `$efe-swarm` 的门禁/波次/独占文件/并行上限执行：Capy 原生创建线程需用户明确确认与 Captain 权限；非 Capy 使用 `efe-output/swarm-workers/<lane>.md` 自包含 brief，按 `dispatch_batches` 交给通用 agent harness（Cursor/Claude Code/Codex 等）或人工/单 agent 串行执行并按 `report_path` 回收（不依赖 Capy 工具，不伪造 worker）。
 6. **小单元实现**：按可验证单元推进，每单元以检查结束再继续；共享文件单写端；一个提交只做一件事；记录 decision-log。
 7. **验证**：项目本地验证 skill（`$efe-verify`）驱动真实用户路径；静态 profiles（`fence_profiles.py`）；必要测试（单测/集成/接口/性能）；必要时 `$efe-adversarial` 做属性/对抗审查。
 8. **交付**：D1–D15 自检、质量门报告/决策 JSON、O01–O10 证据、独立审核（8 条清单 + 视觉复审）；零缺陷才提交人类验收。
