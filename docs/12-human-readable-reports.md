@@ -1,6 +1,6 @@
 # 12 人类可读报告：截图显性渲染、状态分列、自包含 HTML
 
-> 文件：`docs/12-human-readable-reports.md`。起因：同事用外部 UI 工具（如 UI Compass）做测试报告时发现，给 agent 看的报告人类打不开——截图只有相对路径或裸路径，常见阅读器/Capy/Slack/浏览器不渲染，人也无法顺着路径找文件。
+> 文件：`docs/12-human-readable-reports.md`。起因：UI 对比（`ui_compare`，O03）报告曾只给相对路径/裸路径截图，人类打不开——常见阅读器/Capy/Slack/浏览器不渲染，人也无法顺着路径找文件。
 >
 > 结论：**机器 JSON 保持不变（agent / 门禁照用）；给人看的交付物必须显性、可视、自包含。** 由 `tools/efe_report.py` 从现有机器证据生成单文件 HTML（截图 base64 内联、图注、状态分列、缺失占位）。约定全文见 [`templates/REPORT-CONVENTIONS.md`](../templates/REPORT-CONVENTIONS.md)。
 
@@ -15,9 +15,9 @@
 | 接口/性能/API-3S 报告（O02 / `profiles/*/README.md` 的 `--markdown`） | 表格本身可读，但无图片；证据是路径 | 机器校验输出不变；`efe_report.py` 统一下列各 profile 结果状态与摘要（不替代原报告） |
 | 验证 skill 报告（`templates/verify-*.md`） | 证据采集写的是路径 | 模板要求「给人看时用 `efe_report.py` 生成自包含 HTML，截图随附件内联」 |
 | worker handoff / swarm / 集成报告 | 交接表只有路径 | 模板加“人类可读入口”一行：指向 `human-report.html` 或随附附件 |
-| 外部工具（UI Compass 等）agent 向报告 | 只给相对路径/截图路径，人类看不懂 | 本仓**没有**该工具的具体集成（`grep 'UI Compass'` 无匹配）；提供通用输入规范 `templates/report-manifest.json` + `--manifest` 适配 |
+| UI 对比汇总/自定义报告（`report-manifest.json`） | 只给相对路径/截图路径，人类看不懂；或 UI 对比结论分散在多份文件 | 内置 `ui-compare/manifest.json` 已由「UI 对比」章节并排渲染；内置输入之外的补充/自定义章节用 `templates/report-manifest.json` + `--manifest` 汇总 |
 
-> 如实说明：仓库内未检出任何 “UI Compass” 代码或集成；上述适配是**通用输入规范**，不虚构具体工具的对接方式。
+> 说明：内置证据（交付索引、`ui-compare/manifest.json`、流程验证、profile 结果）自动探测；`report-manifest.json` 只用于内置输入之外的自定义章节/补充截图。
 
 ## 2. 生成器：`tools/efe_report.py`
 
@@ -47,13 +47,13 @@ python3 tools/efe_report.py --root <项目根> \
 | UI 对比结果 | `efe-output/profiles/ui_compare.json` → `ui-compare/result.json` | 没有结果时显示“待判定”，不冒充通过 |
 | 流程验证 | `flow-verification/`（`plan.json`+`results.json` 或 `flow-evidence.json`） | 逐步骤展示 |
 | Profile 结果 | `efe-output/profiles/*.json` | 状态 / checked / findings / 摘要 |
-| 通用/外部清单 | `report-manifest.json`（或 `human-report-manifest.json`） | 外部工具报告适配 |
+| 自定义报告清单 | `report-manifest.json`（或 `human-report-manifest.json`） | 内置输入之外的自定义章节/补充截图（如 UI 对比汇总） |
 
 **输出内容**：
 
 - 头部：项目、版本、被测 HEAD、生成时间、owner、独立审核者、报告阶段、审核状态、数据来源。
 - 结论摘要：总体状态横幅 + 通过/失败/阻塞/未测/模拟/不适用/待判定 计数卡片 + 缺失/未内嵌/脱敏提醒。
-- 章节：O01–O10 交付输出（每个 O 项：状态徽标、摘要、原因/owner、详情表、证据渲染）、UI 对比、流程验证、Profile 门禁结果、通用/外部报告章节。
+- 章节：O01–O10 交付输出（每个 O 项：状态徽标、摘要、原因/owner、详情表、证据渲染）、UI 对比、流程验证、Profile 门禁结果、自定义报告章节。
 - 证据索引：每条证据的类型、状态（已内嵌/文本摘要/二进制未内嵌/缺失）、说明；路径仅作可追溯。
 - 危险：没有绝对路径写进报告；路径均相对 `--root`。
 
@@ -81,13 +81,13 @@ python3 tools/efe_report.py --check-report verification/<lane>/<slice>/delivery-
 
 > 允许的写法：`data-evidence-path` 追溯标注、`figcaption` 图注、占位块里的“期望路径”、折叠文本证据。禁止的写法：只给路径不给图、`<img src="相对路径">`、外链图片当唯一证据。
 
-## 4. 外部工具（如 UI Compass 等 agent 向报告）适配
+## 4. 自定义报告（report-manifest.json）适配
 
-本仓**没有**该类工具的具体集成；以下是通用输入规范：
+内置输入（交付索引、UI 对比 `ui-compare/manifest.json` + `ui_compare` 结果、流程验证、profile 结果）会自动读取；内置输入之外的自定义章节（例如按页面汇总 UI 对比结论、补充截图、额外检查表）用通用清单输入：
 
-1. 把外部工具报告里的截图路径、状态、表格、说明整理成 [`templates/report-manifest.json`](../templates/report-manifest.json)（`sections[].figures[].path` 等）。
+1. 把截图路径、状态、表格、说明整理成 [`templates/report-manifest.json`](../templates/report-manifest.json)（`sections[].figures[].path` 等），路径相对 `--root`。
 2. 运行 `python3 tools/efe_report.py --root <项目根> --manifest report-manifest.json --out efe-output/human-report.html`。
-3. 外部工具若只给相对路径：路径必须相对 `--root` 且文件真实存在；缺失时报告显示明确占位而不是坏链接。
+3. 路径必须相对 `--root` 且文件真实存在；缺失时报告显示明确占位而不是坏链接。
 4. 脱敏后再放：截图与文本证据不得含凭据、真实个人信息、内网地址。
 
 ## 5. 与其他门禁的关系（不改变语义）
@@ -101,7 +101,7 @@ python3 tools/efe_report.py --check-report verification/<lane>/<slice>/delivery-
 
 - 约定：[`templates/REPORT-CONVENTIONS.md`](../templates/REPORT-CONVENTIONS.md)
 - 生成器/校验：`tools/efe_report.py`
-- 通用输入模板：[`templates/report-manifest.json`](../templates/report-manifest.json)
+- 自定义输入模板：[`templates/report-manifest.json`](../templates/report-manifest.json)
 - 测试：`tests/test_efe_report.py`
 - 技能与模板更新：`skills/efe-delivery`、`skills/efe-testing`、`skills/efe-review`、`skills/efe-rsi`、`skills/efe-playbooks`、`skills/efe-swarm`、`skills/efe-verify`、`templates/delivery-outputs.md`、`templates/quality-gate-report.md`、`templates/worker-handoff.md`、`templates/verify-feature.md`、`templates/verify-features-index.md`
 - 原则依据：[`docs/10-engineering-principles.md`](./10-engineering-principles.md)

@@ -9,9 +9,9 @@
   "owner": "<owner>",
   "reviewer": "<独立审核者>",
   "scope": "<范围>",
-  "source": "<外部工具/报告来源，如某个 agent 向 UI 工具报告>",
+  "source": "<报告来源，如 UI 对比汇总、流程验证补充、自定义测试报告>",
   "notes": [
-    "<本清单为通用输入规范：外部工具的报告/截图/表格整理成这里的 sections；不代表本仓已集成该工具>"
+    "<本清单用于内置证据（交付索引、UI 对比 ui-compare/manifest.json、流程验证、profile 结果）之外的自定义章节：把截图路径、状态与表格整理成这里的 sections；路径相对项目根>"
   ],
   "sections": [
     {

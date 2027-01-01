@@ -23,7 +23,7 @@
 - 验收合同：[`templates/acceptance-contract.md`](../templates/acceptance-contract.md)
 - 人类可读报告约定：[`templates/REPORT-CONVENTIONS.md`](../templates/REPORT-CONVENTIONS.md)（截图显性渲染、状态分列、自包含 HTML；见 [`docs/12-human-readable-reports.md`](./12-human-readable-reports.md)）
 
-> **人类可读入口**：`delivery-outputs.json` 等机器 JSON 保持不变；给人看的版本由 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`（截图 base64 内联、图注、状态分列、缺失明确占位），`--check-report` 校验没有裸路径/坏链接。禁止把相对路径或截图路径当成展示。
+> **人类可读入口**：`delivery-outputs.json` 等机器 JSON 保持不变；给人看的版本由 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`（截图 base64 内联、图注、状态分列、缺失明确占位），`--check-report` 校验没有裸路径/坏链接。禁止把相对路径或截图路径当成展示。UI 对比（`ui_compare`）证据直接读 `ui-compare/manifest.json` 并排渲染；内置输入之外的自定义章节用 `report-manifest.json` + `--manifest` 汇总。
 
 最小合成示例：
 
