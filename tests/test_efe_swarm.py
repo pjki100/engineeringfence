@@ -114,6 +114,23 @@ def blocker_codes(data) -> set:
     return {b.get("code") for b in data.get("blockers", [])}
 
 
+HARNESS_SIGNAL_VARS = (
+    "EFE_HARNESS",
+    "CAPY_THREAD_ID", "CAPY_JAM_ID", "CAPY_AGENT_ID", "CAPY_MACHINE_ID", "CAPY_APP", "CAPY_GIT_CO_AUTHOR",
+    "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT",
+    "CURSOR_TRACE_ID", "CURSOR_SESSION_ID", "CURSOR_AGENT",
+    "CODEX_SANDBOX", "CODEX_HOME", "CODEX_SESSION_ID",
+)
+
+
+def clean_harness_env(**extra: str) -> dict:
+    env = os.environ.copy()
+    for key in HARNESS_SIGNAL_VARS:
+        env.pop(key, None)
+    env.update(extra)
+    return env
+
+
 class EfeSwarmTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -828,6 +845,445 @@ class EfeSwarmTests(unittest.TestCase):
         self.assertTrue(efe_swarm.patterns_overlap("verification/**", "verification/review/**"))
         self.assertFalse(efe_swarm.patterns_overlap("src/**", "tests/**"))
         self.assertGreater(efe_swarm.pattern_specificity("backend/pom.xml"), efe_swarm.pattern_specificity("backend/**"))
+
+    def test_portable_worker_briefs_and_generic_harness_contract(self):
+        make_pc_project(self.root)
+        approve_and_plan(self.root)
+        proc = run_tool(self.root, "--out", "efe-output", "--harness", "generic", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "ready")
+        self.assertEqual(data["execution_mode"], "generic_harness")
+        self.assertTrue(data["harness_neutral"])
+        self.assertFalse(data["auto_create_workers"])
+        self.assertTrue(data["spawn_confirmation_required"])
+
+        port = data["portable"]
+        self.assertTrue(port["harness_neutral"])
+        self.assertFalse(port["requires_capy_tools"])
+        self.assertFalse(port["capability_confirmed"])
+        self.assertEqual(port["selected_mode"], "generic_harness")
+        self.assertEqual(port["selection"]["requested"], "generic")
+        self.assertEqual(port["selection"]["source"], "cli")
+        self.assertFalse(port["selection"]["capability_confirmed"])
+        modes = {m["id"]: m for m in port["modes"]}
+        self.assertEqual(list(modes), ["capy_native", "generic_harness", "manual_serial"])
+        self.assertTrue(modes["capy_native"]["requires_capy"])
+        self.assertIn("tools.thread.create", modes["capy_native"]["capy_tools"])
+        self.assertIn("tools.message.agent", modes["capy_native"]["capy_tools"])
+        self.assertFalse(modes["generic_harness"]["requires_capy"])
+        self.assertEqual(modes["generic_harness"]["capy_tools"], [])
+        self.assertFalse(modes["manual_serial"]["requires_capy"])
+        self.assertEqual(modes["manual_serial"]["capy_tools"], [])
+        self.assertIn("不依赖 Capy", modes["generic_harness"]["dispatch"] + modes["generic_harness"]["when_unavailable"])
+        self.assertIn("串行执行（无并行）", modes["manual_serial"]["truthful_labeling"])
+        self.assertIn("不得声称创建了多个 worker", modes["manual_serial"]["truthful_labeling"])
+
+        briefs = port["worker_briefs"]
+        self.assertEqual(briefs["dir"], "efe-output/swarm-workers")
+        self.assertEqual(briefs["dir_relative_to_out"], "swarm-workers")
+        self.assertTrue(briefs["enabled"])
+        self.assertTrue(briefs["written"])
+        self.assertEqual(briefs["count"], len(data["workers"]))
+        self.assertEqual(briefs["defined_count"], len(data["workers"]))
+        self.assertEqual(len(briefs["files"]), len(data["workers"]))
+        out = self.root / "efe-output"
+        combined = data["ownership"] + data["ownership_addendum"]
+        for worker, entry in zip(data["workers"], briefs["files"]):
+            lane = worker["lane_id"]
+            expected_rel = "efe-output/swarm-workers/%s.md" % lane
+            self.assertEqual(worker["brief_path"], expected_rel)
+            self.assertEqual(worker["brief_file"], "swarm-workers/%s.md" % lane)
+            self.assertEqual(entry["lane_id"], lane)
+            self.assertEqual(entry["path"], expected_rel)
+            self.assertTrue(entry["written"])
+            self.assertTrue(worker["brief_written"])
+            brief_file = self.root / expected_rel
+            self.assertTrue(brief_file.is_file(), brief_file)
+            raw = brief_file.read_bytes()
+            content = raw.decode("utf-8")
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), worker["brief_sha256"])
+            self.assertEqual(entry["sha256"], worker["brief_sha256"])
+            self.assertTrue(content.startswith("<!-- efe-swarm-worker-brief: v1 lane=%s -->" % lane))
+            for needle in (
+                "# EFE swarm worker brief — %s" % lane,
+                "## 目标与范围",
+                "## 独占文件范围",
+                "## 禁止修改项",
+                "明确禁止修改",
+                "## 依赖与波次",
+                "## 验收命令",
+                "## 必须证据",
+                "## 报告与回收",
+                "## 停止条件",
+                "## 人工审批边界",
+                "## 硬边界",
+                worker["report_path"],
+                "不依赖 Capy",
+                "通用 agent harness",
+                "人工/单 agent 串行",
+                "串行执行（无并行）",
+                "不自动合并/发布/改生产/写库",
+                "BLOCKED_TOOL",
+                "同一 lane 失败最多重试 2 次",
+                "wave %d" % worker["wave"],
+                "batch %d" % worker["dispatch_batch"],
+                "顺序 #%d / %d" % (worker["run_order"], worker["run_total"]),
+            ):
+                self.assertIn(needle, content, "%s missing %r" % (lane, needle))
+            for dep in worker["depends_on"]:
+                self.assertIn(dep, content)
+            self.assertEqual(efe_swarm.resolve_owner(worker["report_path"], combined), lane)
+            for c in worker["acceptance_commands"]:
+                self.assertIn(c["command"], content)
+            for ev in worker["evidence"]:
+                self.assertIn(ev, content)
+            for own in worker["owns"]:
+                self.assertIn(own, content)
+
+        self.assertEqual(data["outputs"]["worker_briefs_dir"], "efe-output/swarm-workers")
+        self.assertEqual(data["outputs"]["worker_brief_files"], [w["brief_path"] for w in data["workers"]])
+        md = (out / "swarm-dispatch.md").read_text(encoding="utf-8")
+        for needle in (
+            "## 执行模式与能力选择（harness-neutral）",
+            "## 可移植 worker 派发包",
+            "## 非 Capy 执行手册（通用 harness / 人工串行）",
+            "## Capy /swarm 派发协议",
+            "generic_harness", "manual_serial", "capy_native",
+            "swarm-workers/pc-dev.md", "workers/pc-dev/report.md",
+            "不依赖 Capy", "串行执行（无并行）", "--harness", "--no-worker-briefs",
+            "不自动合并/发布", "BLOCKED_TOOL", "不自动启动任何外部 CLI/agent",
+        ):
+            self.assertIn(needle, md, needle)
+        saved = load_json(out / "swarm-dispatch.json")
+        self.assertEqual(saved["workers"], data["workers"])
+        self.assertEqual(saved["portable"], data["portable"])
+        self.assertNotIn("markdown", saved)
+        self.assertNotIn("_brief_files", saved)
+        self.assertNotIn("_brief_files", data)
+
+    def test_harness_selection_cli_env_auto_and_no_capy_claims(self):
+        make_pc_project(self.root)
+        approve_and_plan(self.root)
+
+        def run_sel(*args: str, env=None):
+            proc = run_tool(
+                self.root, "--out", "efe-output", "--json", *args,
+                env=env if env is not None else clean_harness_env(),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            return json.loads(proc.stdout), proc
+
+        data, _ = run_sel("--harness", "capy")
+        self.assertEqual(data["portable"]["selected_mode"], "capy_native")
+        self.assertEqual(data["portable"]["selection"]["source"], "cli")
+        self.assertFalse(data["portable"]["capability_confirmed"])
+        self.assertFalse(data["auto_create_workers"])
+        self.assertTrue(data["spawn_confirmation_required"])
+        self.assertFalse(data["portable"]["requires_capy_tools"])
+        self.assertIn("不得声称", data["capy_swarm"]["when"])
+
+        data, _ = run_sel("--harness", "manual")
+        self.assertEqual(data["portable"]["selected_mode"], "manual_serial")
+        self.assertEqual(data["portable"]["selection"]["source"], "cli")
+
+        data, _ = run_sel("--harness", "generic-harness")
+        self.assertEqual(data["portable"]["selected_mode"], "generic_harness")
+
+        data, _ = run_sel(env=clean_harness_env(EFE_HARNESS="manual"))
+        self.assertEqual(data["portable"]["selected_mode"], "manual_serial")
+        self.assertEqual(data["portable"]["selection"]["source"], "env")
+
+        data, _ = run_sel(env=clean_harness_env(CAPY_THREAD_ID="capy-thread-secret-xyz"))
+        self.assertEqual(data["portable"]["selected_mode"], "capy_native")
+        self.assertEqual(data["portable"]["selection"]["source"], "auto_detect")
+        self.assertEqual(data["portable"]["selection"]["detected_env_vars"], ["CAPY_THREAD_ID"])
+        self.assertIn("不确认", data["portable"]["selection"]["basis"])
+        self.assertIn("不探测权限", data["portable"]["selection"]["note"])
+        out = self.root / "efe-output"
+        for text in (
+            json.dumps(data, ensure_ascii=False),
+            (out / "swarm-dispatch.md").read_text(encoding="utf-8"),
+            (out / "swarm-dispatch.json").read_text(encoding="utf-8"),
+            (out / "swarm-workers" / "pc-dev.md").read_text(encoding="utf-8"),
+        ):
+            self.assertNotIn("capy-thread-secret-xyz", text)
+
+        data, _ = run_sel(env=clean_harness_env(CLAUDECODE="1"))
+        self.assertEqual(data["portable"]["selected_mode"], "generic_harness")
+        self.assertEqual(data["portable"]["selection"]["source"], "auto_detect")
+        self.assertIn("CLAUDECODE", data["portable"]["selection"]["detected_env_vars"])
+
+        data, _ = run_sel(env=clean_harness_env())
+        self.assertNotEqual(data["portable"]["selected_mode"], "capy_native")
+        self.assertEqual(data["portable"]["selected_mode"], "generic_harness")
+        self.assertEqual(data["portable"]["selection"]["source"], "default")
+        self.assertIn("未检测到 Capy", data["portable"]["selection"]["basis"])
+        self.assertIn("绝不声称已创建线程/worker", data["portable"]["no_capy_claims"])
+
+        data, _ = run_sel(env=clean_harness_env(EFE_HARNESS="bogus"))
+        self.assertEqual(data["portable"]["selected_mode"], "generic_harness")
+        self.assertTrue(any("EFE_HARNESS" in w for w in data["portable"]["selection"]["warnings"]))
+
+        bad = run_tool(self.root, "--out", "efe-output", "--harness", "nope", "--json", env=clean_harness_env())
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("E_HARNESS", bad.stderr)
+
+    def test_worker_brief_options_no_write_no_briefs_and_stale_cleanup(self):
+        make_pc_project(self.root)
+        approve_and_plan(self.root)
+        out = self.root / "efe-output"
+        briefs_dir = out / "swarm-workers"
+
+        proc = run_tool(self.root, "--out", "efe-output", "--harness", "generic", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue((briefs_dir / "pc-dev.md").is_file())
+        custom_md = briefs_dir / "custom.md"
+        custom_md.write_text("# user note\n", encoding="utf-8")
+        keep_txt = briefs_dir / "keep.txt"
+        keep_txt.write_text("keep\n", encoding="utf-8")
+
+        proc = run_tool(self.root, "--out", "efe-output", "--no-worker-briefs", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertFalse(data["portable"]["worker_briefs"]["enabled"])
+        self.assertFalse(data["portable"]["worker_briefs"]["written"])
+        self.assertEqual(data["portable"]["worker_briefs"]["count"], 0)
+        self.assertEqual(data["portable"]["worker_briefs"]["files"], [])
+        self.assertTrue(all(not w["brief_written"] for w in data["workers"]))
+        self.assertFalse((briefs_dir / "pc-dev.md").exists())
+        self.assertFalse((briefs_dir / "integrator.md").exists())
+        self.assertTrue(custom_md.is_file())
+        self.assertTrue(keep_txt.is_file())
+        self.assertTrue((out / "swarm-dispatch.md").is_file())
+        self.assertTrue((out / "swarm-dispatch.json").is_file())
+        md = (out / "swarm-dispatch.md").read_text(encoding="utf-8")
+        self.assertIn("--no-worker-briefs", md)
+        saved = load_json(out / "swarm-dispatch.json")
+        self.assertEqual(saved["portable"]["worker_briefs"]["files"], [])
+
+        shutil.rmtree(briefs_dir, ignore_errors=True)
+        for name in ("swarm-dispatch.md", "swarm-dispatch.json"):
+            (out / name).unlink()
+        proc = run_tool(self.root, "--out", "efe-output", "--no-write", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "ready")
+        self.assertFalse(data["portable"]["worker_briefs"]["written"])
+        self.assertTrue(data["portable"]["worker_briefs"]["enabled"])
+        self.assertEqual(data["portable"]["worker_briefs"]["count"], len(data["workers"]))
+        self.assertTrue(all(not f["written"] for f in data["portable"]["worker_briefs"]["files"]))
+        self.assertTrue(all(not w["brief_written"] for w in data["workers"]))
+        self.assertFalse((out / "swarm-dispatch.md").exists())
+        self.assertFalse((out / "swarm-dispatch.json").exists())
+        self.assertFalse(briefs_dir.exists())
+
+        proc = run_tool(self.root, "--out", "efe-output", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue((briefs_dir / "pc-dev.md").is_file())
+        custom_md = briefs_dir / "custom.md"
+        custom_md.write_text("# user note\n", encoding="utf-8")
+        keep_txt = briefs_dir / "keep.txt"
+        keep_txt.write_text("keep\n", encoding="utf-8")
+
+        solution_path = self.root / "technical-solution.md"
+        solution_path.write_text(solution_path.read_text(encoding="utf-8") + "\n<!-- stale -->\n", encoding="utf-8")
+        proc = run_tool(self.root, "--out", "efe-output", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "blocked")
+        self.assertEqual(data["workers"], [])
+        self.assertFalse(data["portable"]["worker_briefs"]["written"])
+        self.assertEqual(data["portable"]["worker_briefs"]["files"], [])
+        self.assertFalse((briefs_dir / "pc-dev.md").exists())
+        self.assertFalse((briefs_dir / "integrator.md").exists())
+        self.assertTrue(custom_md.is_file())
+        self.assertTrue(keep_txt.is_file())
+        md = (out / "swarm-dispatch.md").read_text(encoding="utf-8")
+        self.assertIn("不可派发（无 worker brief）", md)
+        self.assertIn("不生成任何 worker brief", md)
+        self.assertIn("不写出 `swarm-workers/*.md`", md)
+
+    def test_non_capy_runbook_serial_and_evidence_boundaries(self):
+        make_pc_project(self.root)
+        approve_and_plan(self.root)
+        proc = run_tool(self.root, "--out", "efe-output", "--harness", "manual", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        port = data["portable"]
+        self.assertEqual(port["selected_mode"], "manual_serial")
+        rb = port["runbook"]
+        self.assertEqual(rb["wave_order"], [1, 2, 3, 4])
+        self.assertEqual(rb["serial_order"], [w["lane_id"] for w in data["workers"]])
+        self.assertEqual(rb["concurrency"]["max_active_workers"], data["parallelism"]["max_active_workers"])
+        self.assertIn("dispatch_batches", rb["concurrency"]["queue_policy"])
+        self.assertIn("串行", rb["concurrency"]["no_parallel_fallback"])
+        self.assertIn("如实标注", rb["concurrency"]["no_parallel_fallback"])
+        self.assertIn("独立审核", rb["concurrency"]["no_parallel_fallback"])
+        steps = "\n".join(rb["steps"])
+        for needle in (
+            "dispatch_batches", "max_active_workers", "排队", "report_path", "缺失", "未测", "BLOCKED_TOOL",
+            "owns", "证据", "重试 2 次", "BLOCKED", "交叉回归", "独立审核", "人类审批", "不自动合并",
+        ):
+            self.assertIn(needle, steps, needle)
+        self.assertIn("不自动启动任何外部 CLI/agent", rb["external_execution"])
+        self.assertIn("不调用外部平台 API", rb["external_execution"])
+        self.assertIn("缺失", rb["evidence_rule"])
+        self.assertIn("未测", rb["evidence_rule"])
+        self.assertIn("不得当作完成", rb["evidence_rule"])
+        self.assertIn("PASS", rb["evidence_rule"])
+        self.assertEqual(rb["retry_policy"]["max_retries_per_lane"], 2)
+        self.assertEqual(rb["required_report_fields"], list(efe_swarm.REPORT_REQUIRED_FIELDS))
+        self.assertIn("partial", rb["status_values"])
+        self.assertIn("BLOCKED_TOOL", rb["status_values"])
+        boundaries = "\n".join(rb["boundaries"])
+        for needle in (
+            "不调用外部平台 API", "不自动启动任何外部 CLI/agent", "绝不声称已创建线程/worker",
+            "不伪造 worker", "一个文件一个 owner", "实现与测试/审核分离", "单写端",
+            "交叉回归", "独立审核", "不自动合并", "不自动发布", "不自动写生产",
+        ):
+            self.assertIn(needle, boundaries, needle)
+        checks = "\n".join(rb["collect_checks"])
+        for needle in (
+            "report_path", "缺失", "失败", "未测", "partial", "BLOCKED_TOOL", "不得当作完成",
+            "owns", "evidence_paths", "被测 head", "放行",
+        ):
+            self.assertIn(needle, checks, needle)
+        for w in data["workers"]:
+            content = (self.root / w["brief_path"]).read_text(encoding="utf-8")
+            for needle in (
+                "## 停止条件", "## 人工审批边界", "需要修改 owns 之外文件", "合并/发布/生产",
+                "同一 lane 重试达到 2 次", "不得伪造 PASS",
+            ):
+                self.assertIn(needle, content, "%s missing %r" % (w["lane_id"], needle))
+        self.assertEqual(data["capy_swarm"]["create_workers_tool"], "tools.thread.create")
+        self.assertEqual(data["capy_swarm"]["dispatch_tool"], "tools.message.agent")
+        self.assertIn("不得伪造 worker", data["capy_swarm"]["ordinary_environment_policy"])
+        self.assertIn("generic_harness", data["capy_swarm"]["fallback_modes"])
+        self.assertIn("manual_serial", data["capy_swarm"]["fallback_modes"])
+
+    def test_all_profiles_batch_and_run_order_for_portable_dispatch(self):
+        target = self.base / "all-profiles-portable"
+        shutil.copytree(REPO_ROOT / "examples" / "all-profiles", target)
+        write_json(target / "efe-input.json", {"parallelism_cap": 2})
+        approve_and_plan(target, profiles=ALL_PROFILES)
+        proc = run_tool(target, "--out", "efe-output", "--harness", "generic", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        workers = data["workers"]
+        self.assertEqual([w["lane_id"] for w in workers], [
+            "backend-dev", "pc-dev", "miniapp-dev", "api-performance-verifier",
+            "test-verifier", "integrator", "independent-reviewer",
+        ])
+        self.assertEqual([w["run_order"] for w in workers], [1, 2, 3, 4, 5, 6, 7])
+        self.assertTrue(all(w["run_total"] == 7 for w in workers))
+        self.assertEqual([w["dispatch_batch"] for w in workers], [1, 1, 2, 1, 1, 1, 1])
+        self.assertEqual(data["portable"]["runbook"]["serial_order"], [w["lane_id"] for w in workers])
+        batches = [
+            (b["wave"], b["batch"], b["lanes"], b["active_limit"], b["queue_after"])
+            for b in data["portable"]["runbook"]["dispatch_batches"]
+        ]
+        self.assertEqual(batches, [
+            (1, 1, ["backend-dev", "pc-dev"], 2, []),
+            (1, 2, ["miniapp-dev"], 1, ["backend-dev", "pc-dev"]),
+            (2, 1, ["api-performance-verifier", "test-verifier"], 2, []),
+            (3, 1, ["integrator"], 1, []),
+            (4, 1, ["independent-reviewer"], 1, []),
+        ])
+        briefs = {w["lane_id"]: (target / w["brief_path"]).read_text(encoding="utf-8") for w in workers}
+        self.assertIn("batch 2", briefs["miniapp-dev"])
+        self.assertIn("顺序 #3 / 7", briefs["miniapp-dev"])
+        self.assertIn("api-performance-verifier", briefs["integrator"])
+        self.assertIn("independent-reviewer", briefs["integrator"])
+        paths = [w["brief_path"] for w in workers]
+        self.assertEqual(len(paths), len(set(paths)))
+        for w in workers:
+            raw = (target / w["brief_path"]).read_bytes()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), w["brief_sha256"])
+
+    def test_backward_compatible_legacy_output_fields(self):
+        make_pc_project(self.root)
+        approve_and_plan(self.root)
+        proc = run_tool(self.root, "--out", "efe-output", "--json", env=clean_harness_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        for key in (
+            "schema_version", "tool", "version", "generated_at", "root", "out_dir", "status", "dispatch_ready",
+            "exit_code", "gate", "blockers", "pending_human", "next_action", "parallelism",
+            "auto_create_workers", "spawn_confirmation_required", "worker_creation_policy", "capy_swarm",
+            "waves", "dispatch_batches", "workers", "ownership", "ownership_addendum", "ownership_precedence",
+            "convergence", "human_approval_points", "environment", "evidence_aggregation", "risks",
+            "undetermined", "outputs", "notes",
+        ):
+            self.assertIn(key, data)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["tool"], "efe_swarm")
+        self.assertGreaterEqual(tuple(int(x) for x in data["version"].split(".")), (1, 1, 0))
+        self.assertEqual(data["status"], "ready")
+        self.assertTrue(data["dispatch_ready"])
+        self.assertEqual(data["exit_code"], 0)
+        self.assertFalse(data["auto_create_workers"])
+        self.assertTrue(data["spawn_confirmation_required"])
+        for key in (
+            "create_workers_tool", "dispatch_tool", "collect", "when", "wave_order", "max_active_workers",
+            "queue_policy", "retry_policy", "ordinary_environment_policy",
+        ):
+            self.assertIn(key, data["capy_swarm"])
+        self.assertEqual(data["capy_swarm"]["create_workers_tool"], "tools.thread.create")
+        self.assertEqual(data["capy_swarm"]["dispatch_tool"], "tools.message.agent")
+        for key in ("dispatch_markdown", "dispatch_json", "worker_briefs_dir", "worker_brief_files"):
+            self.assertIn(key, data["outputs"])
+        worker_keys = (
+            "lane_id", "worker_type", "worker_type_label", "group", "role", "name", "wave", "depends_on",
+            "scope", "owns", "exclusive_files", "must_not_edit", "ownership_patterns", "report_path",
+            "report_owned_by_lane", "branch_suggestion", "worktree_suggestion", "review_owner", "gates",
+            "evidence", "acceptance_commands", "suggested_thread_title", "dispatch_via", "brief",
+        )
+        for w in data["workers"]:
+            for key in worker_keys:
+                self.assertIn(key, w)
+            self.assertEqual(w["dispatch_via"], "tools.message.agent")
+        saved = load_json(self.root / "efe-output" / "swarm-dispatch.json")
+        self.assertNotIn("markdown", saved)
+        self.assertNotIn("_brief_files", saved)
+        md = (self.root / "efe-output" / "swarm-dispatch.md").read_text(encoding="utf-8")
+        for heading in (
+            "## 门禁检查", "## 并行上限与派发策略", "## 执行模式与能力选择（harness-neutral）",
+            "## 波次与批次", "## Worker 派发清单", "## 文件所有权", "## 汇合、交叉回归与证据汇总",
+            "## Capy /swarm 派发协议", "## 非 Capy 执行手册（通用 harness / 人工串行）",
+            "## 人工审批点", "## 工具前置检查与环境", "## 风险与未确定项",
+        ):
+            self.assertIn(heading, md)
+
+    def test_skill_contract_document_portable(self):
+        text = SKILL.read_text(encoding="utf-8")
+        front = text.split("\n---\n", 1)[0]
+        for needle in ("harness-neutral", "非 Capy", "swarm-workers", "Cursor", "Claude Code", "Codex"):
+            self.assertIn(needle, front)
+        for needle in (
+            "harness-neutral", "非 Capy", "通用 agent harness", "人工 / 单 agent 串行",
+            "swarm-workers", "brief_path", "--harness", "--no-worker-briefs",
+            "不依赖 Capy", "report_path", "停止条件", "人工审批边界", "如实标注",
+            "不自动启动任何外部 CLI/agent", "Cursor", "Claude Code", "Codex",
+            "绝不声称", "普通环境", "不伪造",
+        ):
+            self.assertIn(needle, text)
+
+    def test_brief_filename_sanitization_helpers(self):
+        self.assertEqual(efe_swarm.safe_brief_filename("pc-dev"), "pc-dev.md")
+        self.assertEqual(efe_swarm.safe_brief_filename("dev/a b"), "dev_a_b.md")
+        self.assertEqual(efe_swarm.safe_brief_filename("../evil"), "evil.md")
+        self.assertEqual(efe_swarm.safe_brief_filename(""), "lane.md")
+        names = efe_swarm.assign_brief_filenames(["a/b", "a_b", "A_B", "pc-dev"])
+        self.assertEqual(len(set(n.lower() for n in names.values())), 4)
+        for name in names.values():
+            self.assertNotIn("/", name)
+            self.assertTrue(name.endswith(".md"))
+        self.assertEqual(efe_swarm.normalize_harness_arg("capy-native"), "capy")
+        self.assertEqual(efe_swarm.normalize_harness_arg("generic_harness"), "generic")
+        self.assertEqual(efe_swarm.normalize_harness_arg("manual-serial"), "manual")
+        with self.assertRaises(efe_swarm.SwarmError):
+            efe_swarm.normalize_harness_arg("unknown")
 
 
 if __name__ == "__main__":

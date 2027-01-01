@@ -54,7 +54,8 @@ flowchart TD
 | 权限在执行端强制 | 分支保护、凭证、DB 角色等执行端限制写入与越权；`ownership.tsv` / 提示词只是声明，不能替代执行端权限（OWASP Complete mediation） |
 | 禁止 force push / amend 他人提交 / rebase 已合入提交 / 删除他人分支 | 保护历史与可追溯性 |
 
-- 门禁通过且 `human_approved=true` 后，按 `$efe-swarm` 产出的 `swarm-dispatch.md/json` 派发：以其中的波次/批次/`parallelism.max_active_workers` 为并行上限，worker brief 作为 `tools.thread.create` 任务说明并用 `tools.message.agent` 派发；排队/失败重试与证据汇总按 `skills/efe-swarm/SKILL.md` 执行；普通环境不得伪造 worker 或结果。
+- 门禁通过且 `human_approved=true` 后，按 `$efe-swarm` 产出的 `swarm-dispatch.md/json` 与 `swarm-workers/<lane>.md` 派发（harness-neutral）：以其中的波次/批次/`parallelism.max_active_workers` 为并行上限；**Capy 原生**由 Captain 在用户明确确认且具备 crew/thread 权限时用 `tools.thread.create` 创建 worker、`tools.message.agent` 派发 `worker.brief`；**通用 agent harness**（Cursor / Claude Code / Codex / 其他可并行或可新开会话的 agent 工具）把单个 `swarm-workers/<lane>.md` 交给 fresh agent/会话/任务；**人工/单 agent 串行**按 `dispatch_batches` 与 `workers[].run_order` 同顺序执行并如实标注“串行执行（无并行）”；worker 按 `report_path` 写报告与证据即可回收，不依赖 Capy 工具；排队/失败重试与证据汇总按 `skills/efe-swarm/SKILL.md` 执行；普通环境不得伪造 worker 或结果。
+- 执行模式选择：`tools/efe_swarm.py --harness auto|capy|generic|manual`（或环境变量 `EFE_HARNESS`）只影响输出中的推荐/协议，始终同时给出三种模式；能力探测只读取环境变量名提示，不确认权限；非 Capy 环境使用 `swarm-workers/<lane>.md` 与通用 harness/人工串行，无 Capy 权限时绝不声称已创建线程/worker，也不依赖 Capy 专属工具名继续。
 - **任务路由与只读探索**：任务型工作流按 `$efe-playbooks` 选择（feature / bug-fix / investigation / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight / figure-it-out 等），仍受 S0–S8、D1–D15 与人工审批约束；代码理解/架构批判/blast radius 用 `$efe-how`——简单问题单代理，复杂问题拆 2–4 个互不重叠的只读角度并行（Capy 可用只读子代理/线程；无权限时串行并如实标注），综合后再裁决；验证 skill 维护的源码波用只读子代理（`$efe-verify`）；独立对抗审查用 fresh agent/线程且**不看测试**（`$efe-adversarial`）。只读 brief 必须自包含、不改文件、不伪造并行或结果；大输出解析放子代理，主线程留摘要（`docs/10-engineering-principles.md` P14/P21/P22/P23）。
 
 ## 4. 集成节奏
