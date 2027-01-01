@@ -1,9 +1,11 @@
 ---
 name: efe-verify
-description: "EFE 验证优先：为项目生成并维护项目本地验证 skill（verify-<app>）与行为级 feature map（按功能分文件，固定四问：存在什么 / 用户如何到达 / 如何驱动 / 哪里容易骗人），像用户一样启动、doctor、驱动、取证、清理并端到端证明；支持源码并行核对 + 单实例 live sweep 维护与文档漂移/测试缺口/产品回归分诊；对接 flow_verify（O04）、ui_compare（O03）、O03/O04/O05 交付证据与 efe-testing/efe-delivery/efe-review-rsi。用户要建立项目验证入口、写或维护 feature map、补流程/UI 证据或排查验证 skill 漂移时使用。"
+description: "EFE 验证优先：为项目生成并维护项目本地验证 skill（verify-<app>）与行为级 feature map（按功能分文件，固定四问：存在什么 / 用户如何到达 / 如何驱动 / 哪里容易骗人），像用户一样启动、doctor、驱动、取证、清理并端到端证明；支持源码并行核对 + 单实例 live sweep 维护与文档漂移/测试缺口/产品回归分诊；对接 flow_verify（O04）、ui_compare（O03）、O03/O04/O05 交付证据与 efe-testing/efe-delivery/efe-review-rsi。用户要建立项目验证入口、写或维护 feature map、补流程/UI 证据或排查验证 skill 漂移时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“验证 skill/feature map/补流程或 UI 证据/验证漂移/继续做前端并验证”时使用。"
 ---
 
 # EFE · 项目本地验证 skill 与行为级 feature map（`$efe-verify`）
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。依据：`docs/03-three-gates.md` §4、`docs/09-delivery-outputs.md`（O03–O05）、`templates/verification-cli-contract.md`、`templates/verify-skill.md`、`templates/verify-feature.md`、`templates/verify-features-index.md`。
 

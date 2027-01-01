@@ -1,9 +1,11 @@
 ---
 name: efe-tools
-description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作的围栏约束——computer use（桌面截图/点击/键盘）、Ego Lite（浏览器自动化/截图/断言/视口）、Orca CLI（浏览器/桌面）、OpenSkyDrive（开源语音+屏幕控制，macOS 实验性）、automation/incoming webhook、飞书/应用内人机通道、模型路由，以及可选属性/对抗工具（Bombadil、Hegel 等，不设强制依赖）与 Capy 只读子代理/线程路由。工具失败记 BLOCKED_TOOL 不判 PASS/FAIL，保留原始错误与恢复尝试，截图脱敏，同页依赖动作串行，自动化不得绕过门闸自动合并。用户要选用取证工具、接入自动化/通知或处理工具失败时使用。"
+description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作的围栏约束——computer use（桌面截图/点击/键盘）、Ego Lite（浏览器自动化/截图/断言/视口）、Orca CLI（浏览器/桌面）、OpenSkyDrive（开源语音+屏幕控制，macOS 实验性）、automation/incoming webhook、飞书/应用内人机通道、模型路由，以及可选属性/对抗工具（Bombadil、Hegel 等，不设强制依赖）与 Capy 只读子代理/线程路由。工具失败记 BLOCKED_TOOL 不判 PASS/FAIL，保留原始错误与恢复尝试，截图脱敏，同页依赖动作串行，自动化不得绕过门闸自动合并。用户要选用取证工具、接入自动化/通知或处理工具失败时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“截图/浏览器自动化/桌面取证/飞书通知/工具失败 BLOCKED_TOOL”时使用。"
 ---
 
 # EFE · 工具与执行层
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。依据：`docs/05-agent-invocation.md`、`docs/03-three-gates.md` §4.5。工具只是执行手段，**不改变红线与门闸**；具体平台能力以你使用的平台文档与实际验证为准，不虚构能力，也不假设每个团队都已具备这些工具。
 

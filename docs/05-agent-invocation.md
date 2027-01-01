@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | 平台内协作 | crew 线程（Captain → 协调线程 → worker 线程）、subagent | 拆活、并行、独立验证 | 一个变更一个 owner；实现与审核分离；每个 worker 独立 worktree / 分支 |
 | 定时 / 事件 | automation（定时 / 事件触发）、incoming webhook（外部唤醒） | 定时巡检、外部事件唤醒、机制评审提醒 | 自动化产出写入台账 / 报告；不得绕过门闸自动合并 |
+| 生命周期自动接续 | 激活标记 `efe-output/efe-active.json` + 真实产物阶段检测 + Capy 原生 hooks（`hooks/efe-auto-trigger.js`：`sessionStart`/`userPrompt`/`beforeCompact`）+ 可移植常驻规则（`.capy/rules/efe-guard.md`、`.cursor/rules/efe-guard.mdc`、`AGENTS.md`/`CLAUDE.md` 标记块） | 用户首次 `$efe` 后，后续请求无需再次输入 `$efe`：按真实状态识别当前阶段并加载对应技能/门禁，区分可逆自动步骤与人工门禁 | hooks 只读固定产物、fail-open、不联网/不执行目标项目代码/不读敏感内容；非 EFE 项目/闲聊不注入；配对设备需批准插件 hooks；规则是软约束，不替代门禁脚本/CI/人工审批；不自动合并、不自动发布、不自动写生产 |
 | 人机通道 | 飞书（lark-cli / 通道桥 + watchdog）、应用内消息 | 决策、进度、验收清单、异常上报 | 只传脱敏摘要；不传凭据 / 敏感数据；人类决策留痕 |
 | 桌面 / 浏览器执行 | computer use、Ego Lite（浏览器自动化 / 截图 / 断言）、Orca CLI（浏览器 / 桌面）、OpenSkyDrive（开源语音 + 屏幕控制，macOS，实验性） | 真实界面取证、截图对比、回归 | 工具失败记 `BLOCKED_TOOL`，不判 PASS / FAIL；截图脱敏；同一页面依赖动作串行 |
 | 代码与数据 | git（main / feature 分支）、数据库（只读 / 受控写 + 审计）、构建工具、检查脚本 | 实现、回读、构建、检查 | 单写端；写后回读；禁止 DDL / 非白名单 DELETE；凭据不进入代码 / 日志 / 报告 |
@@ -57,6 +58,16 @@ flowchart TD
 - 门禁通过且 `human_approved=true` 后，按 `$efe-swarm` 产出的 `swarm-dispatch.md/json` 与 `swarm-workers/<lane>.md` 派发（harness-neutral）：以其中的波次/批次/`parallelism.max_active_workers` 为并行上限；**Capy 原生**由 Captain 在用户明确确认且具备 crew/thread 权限时用 `tools.thread.create` 创建 worker、`tools.message.agent` 派发 `worker.brief`；**通用 agent harness**（Cursor / Claude Code / Codex / 其他可并行或可新开会话的 agent 工具）把单个 `swarm-workers/<lane>.md` 交给 fresh agent/会话/任务；**人工/单 agent 串行**按 `dispatch_batches` 与 `workers[].run_order` 同顺序执行并如实标注“串行执行（无并行）”；worker 按 `report_path` 写报告与证据即可回收，不依赖 Capy 工具；排队/失败重试与证据汇总按 `skills/efe-swarm/SKILL.md` 执行；普通环境不得伪造 worker 或结果。
 - 执行模式选择：`tools/efe_swarm.py --harness auto|capy|generic|manual`（或环境变量 `EFE_HARNESS`）只影响输出中的推荐/协议，始终同时给出三种模式；能力探测只读取环境变量名提示，不确认权限；非 Capy 环境使用 `swarm-workers/<lane>.md` 与通用 harness/人工串行，无 Capy 权限时绝不声称已创建线程/worker，也不依赖 Capy 专属工具名继续。
 - **任务路由与只读探索**：任务型工作流按 `$efe-playbooks` 选择（feature / bug-fix / investigation / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight / figure-it-out 等），仍受 S0–S8、D1–D15 与人工审批约束；代码理解/架构批判/blast radius 用 `$efe-how`——简单问题单代理，复杂问题拆 2–4 个互不重叠的只读角度并行（Capy 可用只读子代理/线程；无权限时串行并如实标注），综合后再裁决；验证 skill 维护的源码波用只读子代理（`$efe-verify`）；独立对抗审查用 fresh agent/线程且**不看测试**（`$efe-adversarial`）。只读 brief 必须自包含、不改文件、不伪造并行或结果；大输出解析放子代理，主线程留摘要（`docs/10-engineering-principles.md` P14/P21/P22/P23）。
+
+### 3.1 生命周期自动触发与接续（`docs/11-auto-trigger-matrix.md`）
+
+- **核心**：不是只做“`$efe` 后续继续”的单一路由，而是覆盖整个 EFE 生命周期的节点触发矩阵——preflight、技术方案审核/人类确认、worker-plan、swarm 派发、开发、并行汇合、验证 skill/feature map、UI 对比/视觉复审、流程验证、API-3S/性能、O01–O10 交付输出、上游回馈 O10、质量门、独立审核、RSI 学习循环、人类验收。每个节点都有真实产物触发信号、自动可逆动作、必须停下等人工的门禁与应加载技能，详见 [`docs/11-auto-trigger-matrix.md`](./11-auto-trigger-matrix.md)。
+- **激活信号**：`efe-output/efe-active.json`（`kind=efe-activation`、`active=true`；不含凭据/敏感数据；`active=false` 停用）或已有 EFE 产物（`efe-output/`、`fence-profiles.json`、`efe-input.json`、`solution-approval.json`）。无标记/无产物的普通项目与一次性闲聊不注入 EFE 指令。
+- **Capy 原生**：`plugin.json` 的 `extensions["ai.capy"].hooks` 指向 `hooks/efe-auto-trigger.js`（静态字面量声明 `sessionStart`/`userPrompt`/`beforeCompact`，仅 import `@capy/plugin-sdk` + 相对模块 + `node:*`，`timeoutSeconds=10`，fail-open，不 block 用户）。`sessionStart`（含压缩后）按真实 `efe-output` 状态注入当前阶段/下一步/技能/人工门禁；`userPrompt` 按自然语言场景追加路由（显式 `$efe`/`$skill` 与闲聊跳过）；`beforeCompact` 保留阶段摘要。只读固定产物、不回显内容/绝对路径/用户输入、不联网、不执行目标项目代码。配对设备升级插件版本后需在 Settings → Devices → Plugin hooks 重新批准；未批准时规则文件回退。
+- **非 Capy**：`tools/efe_activate.py --install-rules`（`efe_run.py` 默认调用，`--no-rules` 可跳过）幂等写入带 `<!-- efe-guard:start/end -->` 标记的常驻规则，保留用户内容、不覆盖已有无标记文件；`--status --json` 只读输出当前阶段/下一步/缺失证据/人工门禁。Harness 实际机制与限制见 `docs/11` §4：Capy 读 `.capy/rules` + `AGENTS.md`；Cursor 读 `.cursor/rules/*.mdc`（`alwaysApply: true`）；Claude Code 读 `CLAUDE.md`（已有 `AGENTS.md` 时默认 `@AGENTS.md` 导入）；Codex/通用读 `AGENTS.md`。不写 `.claude/settings.json` hooks；技能需安装；规则是软指引。
+- **自动 vs 人工**：可逆离线动作（读取/核对产物、preflight、方案审核/AI 草案、worker-plan、swarm 清单/brief 生成、静态检查、修可逆静态问题、写草稿/证据、更新台账/规则、生成脱敏回馈包）可自动推进；方案确认 `human_approved=true`、创建 worker/并行派发、凭据/TLS/真实外部系统/不可逆动作、合并/发布/生产写入、公开 PR 提交授权、信任升级必须停下等人类确认；不得绕过审批或伪造 PASS/证据/执行结果。
+- **技能 description 与交叉引用**：15 个 `efe*` 技能 description 均 ≤1024 字符，加入自然语言触发词（继续做前端、修 bug、排查、重构、跑测试、验收、审查、提交 PR、小程序、后端接口、性能等）与“已激活项目后续无需再次 `$efe`”说明；各技能正文顶部链接 `docs/11`；`skills/efe/SKILL.md` 含完整矩阵摘要与命令。
+
 
 ## 4. 集成节奏
 
@@ -123,8 +134,13 @@ flowchart TD
 | 名称 | 类型 | 用途 |
 | --- | --- | --- |
 | `AGENTS.md` | 规则 | 负责人自己的常驻规则（只注入负责人） |
+| `efe-output/efe-active.json` | 激活标记 | EFE 激活项目标记（`kind=efe-activation`、`active=true/false`；无凭据/敏感数据；`tools/efe_activate.py` 幂等写入） |
+| `tools/efe_activate.py` | 激活/阶段检测/规则 | 写激活标记；幂等安装 `.capy/rules/efe-guard.md`、`.cursor/rules/efe-guard.mdc`、`AGENTS.md`/`CLAUDE.md` 标记块；`--status --json` 只读输出当前阶段/下一步/缺失证据/人工门禁 |
+| `hooks/efe-auto-trigger.js` / `hooks/efe-auto-trigger-core.js` | Capy hooks | `sessionStart`/`userPrompt`/`beforeCompact`：按真实 `efe-output` 状态注入阶段/下一步/路由，fail-open、只读固定产物、不联网/不执行目标项目代码 |
+| `docs/11-auto-trigger-matrix.md` | 文档 | 12 节点生命周期自动触发矩阵、激活信号、Capy hooks 与非 Capy 常驻规则、限制与验证方式 |
+| `templates/efe-guard.md` | 模板 | 常驻规则标记块模板（供手工复制到任意 harness 规则文件；与 `tools/efe_activate.py` 写入内容一致） |
 | `CREW.md` | 规则 | 所有 crew 线程共用规则（每回合读） |
-| `skills/efe` / `skills/efe-*` | skills | EFE 插件 15 个技能：`$efe` 默认流水线；`$efe-verify`（项目验证 skill + 行为级 feature map）、`$efe-how`（代码理解与架构批判 + blast radius）、`$efe-adversarial`（属性/对抗验证，Bombadil/Hegel 可选）、`$efe-playbooks`（场景 playbooks）、`$efe-swarm`、`$efe-profiles`、`$efe-testing`、`$efe-api-performance`、`$efe-delivery`、`$efe-review-rsi`（审核 + 学习循环 + UI 质量清单）、`$efe-feedback`、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-tools` |
+| `skills/efe` / `skills/efe-*` | skills | EFE 插件 15 个技能：`$efe` 默认流水线；`$efe-verify`（项目验证 skill + 行为级 feature map）、`$efe-how`（代码理解与架构批判 + blast radius）、`$efe-adversarial`（属性/对抗验证，Bombadil/Hegel 可选）、`$efe-playbooks`（场景 playbooks）、`$efe-swarm`、`$efe-profiles`、`$efe-testing`、`$efe-api-performance`、`$efe-delivery`、`$efe-review-rsi`（审核 + 学习循环 + UI 质量清单）、`$efe-feedback`、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-tools` ；description 含自然语言触发词与已激活项目自动接续说明（≤1024 字符），正文顶部链接 `docs/11-auto-trigger-matrix.md` |
 | `docs/10-engineering-principles.md` | 文档 | 工程原则与“规则 → 由什么强制”对照表（pstack / brainmaxxing / noodle 改写） |
 | `skills/verification-review` | skill | 对比报告审核流程 + 8 条清单（可并入项目验证 skill / `$efe-review-rsi`） |
 | 门闸文档 01–09 | 文档 | 全局约束、代码规范、UI 交互、功能质量、门闸与验收、并行围栏、审核打回、切片清单、信任曲线、自循环 |

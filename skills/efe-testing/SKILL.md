@@ -1,9 +1,11 @@
 ---
 name: efe-testing
-description: "EFE 测试三件套：UI 对比测试（ui_compare：真实 PNG 像素差异、显式阈值、签认区域，对应 O03）、流程验证测试（flow_verify：计划/结果/证据/hash 一致性与失败缺测模拟门禁，对应 O04）、性能测试（performance 预算+结果、api_latency API-3S 方案优先/逐接口授权/3s 兜底，对应 O02），并衔接项目本地验证 skill/行为级 feature map（$efe-verify）与属性/对抗验证（$efe-adversarial）。用户要做 UI 对比、流程验证、性能/接口延迟测试或准备 O02/O03/O04 证据时使用。"
+description: "EFE 测试三件套：UI 对比测试（ui_compare：真实 PNG 像素差异、显式阈值、签认区域，对应 O03）、流程验证测试（flow_verify：计划/结果/证据/hash 一致性与失败缺测模拟门禁，对应 O04）、性能测试（performance 预算+结果、api_latency API-3S 方案优先/逐接口授权/3s 兜底，对应 O02），并衔接项目本地验证 skill/行为级 feature map（$efe-verify）与属性/对抗验证（$efe-adversarial）。用户要做 UI 对比、流程验证、性能/接口延迟测试或准备 O02/O03/O04 证据时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“跑测试/UI 对比/流程验证/性能测试/补 O02–O04 证据”时使用。"
 ---
 
 # EFE · 测试三件套：UI 对比 / 流程验证 / 性能
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。依据：`docs/03-three-gates.md` §4、`docs/09-delivery-outputs.md`（O02–O04）、`docs/performance-testing.md`。静态 profile 只是预检，**不等于完整验收**；三类测试都必须有真实执行证据、独立审核与人工审批。
 

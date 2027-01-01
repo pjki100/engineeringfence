@@ -139,3 +139,4 @@ python tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --j
 - 预检（未开启正式验收）时 `backend` 仍可独立做代码静态预检，但统一入口明确警告“非接口验收”，`acceptance_satisfied=false` 且未要求的 `*_satisfied=false`；阶段报告/静态预检/历史示例不等于完整验收。
 - 配套测试模块：`profiles/ui_compare/`（O03 像素对比门禁，读取 `ui-compare/manifest.json`，退出 `0/1/2`）与 `profiles/flow_verify/`（O04 流程证据门禁，读取 `flow-verification/plan.json`+`results.json` 或 `flow-evidence.json`，退出 `0/1/2`）；可在 `fence-profiles.json` 选择，选择后必须通过，但不替代人工 O03/O04 审核。
 - 机器校验只核对材料自洽与证据路径存在性；真实模块运行、接口测试、UI 对比、流程实测、可用性走查、风险评估、模型评估、公开 PR 审核与人工签认仍由项目责任方独立完成。
+- **自动接续阶段**：当 O01–O09 已 pass/not_applicable 但 O10 未完成时，生命周期阶段检测（`python3 tools/efe_activate.py --root . --status --json` 与 Capy hooks）会提示 `upstream_feedback_pending` → `awaiting_feedback_authorization` / `feedback_blocked`，引导用 `$efe-feedback` 生成脱敏包并停在待人工；公开 PR 提交仍需人类复核授权，不自动 push/开 PR/合并/改 main（详见 [`docs/11-auto-trigger-matrix.md`](./11-auto-trigger-matrix.md) §2 节点 9）。

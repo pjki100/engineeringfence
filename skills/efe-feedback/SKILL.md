@@ -1,9 +1,11 @@
 ---
 name: efe-feedback
-description: "EFE RSI 上游回馈：把接入项目发现的通用围栏改进脱敏整理为 feedback.md、feedback.json、可选 patch 摘要与待人工清单，自动拒绝私有路径、内部代号、真实项目/客户/人员数据、凭据与原始业务数据；默认只留本地 patch 并停在待人工，只有人类确认并授权时才通过已登录 gh 向 pjki100/engineeringfence 发公开 PR（无权限走 fork）。用户要把项目问题回馈上游、生成 O10 脱敏补丁/PR 包、判断无改动可回馈或检查脱敏边界时使用。"
+description: "EFE RSI 上游回馈：把接入项目发现的通用围栏改进脱敏整理为 feedback.md、feedback.json、可选 patch 摘要与待人工清单，自动拒绝私有路径、内部代号、真实项目/客户/人员数据、凭据与原始业务数据；默认只留本地 patch 并停在待人工，只有人类确认并授权时才通过已登录 gh 向 pjki100/engineeringfence 发公开 PR（无权限走 fork）。用户要把项目问题回馈上游、生成 O10 脱敏补丁/PR 包、判断无改动可回馈或检查脱敏边界时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“上游回馈/提公开 PR/O10/脱敏 patch/没有可回馈改动”时使用。"
 ---
 
 # EFE · RSI 上游回馈（`$efe-feedback`）
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。规则：`docs/09-delivery-outputs.md` §4、`profiles/delivery/README.md` §3.1、`skills/efe-review-rsi/SKILL.md`。
 

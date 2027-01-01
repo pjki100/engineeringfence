@@ -8,11 +8,13 @@
 | --- | --- | --- | --- | --- |
 | ① 代码库结构 | 目录、模块边界、一个 feature 一个目录、最短路径就是正确路径 | 硬约束 | 能（结构 / import 检查） | 分层目录、纯函数边界、命名约定、禁止跨层 import、公共文件单一 owner |
 | ② 静态分析 | lint / 编译 / 测试 / CI | 硬约束 | 能 | `mvn -DskipTests=false verify`、`yarn build`、`pnpm build:mp`、手写 SQL 只在 Mapper XML；单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装（BaseMapperPlus/IService/ServiceImpl/Wrapper/PageQuery）；复杂/自定义 SQL 入 XML；禁止注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除；新业务表八字段（含 `del_flag`/`tenant_id NOT NULL`）、禁止 Mapper DDL、敏感信息扫描、证据存在性检查、`feature_id` 覆盖检查 |
-| ③ Rules / 自动审查 | 规则文件、AI 代码审查、审核清单 | 软约束 | 不一定 | `AGENTS.md`、`CREW.md`、门闸文档、PR 审查、Captain 审核 |
+| ③ Rules / 自动审查 | 规则文件、AI 代码审查、审核清单、生命周期自动接续（激活标记 + Capy hooks + 可移植常驻规则） | 软约束 | 不一定 | `AGENTS.md`、`CREW.md`、门闸文档、PR 审查、Captain 审核、`.capy/rules/efe-guard.md`、`.cursor/rules/efe-guard.mdc`、`hooks/efe-auto-trigger.js`（见 [`docs/11-auto-trigger-matrix.md`](./11-auto-trigger-matrix.md)） |
 | ④ Skills | markdown 流程 / playbook / 模板 | 软约束 | 不一定 | 审核 skill、验收合同模板、门控报告模板、检查脚本 |
 | ⑤ Style guide | 人工评审风格指南 | 软约束 | 不能 | 审核清单、人工验收、代码风格偏好 |
 
 **核心原则**：优先投资能让 CI 变红的硬约束（①②）。只有 rules / skills / style guide，代码库变垃圾只是时间问题。
+
+> 自动触发/自动接续（激活标记、Capy hooks、常驻规则、技能 description 触发词）属于第 ③/④ 层软约束：帮助 agent 在正确节点加载正确技能与门禁，但不能替代 ①② 硬约束、脚本退出码、CI 与人工审批。
 
 ## 2. 为什么硬约束优先
 

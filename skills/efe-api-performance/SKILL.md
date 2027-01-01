@@ -1,9 +1,11 @@
 ---
 name: efe-api-performance
-description: "EFE 接口测试与性能验收：后端接口延迟硬门 API-3S 与性能测试规范。判定优先级为适用生效性能方案 > 人类逐接口授权 > 单次端到端 ≤3000ms 兜底；保留原始失败，不用均值/P95/重跑去抵消超限，逐接口报告，缺测/待核实/例外分列。用户要设计性能测试方案、核对接口 3 秒门禁、准备 api-inventory.csv/api-samples.csv 或分析性能结果时使用。"
+description: "EFE 接口测试与性能验收：后端接口延迟硬门 API-3S 与性能测试规范。判定优先级为适用生效性能方案 > 人类逐接口授权 > 单次端到端 ≤3000ms 兜底；保留原始失败，不用均值/P95/重跑去抵消超限，逐接口报告，缺测/待核实/例外分列。用户要设计性能测试方案、核对接口 3 秒门禁、准备 api-inventory.csv/api-samples.csv 或分析性能结果时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“接口太慢/性能测试/3 秒门禁/API-3S/压测/延迟预算”时使用。"
 ---
 
 # EFE · 接口测试与性能验收（API-3S / performance）
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。完整规范：`docs/performance-testing.md`、`profiles/api_latency/README.md`、`profiles/performance/README.md`。
 

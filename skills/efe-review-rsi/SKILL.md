@@ -1,9 +1,11 @@
 ---
 name: efe-review-rsi
-description: "EFE 审核、对比验证与自循环：8 条审核清单与独立视觉复审、UI 原型/设计/旧版对照（同页签同状态真实截图、布局实测）、流程验证、功能可用性评估、风险评估、模型信任曲线（Stage 0–5，不自动升权）、RSI 自循环与纠正固化台账、reflect/ruminate/meditate/correct 学习循环（高信号过滤、原则提炼、规则表与结构强制）、UI/交互质量检查、注释与约束审计、需要人类优化的建议。用户要审核交付、做 UI/流程/可用性/风险报告、评估信任阶段、沉淀 lessons-ledger/原则或做上游回馈时使用。"
+description: "EFE 审核、对比验证与自循环：8 条审核清单与独立视觉复审、UI 原型/设计/旧版对照（同页签同状态真实截图、布局实测）、流程验证、功能可用性评估、风险评估、模型信任曲线（Stage 0–5，不自动升权）、RSI 自循环与纠正固化台账、reflect/ruminate/meditate/correct 学习循环（高信号过滤、原则提炼、规则表与结构强制）、UI/交互质量检查、注释与约束审计、需要人类优化的建议。用户要审核交付、做 UI/流程/可用性/风险报告、评估信任阶段、沉淀 lessons-ledger/原则或做上游回馈时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“审查/复审/8 条清单/视觉复审/可用性/风险/信任曲线/复盘/RSI/更新 lessons-ledger”时使用。"
 ---
 
 # EFE · 审核、对比验证与自循环
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。规则：`docs/03-three-gates.md` §4、`docs/02-trust-curve.md`、`docs/04-self-loop.md`、`docs/09-delivery-outputs.md`。
 

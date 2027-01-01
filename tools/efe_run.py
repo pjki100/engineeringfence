@@ -41,8 +41,10 @@ PLAN_TOOL = TOOL_ROOT / "tools" / "efe_plan.py"
 PROFILES_ROOT = TOOL_ROOT / "profiles"
 if __package__:
     from .efe_layout import PROFILE_ORDER, detect_project
+    from .efe_activate import ensure_activation
 else:
     from efe_layout import PROFILE_ORDER, detect_project
+    from efe_activate import ensure_activation
 
 
 class EfeRunError(Exception):
@@ -583,6 +585,24 @@ def write_summary(path: Path, results: Dict[str, Any]) -> None:
     for item in results["not_run"]:
         lines.append("- %s" % item)
     lines.append("")
+    act = results.get("activation") or {}
+    if act:
+        lines.append("## 激活与自动接续")
+        lines.append("")
+        lines.append("- 激活标记：`%s`（状态：`%s`）" % (act.get("marker_path", "efe-output/efe-active.json"), act.get("status", "")))
+        rules = act.get("rules")
+        if isinstance(rules, dict) and rules.get("files"):
+            lines.append("- 常驻规则（供 Capy hooks / Cursor / Claude Code / Codex / AGENTS.md 后续自动接续；幂等、不覆盖用户内容）：")
+            for item in rules.get("files") or []:
+                lines.append("  - `%s`：%s" % (item.get("path"), item.get("status")))
+        elif isinstance(rules, dict) and rules.get("conflicts"):
+            for item in rules.get("conflicts") or []:
+                lines.append("- 规则冲突（未覆盖）：%s" % item)
+        if act.get("warnings"):
+            for item in act.get("warnings") or []:
+                lines.append("- 提醒：%s" % item)
+        lines.append("- 后续请求无需再次输入 `$efe`；当前阶段与下一步可用 `python3 tools/efe_activate.py --root . --status --json` 查看。")
+        lines.append("")
     lines.append("## 输出文件")
     lines.append("")
     for key, rel in results["outputs"].items():
@@ -615,6 +635,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--decision", default=None, help="optional material gate decision JSON path (relative to --root)")
     p.add_argument("--expected-head", default=None, help="optional tested head SHA for material gate / draft")
     p.add_argument("--timeout", type=int, default=120, help="per-profile timeout seconds (default: 120)")
+    p.add_argument("--no-rules", action="store_true", help="skip installing portable guard rules (AGENTS.md/CLAUDE.md/.capy/.cursor); activation marker is still written")
     p.add_argument("--json", action="store_true", help="print efe-results.json to stdout")
     p.add_argument("--version", action="version", version="%s %s" % (TOOL_NAME, TOOL_VERSION))
     return p
@@ -642,6 +663,19 @@ def run(argv: Optional[List[str]] = None) -> int:
     if not is_within(out_dir, root):
         print("[ERROR] --out 越出 --root", file=sys.stderr)
         return 2
+
+    try:
+        activation = ensure_activation(root, install_rules=not args.no_rules, allow_tool_root=True)
+    except Exception as exc:  # fail-open: activation must never break the pipeline
+        activation = {
+            "status": "error",
+            "marker_path": "efe-output/efe-active.json",
+            "marker_status": "",
+            "marker_written": False,
+            "rules": None,
+            "conflicts": [],
+            "warnings": ["激活步骤异常（不影响流水线）: %s" % type(exc).__name__],
+        }
 
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -848,6 +882,8 @@ def run(argv: Optional[List[str]] = None) -> int:
             outputs["worker_plan_json"] = (out_dir / "worker-plan.json").relative_to(root).as_posix()
         if generated_manifest:
             outputs["generated_manifest"] = manifest_rel
+        if activation.get("marker_status") in ("active", "disabled") or activation.get("marker_written"):
+            outputs["activation_marker"] = activation.get("marker_path", "efe-output/efe-active.json")
 
         status = runner_data.get("status") if runner_data.get("status") in ("pass", "fail", "error", "not_applicable") else "error"
         results: Dict[str, Any] = {
@@ -883,6 +919,7 @@ def run(argv: Optional[List[str]] = None) -> int:
             "runner_errors": runner_data.get("errors") or [],
             "runner_warnings": runner_data.get("warnings") or [],
             "runner_stderr_tail": runner_stderr[-500:] if runner_stderr else "",
+            "activation": activation,
             "notes": "自动完成不等于自动审批；quality-gate draft 恒为 pass=false；production_acceptance=not_determined。",
         }
         write_json(out_dir / "efe-results.json", results)

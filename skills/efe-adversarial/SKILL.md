@@ -1,9 +1,11 @@
 ---
 name: efe-adversarial
-description: "EFE 对抗与属性验证：用不变量/属性（accept/reject 双向、roundtrip、等价路径一致、文档语义定值）替代只测样例；先枚举风险面与公开入口，再随机/组合探索（空值、边界、畸形、极端规模），保留失败 trace 并复现→收缩→定位→台账分诊；提供可选 Bombadil（Web/终端 UI 属性测试）与 Hegel/PBT 审查清单，工具缺失记 BLOCKED_TOOL/未运行而不设强制依赖；含独立对抗审查（fresh agent 只看实现+契约、不看测试；Architect/Skeptic/Minimalist 视角；只有跑出证据的发现才保留）。用户要做属性/随机探索测试、审查 PBT、排查模糊测试失败或做对抗审查时使用。"
+description: "EFE 对抗与属性验证：用不变量/属性（accept/reject 双向、roundtrip、等价路径一致、文档语义定值）替代只测样例；先枚举风险面与公开入口，再随机/组合探索（空值、边界、畸形、极端规模），保留失败 trace 并复现→收缩→定位→台账分诊；提供可选 Bombadil（Web/终端 UI 属性测试）与 Hegel/PBT 审查清单，工具缺失记 BLOCKED_TOOL/未运行而不设强制依赖；含独立对抗审查（fresh agent 只看实现+契约、不看测试；Architect/Skeptic/Minimalist 视角；只有跑出证据的发现才保留）。用户要做属性/随机探索测试、审查 PBT、排查模糊测试失败或做对抗审查时使用。项目已激活 EFE 时后续请求无需再次 $efe；用户说“做属性测试/随机测试/对抗测试”“排查 fuzz 失败”“重构/修 bug 要补不变量或等价性证明”时使用。"
 ---
 
 # EFE · 对抗与属性验证（`$efe-adversarial`）
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。依据：`docs/03-three-gates.md` §4、`docs/09-delivery-outputs.md`（O04/O06）、`docs/10-engineering-principles.md`、`templates/verification-cli-contract.md`。
 

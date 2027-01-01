@@ -1,9 +1,11 @@
 ---
 name: efe-swarm
-description: "EFE 内置 /swarm 自动分工调度执行层（harness-neutral，支持 Capy 原生与非 Capy 环境）：仅在技术方案通过 solution-review 门禁且 human_approved=true、worker-plan 已生成时，读取 efe-output/worker-plan.json 生成 swarm-dispatch.md/json 与每个 worker 的自包含 brief 文件 efe-output/swarm-workers/<lane>.md（目标、独占文件范围、禁止修改项、验收命令、必须证据、report_path、依赖波次、停止条件、人工审批边界），支持开发/测试/审核/集成四类 worker 编排；测试 worker 独立于实现 worker，汇合后跑交叉回归；明确区分三种执行模式：Capy 原生（Captain 在用户明确确认且有 crew/thread 权限时用 tools.thread.create 分波次创建 worker、用 tools.message.agent 派发/回收）、通用 agent harness（Cursor / Claude Code / Codex / 其他可并行或可新开会话的 agent 工具，把单个 brief 交给 fresh agent/会话/任务并按 report_path 回收）、人工/单 agent 串行（按 dispatch_batches/run_order 同顺序执行并如实标注）；提供 --harness auto|capy|generic|manual 与 --no-worker-briefs，能力探测只基于显式选择/环境变量名提示，不确认权限；没有 Capy 权限绝不声称创建线程/worker，也不依赖 Capy 专属工具名才能继续；保留排队并发、失败重试、证据汇总、人工审批与不自动合并/发布/写生产边界；工具本身离线只读、不调用平台 API、不自动启动外部 CLI/agent、不创建线程、不消耗额度、不伪造 worker 或执行结果；人类仍负责方案确认、合并和发布审批。用户说 $efe-swarm、swarm 调度、自动分工开发测试、派发 worker、按 worker-plan 开线程、非 Capy/Cursor/Claude Code/Codex/通用 harness 派发、人工串行执行 worker brief 时使用。"
+description: "EFE 内置 /swarm 自动分工调度执行层（harness-neutral，支持 Capy 原生与非 Capy 环境）：仅在 solution-review 门禁通过且 human_approved=true、worker-plan 就绪时，读取 efe-output/worker-plan.json 生成 swarm-dispatch.md/json 与每个 worker 的自包含 brief efe-output/swarm-workers/<lane>.md（目标、独占文件范围、禁止修改项、验收命令、证据、report_path、波次/批次、停止条件、人工审批边界）；支持开发/测试/审核/集成编排，测试/审核独立于实现，汇合后交叉回归。三种执行模式：Capy 原生（用户明确确认且 Captain 有 crew/thread 权限时用 tools.thread.create + tools.message.agent 分波次创建/派发/回收）、通用 agent harness（Cursor / Claude Code / Codex 等把单个 brief 交给 fresh agent/会话并按 report_path 回收）、人工/单 agent 串行（按 dispatch_batches/run_order 如实标注）；提供 --harness auto|capy|generic|manual 与 --no-worker-briefs；无 Capy 权限绝不声称创建线程/worker，不依赖 Capy 工具。工具离线只读、不调用平台 API、不自动启动外部 CLI/agent、不创建线程/不消耗额度、不伪造 worker 或结果；不自动合并/发布/写生产。项目已激活 EFE 时后续无需再次 $efe；用户说 $efe-swarm、swarm 调度、派发 worker、并行分工、非 Capy 派发、人工串行执行 brief 时使用。"
 ---
 
 # EFE · /swarm 自动分工调度（`$efe-swarm`）
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。`$efe-swarm` 是 `$efe` 在**技术方案门禁通过并获人类确认后的执行层**：把 `worker-plan.json` 转成可派发的 `swarm-dispatch.md/json` 与每个 worker 的自包含 brief 文件 `swarm-workers/<lane>.md`，并按执行环境选择 **Capy 原生 / 通用 agent harness / 人工（单 agent）串行** 三种 harness-neutral 模式之一推进。
 

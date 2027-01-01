@@ -1,9 +1,11 @@
 ---
 name: efe-miniapp-parallel
-description: "EFE 小程序端并行开发与测试：uni-app→mp-weixin 静态门禁与多 agent 隔离规范（独立工作区/构建输出/无头运行时/登录态存储/网络 mock/证据，汇合后重建同版本交叉回归，任一失败整体不通过），以及 mp-headless-runtime 合成双 worker PoC 的复跑入口；并衔接项目验证 skill/feature map、visual parity playbook 与 UI/交互质量清单（触摸目标、安全区、胶囊避让、减弱动效）。用户要并行开发/测试小程序、检查 uni-app 规范或复跑小程序并行 PoC 时使用。"
+description: "EFE 小程序端并行开发与测试：uni-app→mp-weixin 静态门禁与多 agent 隔离规范（独立工作区/构建输出/无头运行时/登录态存储/网络 mock/证据，汇合后重建同版本交叉回归，任一失败整体不通过），以及 mp-headless-runtime 合成双 worker PoC 的复跑入口；并衔接项目验证 skill/feature map、visual parity playbook 与 UI/交互质量清单（触摸目标、安全区、胶囊避让、减弱动效）。用户要并行开发/测试小程序、检查 uni-app 规范或复跑小程序并行 PoC 时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“小程序/uni-app 并行开发/页面/真机/包体/小程序验证”时使用。"
 ---
 
 # EFE · 小程序端检查与并行模式
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。规则：`profiles/miniapp/README.md`（§1.1 并行模式）、`docs/08-profile-entry.md`。小程序并行是 EFE 的一个专题，不替代后端/PC/性能/交付流程（总入口见 `$efe`）。
 
