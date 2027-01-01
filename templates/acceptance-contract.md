@@ -84,6 +84,8 @@
 | skill / CLI eval |  |  |
 | 门控报告 / JSON |  |  |
 
+> 人类可读报告：交付前用 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`（截图 base64 内嵌、图注、状态分列、缺失明确占位），并用 `--check-report` 校验；禁止只给相对/绝对路径代替图（约定见 [`REPORT-CONVENTIONS.md`](./REPORT-CONVENTIONS.md)）。
+
 ## 5. 判定规则
 
 - 判定枚举：`通过` / `不通过` / `BLOCKED` / `N/A`（等价 `PASS` / `FAIL` / `BLOCKED` / `N/A`）；`NOT_RUN` / `SKIP` 不算通过；`EXCLUDED` 需签认。

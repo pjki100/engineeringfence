@@ -158,6 +158,7 @@ python3 tools/efe_swarm.py --root <项目根> --out efe-output --no-worker-brief
 - 必填字段：`lane`、`worker_type`、`status`、`tested_head`、`changed_files`、`commands`、`evidence_paths`、`unfinished`、`blocked`、`needs_human`。
 - integrator 汇合时重建同一版本、跑交叉回归并汇总到 `verification/**` 与 O01–O10 交付证据；不覆盖/篡改 worker 原始报告。independent-reviewer 独立审核最新 head 与证据并写缺陷单；有缺陷打回 owner，零缺陷才提交人类验收。
 - 汇总输出必须分列已通过、失败、未测、模拟、待人工；截图/证据脱敏，不写凭据、敏感个人信息、内网地址。
+- 人类可读报告：汇总给人类看时用 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`（截图内嵌渲染、状态分列、缺失明确占位），worker 报告里的截图不得只给路径；约定见 `templates/REPORT-CONVENTIONS.md`。
 
 ### 普通环境 / 非 Capy 环境不伪造
 

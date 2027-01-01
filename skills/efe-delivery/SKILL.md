@@ -45,6 +45,11 @@ description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与�
 - 模板：`templates/delivery-outputs.json`、`templates/delivery-outputs.md`、`templates/quality-gate-report.md`、`templates/quality-gate-decision.json`、`templates/acceptance-contract.md`、`templates/lessons-ledger.tsv`、`templates/ownership.tsv`、`templates/verify-skill.md`、`templates/verify-feature.md`、`templates/verify-features-index.md`。
 - 原则依据：`docs/10-engineering-principles.md`（Prove It Works / Encode Lessons in Structure / Sequence Verifiable Units 等）；批判与影响半径见 `$efe-how`；独立对抗审查见 `$efe-adversarial`；学习循环见 `skills/efe-rsi/references/learning-loop.md`。
 
+## 人类可读报告（给人看的必须显性、可视）
+
+- 机器 JSON（`delivery-outputs.json`、`QUALITY_GATE_DECISION.json`、profile 结果 JSON）保持原样；**给人看的版本不能只给路径**。交付前运行 `python3 tools/efe_report.py --root <项目根>` 生成自包含单文件 HTML `efe-output/human-report.html`：截图 base64 内联 + 图注 + 点击放大、O01–O10 状态徽标分列、缺失截图显示“缺失 / 未采集”占位；再运行 `python3 tools/efe_report.py --check-report efe-output/human-report.html` 校验没有裸路径/坏链接。外部工具（如 UI Compass 等 agent 向报告）先用 `templates/report-manifest.json` 适配。约定见 `templates/REPORT-CONVENTIONS.md` 与 `docs/12-human-readable-reports.md`。
+- 向人汇报时，主要截图用附件内联展示；禁止把相对路径/截图路径当展示。
+
 ## 必须运行脚本与人工审批
 
 ```bash

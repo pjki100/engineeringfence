@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "title": "<报告标题（人类可读）>",
+  "subtitle": "<一句话结论或范围>",
+  "project": "<project>",
+  "version": "<version>",
+  "head": "<被测 commit sha>",
+  "generated_at": "<ISO8601 +08:00>",
+  "owner": "<owner>",
+  "reviewer": "<独立审核者>",
+  "scope": "<范围>",
+  "source": "<外部工具/报告来源，如某个 agent 向 UI 工具报告>",
+  "notes": [
+    "<本清单为通用输入规范：外部工具的报告/截图/表格整理成这里的 sections；不代表本仓已集成该工具>"
+  ],
+  "sections": [
+    {
+      "id": "<section-id>",
+      "title": "<章节标题，如 首页视觉回归>",
+      "status": "pass",
+      "summary": "<一两句人能看懂的结论>",
+      "notes": [
+        "<补充说明；不得写只有 agent 能懂的内部符号>"
+      ],
+      "checks": [
+        { "name": "<检查项>", "status": "pass", "detail": "<说明>" }
+      ],
+      "tables": [
+        {
+          "title": "<表格标题>",
+          "headers": ["<列1>", "<列2>"],
+          "rows": [["<值1>", "<值2>"]],
+          "caption": "<表格说明（可选）>"
+        }
+      ],
+      "figures": [
+        {
+          "path": "<相对项目根的截图路径，如 shots/home-default.png>",
+          "caption": "<图注：页面/状态/视口>",
+          "note": "<可选说明；图片会内嵌为 data URI，缺失时显示明确占位>"
+        }
+      ],
+      "evidence": [
+        "<相对项目根的文本证据路径，如 logs/run.txt>"
+      ]
+    }
+  ]
+}

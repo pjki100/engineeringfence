@@ -42,6 +42,7 @@ description: "<应用名> 的验证入口：启动、doctor、像用户一样驱
 ## Evidence
 
 - 证据目录：`<verification/<lane>/<slice>/evidence/ 或项目约定；清理后证据必须仍存在>`
+- 人类可读报告：`python3 tools/efe_report.py --root <项目根> --out efe-output/human-report.html`；截图内嵌渲染（data URI）、图注、状态分列，缺失写明“缺失 / 未采集”；禁止只给路径。
 - 证明标准：走真实用户路径；同一证据包含触发 + 稳定终态；验证副作用（DOM/数据/文件/网络/回读/刷新往返），不只像素。
 - 截图/脱敏要求：`<只使用合成数据；敏感列模糊；不写凭据/个人信息/私有地址>`
 - 失败时：保留原始错误、命令、head、时间戳、已尝试恢复步骤；工具失败记 `BLOCKED_TOOL`，不判 PASS/FAIL。

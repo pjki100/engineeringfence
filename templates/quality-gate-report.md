@@ -3,6 +3,7 @@
 > 保存为 `verification/<lane>/<slice>/QUALITY_GATE_REPORT.md`；与 `QUALITY_GATE_DECISION.json`、`acceptance-contract.md`、`handoff.md`、`decision-log.tsv` 一起提交。
 > 交付前运行 `python3 tools/fence_gate.py --root . --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json`；若项目声明了必跑 profile，正式验收再运行 `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --decision verification/<lane>/<slice>/QUALITY_GATE_DECISION.json --json`。机器校验通过只表示材料/必跑项自洽，不等于业务验收/合并批准。
 > O01–O10 是独立交付输出清单（不是 D16，不修改 D1–D15），见 [`docs/09-delivery-outputs.md`](../docs/09-delivery-outputs.md) 与 [`templates/delivery-outputs.json`](./delivery-outputs.json)；正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`。
+> **人类可读入口**：本报告与证据是给人看的——截图必须显性渲染（同目录真实 `![图注](相对路径)`，或由 `python3 tools/efe_report.py --root <项目根>` 生成的 `efe-output/human-report.html` 内嵌 base64），禁止只写路径；缺失截图写明确“缺失 / 未采集”占位。交付前运行 `python3 tools/efe_report.py --check-report efe-output/human-report.html` 校验。约定见 [`templates/REPORT-CONVENTIONS.md`](./REPORT-CONVENTIONS.md)。
 
 ## 1. 基本信息
 
@@ -83,7 +84,7 @@
 | --- | --- | --- | --- |
 | RUN |  |  | 构建 / 测试 / 检查命令输出 |
 | RESULT |  |  | 接口 / 数据库回读 / 断言 / 审计 |
-| VISUAL |  |  | 旧端 / 新端截图、布局 JSON、视口记录 |
+| VISUAL |  |  | 旧端 / 新端截图、布局 JSON、视口记录；人类报告里必须内嵌渲染图片（不得只给路径） |
 | DOC |  |  | 报告 / 差异单 / 模拟清单 / 需人工清单 / 交接 |
 | MODEL |  |  | 写集 / 状态映射 / 白名单核对 / 模拟开关 |
 | PACKAGE |  |  | commit SHA / 构建指纹 / 门控产物 / 证据清单 |
@@ -96,7 +97,7 @@
 | --- | --- | --- | --- |
 | 一致性（报告 vs 证据 vs head vs 决定） |  |  |  |
 | 完整性（范围 / 动作 / 用例 / 交付物 / 分列） |  |  |  |
-| 展示质量（卡片 / 布局数据 / 脱敏 / 可读性） |  |  |  |
+| 展示质量（卡片 / 布局数据 / 脱敏 / 可读性 / 人类报告截图是否显性渲染） |  |  |  |
 
 > `pass=true` 时三路结果不得为 `不通过` / `未审` / `待审` / `缺失` / `BLOCKED`；问题清单无问题填「无」。
 
@@ -140,6 +141,7 @@
 | minor_count |  |
 | blocked_count |  |
 | 证据路径 |  |
+| 人类可读报告 | `efe-output/human-report.html`（由 `tools/efe_report.py` 生成；截图内嵌渲染；`--check-report` 校验） |
 | 已知缺口 |  |
 | 需人工事项 |  |
 | 结论说明 |  |

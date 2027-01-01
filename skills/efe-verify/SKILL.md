@@ -143,6 +143,10 @@ description: "EFE 验证优先：为项目生成并维护项目本地验证 skil
 - [ ] 与 `flow_verify` / `ui_compare` / `feature-map.tsv` / O03–O05 的映射已写清并实际运行对应检查
 - [ ] 失败、缺测、未取证、模拟、`BLOCKED_TOOL` 如实分列；未伪造 PASS
 
+## 人类可读报告
+
+- 验证证据（截图/日志/流程）给人看时用 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`（截图内嵌渲染、图注、状态分列、缺失占位）；`--check-report` 校验；禁止只给路径。约定见 `templates/REPORT-CONVENTIONS.md` 与 `docs/12-human-readable-reports.md`。
+
 ## 必须运行脚本与人工审批
 
 - 必须运行：项目验证 skill 自身的 doctor/drive/cleanup；对接的 `python3 profiles/flow_verify/check.py --root <项目根> --json`、`python3 profiles/ui_compare/check.py --root <项目根> --json`、`python3 tools/fence_profiles.py ... --require-acceptance --json`（若项目配置）；验证 skill / CLI 变更按 `templates/skill-eval-rubric.md` 做 eval。
