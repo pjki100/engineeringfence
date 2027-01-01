@@ -38,6 +38,7 @@ RUNNER = TOOL_ROOT / "tools" / "fence_profiles.py"
 PREFLIGHT_TOOL = TOOL_ROOT / "tools" / "efe_preflight.py"
 SOLUTION_TOOL = TOOL_ROOT / "tools" / "efe_solution_review.py"
 PLAN_TOOL = TOOL_ROOT / "tools" / "efe_plan.py"
+REPORT_TOOL = TOOL_ROOT / "tools" / "efe_report.py"
 PROFILES_ROOT = TOOL_ROOT / "profiles"
 if __package__:
     from .efe_layout import PROFILE_ORDER, detect_project
@@ -608,6 +609,15 @@ def write_summary(path: Path, results: Dict[str, Any]) -> None:
     for key, rel in results["outputs"].items():
         lines.append("- %s：`%s`" % (key, rel))
     lines.append("")
+    human = (results.get("outputs") or {}).get("human_report") or ""
+    lines.append("## 人类可读报告")
+    lines.append("")
+    if human:
+        lines.append("- 单文件 HTML（截图内嵌渲染、状态分列、缺失明确占位；可直接打开）：`%s`" % human)
+        lines.append("- 校验没有裸路径/坏链接：`python3 tools/efe_report.py --check-report %s`" % human)
+    else:
+        lines.append("- 未生成：请运行 `python3 tools/efe_report.py --root <项目根>` 补齐（约定见 `templates/REPORT-CONVENTIONS.md`）。")
+    lines.append("")
     lines.append("## 下一步")
     lines.append("")
     lines.append("1. 处理上面失败/阻塞项，补齐 `ui-compare/manifest.json`、`flow-verification/`、`api_latency/`、`performance/` 与 O01–O10 真实证据。")
@@ -862,6 +872,21 @@ def run(argv: Optional[List[str]] = None) -> int:
         write_json(out_dir / "delivery-outputs.draft.json", delivery_draft)
         write_json(out_dir / "QUALITY_GATE_DECISION.draft.json", qg_draft)
 
+        # Human-readable single-file HTML report (screenshots embedded as data URIs);
+        # fail-open: a report error never changes the pipeline verdict.
+        human_report_rel = (Path(out_rel) / "human-report.html").as_posix()
+        report_exit, report_data, _report_stderr = run_helper_tool(
+            REPORT_TOOL,
+            ["--root", str(root), "--out", human_report_rel, "--json"],
+            timeout=max(args.timeout, 120),
+        )
+        if report_exit not in (0, 1) or not (out_dir / "human-report.html").is_file():
+            human_report_rel = ""
+            pending.append({
+                "item": "人类可读报告（human-report.html）",
+                "reason": "tools/efe_report.py 生成失败（退出码 %s）；请手动运行 python3 tools/efe_report.py --root <项目根> 补齐" % report_exit,
+            })
+
         outputs = {
             "summary": (out_dir / "efe-summary.md").relative_to(root).as_posix(),
             "results": (out_dir / "efe-results.json").relative_to(root).as_posix(),
@@ -870,6 +895,7 @@ def run(argv: Optional[List[str]] = None) -> int:
             "delivery_draft": (out_dir / "delivery-outputs.draft.json").relative_to(root).as_posix(),
             "quality_gate_draft": (out_dir / "QUALITY_GATE_DECISION.draft.json").relative_to(root).as_posix(),
             "quality_gate_report_draft": (out_dir / "QUALITY_GATE_REPORT.draft.md").relative_to(root).as_posix(),
+            "human_report": human_report_rel,
             "preflight_markdown": (out_dir / "preflight.md").relative_to(root).as_posix(),
             "preflight_json": (out_dir / "preflight.json").relative_to(root).as_posix(),
             "solution_review_markdown": (out_dir / "solution-review.md").relative_to(root).as_posix(),

@@ -65,6 +65,11 @@ description: "EFE 审核与验收把关：8 条审核清单与独立视觉复审
 - **`$efe-rsi`**：消费本技能与人类反馈/CI/BLOCKED 产生的缺陷与纠正，做自循环、学习与信任评估、台账固化；本技能不承担这些内容。
 - **`$efe-feedback`**：只做 O10 脱敏上游回馈包；**`$efe-delivery`**：O01–O10 交付输出与质量门材料；**`$efe-verify` / `$efe-testing`**：真实驱动与证据门禁。审核结论不替代人类验收与合并审批。
 
+## 人类可读报告（审核对象必须能直接看懂）
+
+- 审核/视觉复审看的是人类可读版本：交付方须提供 `efe-output/human-report.html`（`python3 tools/efe_report.py --root <项目根>` 生成：截图 base64 内嵌、图注、状态分列、缺失占位）；若只有相对路径/截图路径，按「展示质量」打回。
+- 用 `python3 tools/efe_report.py --check-report <报告>` 核对没有未内嵌图片、坏链接或裸路径代替图；视觉复审仍以真实渲染图为准（不看路径、不看 owner 摘要）。约定见 `templates/REPORT-CONVENTIONS.md` 与 `docs/12-human-readable-reports.md`。
+
 ## 必须运行脚本与人工审批
 
 - 必须运行材料门/统一入口（若配置）；人工审核与视觉复审必须由独立审核者执行。

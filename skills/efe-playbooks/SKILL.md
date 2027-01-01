@@ -73,6 +73,10 @@ description: "EFE 场景 playbooks：把 pstack/noodle 的任务型工作流映�
 - [ ] 未自动合并/发布/写生产/夜间自动部署；合并与发布仍待人类审批
 - [ ] worker 分工符合一个文件一个 owner、实现与测试/审核分离（若用了并行）；非 Capy 派发使用 `swarm-workers/<lane>.md` 并按 `dispatch_batches` 回收证据，无并行能力时如实标注串行、不伪造 worker
 
+## 人类可读报告（交付给人看的必须显性）
+
+- 任何交付人类的结果（报告 / 截图 / 验证证据）都用 `python3 tools/efe_report.py --root <项目根>` 生成自包含 HTML `efe-output/human-report.html`（截图内嵌渲染、状态分列、缺失明确占位），并用 `--check-report` 校验；禁止把相对路径/截图路径当成展示。约定见 `templates/REPORT-CONVENTIONS.md`。
+
 ## 必须运行脚本与人工审批
 
 - 必须运行：按所选 playbook 与项目 manifest 运行 `tools/fence_gate.py`、`tools/fence_profiles.py`（正式验收显式 `--require-acceptance`）、对应 profile 的 `check.py`、项目验证 skill 与授权范围内的项目测试命令；`$efe` 默认流水线可用 `tools/efe_run.py`。

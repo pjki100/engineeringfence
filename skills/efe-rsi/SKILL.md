@@ -55,6 +55,10 @@ description: "EFE RSI 自循环与学习：模型信任曲线（Stage 0–5，�
 - **`$efe-feedback`**：负责 O10 脱敏上游回馈包与人类授权后的公开 PR；本技能把可复用通用改进脱敏后交给 `$efe-feedback`，私有内容绝不外传。
 - 唯一缺陷台账仍是 `lessons-ledger.tsv`；信任升级、公开 PR、合并/发布与人类验收仍由人类审批。
 
+## 人类可读报告（复盘与建议给人看时要显性）
+
+- O07 信任曲线、O08 RSI 建议、O09 人类优化建议等给人看的产出，用 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`（状态徽标分列、缺失明确占位、证据内嵌渲染），并用 `--check-report` 校验；禁止只给路径。约定见 `templates/REPORT-CONVENTIONS.md`。
+
 ## 必须运行脚本与人工审批
 
 - 必须运行材料门/统一入口（若配置）；O10 上游回馈运行 `python3 tools/efe_feedback.py --root <项目根> --json`（默认停在待人工；提交前先 `--dry-run` 并由人类确认授权）。

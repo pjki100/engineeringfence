@@ -57,7 +57,9 @@
 3. **缺工具处理**：preflight 发现缺必需/按栈需要工具时，由你决定安装、替代或降级回退；需要补齐时加载 `$efe-env-setup`，先说明将安装什么/包管理器/影响范围并取得你的确认后再安装，安装后重新运行 preflight 与相关 profile 复检；**未确认不得静默安装或改全局环境**；工具缺失不判业务失败，但记 `BLOCKED_TOOL`，不伪造 PASS。
 4. **合并/发布审批**：PR 合并、发布、生产写入、凭据/TLS、真实外部对接/设备与信任升级必须由人类审批；swarm 不自动合并/发布/写生产/写库，工具不自动改 main。
 
-**`efe-output/` 主要产物**：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`swarm-dispatch.md/json`（worker 调度清单；默认不自动开线程）、`swarm-workers/<lane>.md`（就绪后每个 worker 的自包含 brief；`--no-worker-briefs` 可跳过）、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`；O10 回馈在 `efe-output/feedback/`（`feedback.md`、`feedback.json`、可选 patch 与 `pending-human.md`）。通过门禁并生成 `worker-plan.md/json` 后，运行 `$efe-swarm` 生成 `swarm-dispatch.md/json` 与 `swarm-workers/<lane>.md`，按波次/批次与执行模式（Capy 原生 / 通用 harness / 人工串行）派发（见场景 E）；默认只产出调度清单与 brief，不自动创建 worker 线程、不消耗额度、不自动启动外部 CLI/agent。
+**`efe-output/` 主要产物**：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`swarm-dispatch.md/json`（worker 调度清单；默认不自动开线程）、`swarm-workers/<lane>.md`（就绪后每个 worker 的自包含 brief；`--no-worker-briefs` 可跳过）、`efe-summary.md`、`efe-results.json`、`human-report.html`（人类可读单文件报告）、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`；O10 回馈在 `efe-output/feedback/`（`feedback.md`、`feedback.json`、可选 patch 与 `pending-human.md`）。通过门禁并生成 `worker-plan.md/json` 后，运行 `$efe-swarm` 生成 `swarm-dispatch.md/json` 与 `swarm-workers/<lane>.md`，按波次/批次与执行模式（Capy 原生 / 通用 harness / 人工串行）派发（见场景 E）；默认只产出调度清单与 brief，不自动创建 worker 线程、不消耗额度、不自动启动外部 CLI/agent。
+
+**人类可读报告（给人看的必须显性、可视）**：机器 JSON（`delivery-outputs.json`、`ui-compare/manifest.json`、`flow-verification/*.json`、`QUALITY_GATE_DECISION.json`）保持不变；给人看的版本由 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`——截图 base64 内联 + 图注 + 点击放大、状态徽标分列（通过/失败/阻塞/未测/模拟/不适用/待判定）、缺失截图显示“缺失 / 未采集”占位，不生成坏链接；`python3 tools/efe_report.py --check-report <报告>` 校验没有未内嵌图片或裸路径代替图。约定见 [`templates/REPORT-CONVENTIONS.md`](templates/REPORT-CONVENTIONS.md) 与 [`docs/12-human-readable-reports.md`](docs/12-human-readable-reports.md)。
 
 ### 2.2 首次 `$efe` 之后自动接续（生命周期自动触发，无需每轮重新点名）
 
@@ -297,7 +299,7 @@ flowchart LR
 
 ```text
 .
-├── plugin.json                   # Agent Plugins 清单（name: efe，v1.7.0；extensions["ai.capy"].hooks 指向 hooks/efe-auto-trigger.js）
+├── plugin.json                   # Agent Plugins 清单（name: efe，v1.8.0；extensions["ai.capy"].hooks 指向 hooks/efe-auto-trigger.js）
 ├── THIRD_PARTY_NOTICES.md        # 外部来源、MIT 版权归属与改编边界
 ├── scaffold/README.md            # 本地原包校验与离线初始化
 ├── fence-diagram.html            # 6 页签交互图示（与 docs/assets/fence-diagram/*.png 同版本）

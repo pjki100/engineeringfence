@@ -33,6 +33,7 @@
 - 流程验证（O04）：`<flow-verification/plan.json 与 results.json 的对应方式>`；运行 `python3 profiles/flow_verify/check.py --root <项目根> --json`。
 - UI 对照（O03）：`<ui-compare/manifest.json 与同状态截图约定>`；运行 `python3 profiles/ui_compare/check.py --root <项目根> --json`。
 - 统一入口：`python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --json`（若项目配置）。
+- 人类可读报告：`python3 tools/efe_report.py --root . --out efe-output/human-report.html` 生成自包含 HTML（截图 base64 内嵌、图注、状态分列）；`python3 tools/efe_report.py --check-report efe-output/human-report.html` 校验没有裸路径/坏链接。
 - 未测 / 未取证 / 模拟 / `BLOCKED_TOOL` / 失败 / 通过分列；不替代人工验收。
 ```
 

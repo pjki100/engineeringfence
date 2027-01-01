@@ -353,6 +353,49 @@ class TestTemplatesAndDocs(unittest.TestCase):
                 self.assertIn(needle, text, "%s missing %s" % (skill, needle))
 
 
+class TestHumanReadableReportConsistency(unittest.TestCase):
+    def test_plugin_v18_description_and_keywords(self):
+        data = json.loads(read(REPO_ROOT / "plugin.json"))
+        parts = [int(x) for x in data["version"].split(".")]
+        self.assertGreaterEqual(tuple(parts), (1, 8, 0))
+        desc = data["description"]
+        for needle in (
+            "v1.8.0", "human-report.html", "efe_report.py", "data URIs",
+            "缺失 / 未采集", "--check-report", "$efe-review", "$efe-rsi", "$efe-env-setup",
+            "auto-continuation", "never auto-merges",
+        ):
+            self.assertIn(needle, desc)
+        keywords = set(data["keywords"])
+        for kw in ("human-readable-report", "embedded-screenshots", "data-uri", "self-contained-html", "report-check", "env-setup", "review-gate", "rsi"):
+            self.assertIn(kw, keywords)
+
+    def test_split_skills_require_human_readable_reports(self):
+        for skill in ("efe-review", "efe-rsi"):
+            text = read(SKILLS_DIR / skill / "SKILL.md")
+            for needle in ("efe_report.py", "human-report.html", "REPORT-CONVENTIONS.md"):
+                self.assertIn(needle, text, "%s missing %s" % (skill, needle))
+        for skill in ("efe-delivery", "efe-testing", "efe-playbooks", "efe-swarm", "efe-verify", "efe"):
+            text = read(SKILLS_DIR / skill / "SKILL.md")
+            self.assertIn("efe_report.py", text, skill)
+            self.assertIn("human-report.html", text, skill)
+        old_skill_path = "skills/" + "efe-" + "review-rsi"
+        for path in (DOCS_DIR / "12-human-readable-reports.md", TEMPLATES_DIR / "REPORT-CONVENTIONS.md"):
+            self.assertNotIn(old_skill_path, read(path), path.name)
+        doc12 = read(DOCS_DIR / "12-human-readable-reports.md")
+        for needle in ("efe_report.py", "human-report.html", "--check-report", "report-manifest.json"):
+            self.assertIn(needle, doc12, needle)
+
+    def test_templates_require_explicit_rendering(self):
+        for name in ("delivery-outputs.md", "quality-gate-report.md", "worker-handoff.md", "verify-feature.md", "verify-features-index.md", "verify-skill.md"):
+            text = read(TEMPLATES_DIR / name)
+            self.assertIn("efe_report.py", text, name)
+            self.assertIn("human-report.html", text, name)
+        conventions = read(TEMPLATES_DIR / "REPORT-CONVENTIONS.md")
+        for needle in ("data:image", "缺失", "裸路径", "脱敏", "分列"):
+            self.assertIn(needle, conventions)
+        self.assertNotIn("efe-" + "review-rsi", conventions)
+
+
 class TestPortableSwarmConsistency(unittest.TestCase):
     def test_plugin_v15_harness_neutral_swarm(self):
         data = json.loads(read(REPO_ROOT / "plugin.json"))

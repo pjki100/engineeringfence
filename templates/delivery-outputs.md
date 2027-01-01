@@ -4,6 +4,7 @@
 > O01–O10 是交付输出清单，**不是 D16，不修改 D1–D15**；S0–S8、D1–D15 与人工红线继续独立执行。
 > 机器校验：`python profiles/delivery/check.py --root <项目根> --json`；统一入口正式验收（`require_acceptance=true` 或 `--require-acceptance`）时必须同时选择并通过 `delivery`，选择 `backend` 时还必须同时选择并通过 `api_latency`；预检不声称 `acceptance_satisfied=true`。
 > 机器校验只核对索引结构、状态分列、证据路径与内部一致性，不等于真实业务验收、UI 人工审核、流程实测、可用性走查、风险评估、模型评估或公开 PR 审核通过。
+> **人类可读入口**：本文件是给人看的版本，但**截图与证据不能只给路径**。交付前运行 `python3 tools/efe_report.py --root <项目根>` 生成自包含单文件 HTML（`efe-output/human-report.html`：截图 base64 内联、图注、状态徽标分列、缺失明确占位），并运行 `--check-report` 校验；消息里用附件内联展示主要截图。约定见 [`templates/REPORT-CONVENTIONS.md`](./REPORT-CONVENTIONS.md) 与 [`docs/12-human-readable-reports.md`](../docs/12-human-readable-reports.md)。
 
 ## 1. 基本信息
 
@@ -57,15 +58,21 @@
 
 - 对比基线（确认的原型/设计或约定旧版界面）：`<baseline>`
 - 是否同状态：`<true/false>`
-- 截图证据：`<screenshots>`
-- 差异清单：`<differences>`
+- 截图证据：**必须显性渲染图片**（本 Markdown 用同目录真实存在、随附的 `![图注](相对路径)`；或由 `efe_report.py` 生成的 HTML 内嵌 base64）。**禁止只写相对/绝对路径或裸文件名**；缺失时写明确“缺失 / 未采集”占位与补采 owner：
+  - 参考图（基线）：![转化前/参考图 图注](<相对路径，如 shots/home-default-reference.png>)
+  - 实装图（新端）：![实装图 图注](<相对路径，如 shots/home-default-actual.png>)
+- 图注要素：页面/页签、状态、视口（如 `首页 / 默认页签 / 1440x900`）。
+- 差异清单：`<differences>`（含签认差异 id/区域/理由/签认人/时间）
 - 未验证项：`<unverified>`
+- 门禁结果：`python3 profiles/ui_compare/check.py --root <项目根> --json`（阈值、差异比例、签认）；`ui_compare` 通过不等于业务/布局审核通过。
 
 ### O04 流程验证测试报告
 
-| 流程 | 前提 | 关键步骤/分支 | 预期 | 实际 | 结果 | 证据 | 未验证环节 |
+| 流程 | 前提 | 关键步骤/分支 | 预期 | 实际 | 结果 | 证据（渲染后的图/文本摘要，路径仅追溯） | 未验证环节 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-|  |  |  |  |  |  |  |  |
+|  |  |  |  |  |  | 例：`![订单列表已加载](shots/orders-loaded.png)`（图注：状态/视口）+ 追溯路径 |  |
+
+> O04 每个流程的截图要在人类版本里可直接看到（HTML 由 `efe_report.py` 从 `flow-verification/` 内嵌渲染）；只给 `flow-verification/evidence/orders-open.png` 这种路径不算交付。
 
 ### O05 系统功能可用性评估报告
 
@@ -124,4 +131,5 @@
 - 交付结论：`<pass/fail/stage_only>`（有 `fail`/`blocked`/`not_run`/`simulated` 或 `review_status != approved` 时不得写验收通过）
 - 已知缺口：`<gaps>`
 - 需人工事项：`<human actions>`
+- 人类可读入口：`efe-output/human-report.html`（`python3 tools/efe_report.py --root <项目根>` 生成；截图内嵌渲染、状态分列、缺失明确占位；`--check-report` 校验）
 - 关联门控报告 / 决策：`<QUALITY_GATE_REPORT.md>` / `<QUALITY_GATE_DECISION.json>`

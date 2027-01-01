@@ -48,3 +48,10 @@ jobs:
           tmp="$(mktemp -d)"
           cp -R examples/all-profiles "$tmp/all-profiles"
           python tools/fence_profiles.py --root "$tmp/all-profiles" --require-acceptance --json
+
+      - name: human-readable report generation and validation
+        run: |
+          tmp="$(mktemp -d)"
+          cp -R examples/all-profiles "$tmp/all-profiles"
+          python tools/efe_report.py --root "$tmp/all-profiles" --out efe-output/human-report.html --json
+          python tools/efe_report.py --check-report "$tmp/all-profiles/efe-output/human-report.html" --json

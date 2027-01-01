@@ -243,4 +243,5 @@ python test_check.py
   ```
 - 统一入口契约：JSON 同时包含 `profile` / `status` / `checked`（用例数）/ `findings`（失败用例与全局问题），退出码保持 `0` pass / `1` fail / `2` error；统一入口正式验收不强制选择本 profile，但选择后必须通过，且不能替代人工 O03 审核。
 - 在目标项目里：Ego / computer use 采集同状态截图 → 写 `ui-compare/manifest.json` → 运行本模块 → 将 JSON 与中文摘要纳入 O03 证据；人工仍需核对业务流程与布局并签认允许差异。
+- 人类可读：`python3 tools/efe_report.py --root <项目根>` 会把参考图/实装图内嵌到 `efe-output/human-report.html`（图注、状态、阈值与签认差异），供人直接查看；只给 `ui-compare/...png` 路径不算交付。
 - 本模块不执行目标项目代码、不启动浏览器、不联网；不得描述成完整 O03 验收。

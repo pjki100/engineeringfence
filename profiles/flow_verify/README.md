@@ -293,6 +293,7 @@ python test_check.py
   ```
 - 统一入口契约：JSON 同时包含 `profile` / `status` / `checked`（步骤数）/ `findings`（失败步骤与全局问题），退出码保持 `0` pass / `1` fail / `2` error；统一入口正式验收不强制选择本 profile，但选择后必须通过，且不能替代人工 O04 审核。
 - 在目标项目中：执行器（Ego / Playwright / computer use / API 脚本）按 `plan.json` 执行并产出 `results.json` 与证据文件 → 运行本模块 → 将 JSON/中文摘要纳入 O04 证据；人工仍需审核流程覆盖与证据业务含义。
+- 人类可读：`python3 tools/efe_report.py --root <项目根>` 会把流程步骤与证据（截图内嵌、文本摘要）渲染进 `efe-output/human-report.html`，缺失证据显示明确占位；只给 `flow-verification/...` 路径不算交付。
 - 边界声明：**本模块校验证据与步骤门禁，不执行目标项目代码，也不替代真实流程执行或人工验收**。
 
 ## 9. 已知限制

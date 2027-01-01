@@ -47,6 +47,11 @@ python3 tools/fence_profiles.py --root . --manifest fence-profiles.json \
 - **flow_verify**：只校验计划/结果/证据与声明一致性；不执行目标项目代码/浏览器/API。真实流程由 Ego / Playwright / computer use / API 脚本执行；流程覆盖与证据业务含义仍需人工审核。
 - **performance / api_latency**：`performance` 只读预算与结果，不发流量；`api_latency` 按「适用生效性能方案 > 人类逐接口授权 > 单次端到端 ≤3000ms 兜底」，单次超限不可被均值/P95/重跑抵消，超时/HTTP 非 2xx/业务失败/漏测/待核实/例外分列；逐接口中文报告；真实压测/接口测试由项目工具与人工完成。
 
+## 人类可读报告（截图必须显性渲染）
+
+- 三类测试（O02/O03/O04）的交付报告给人看时必须显性、可视：运行 `python3 tools/efe_report.py --root <项目根>` 生成 `efe-output/human-report.html`（UI 对比参考图/实装图并排内嵌、流程步骤证据内嵌、状态徽标分列、缺失明确占位）；`python3 tools/efe_report.py --check-report <报告>` 校验不存在未内嵌图片/裸路径。只给 `ui-compare/...`、`flow-verification/...` 路径不算交付。
+- 约定见 `templates/REPORT-CONVENTIONS.md`、`docs/12-human-readable-reports.md`。
+
 ## 必须运行脚本与人工审批
 
 - 必须运行：已集成模块的 `check.py` 与统一入口（正式验收显式 `--require-acceptance`）；`tools/efe_run.py` 可自动运行这些检查并汇总到 `efe-output/`。退出码 `0` 只表示所跑检查通过，**不代表业务验收、合并批准或生产放行**。

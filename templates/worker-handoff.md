@@ -15,6 +15,7 @@
 | 交接时间 | `<ISO8601 +08:00>` |
 | 评审阶段 | `<handoff/acceptance>` |
 | 门控结论 | `<pass=true/false，BLOCKER=<n>，MAJOR=<n>，BLOCKED=<n>>` |
+| 人类可读报告 | `<efe-output/human-report.html 或附件；截图内嵌渲染，禁止只给路径>` |
 
 ## 2. 改动文件
 
@@ -34,6 +35,8 @@
 | UI / 布局 / 截图 |  |  |  |
 | 模拟 / 需人工 |  |  |  |
 | 门控报告 / JSON |  |  |  |
+
+> 交接给人类时：截图/证据必须在人类可读版本（`efe-output/human-report.html`，由 `python3 tools/efe_report.py --root <项目根>` 生成）或随附图片中显性渲染（同目录真实 `![图注](相对路径)` 或 base64 内嵌）；本表的路径列只作可追溯。禁止把相对路径/截图路径当成展示，缺失截图写“缺失 / 未采集”占位与 owner。
 
 ## 4. 未完成项
 
