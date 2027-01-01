@@ -31,14 +31,14 @@ description: "EFE 场景 playbooks：把 pstack/noodle 的任务型工作流映�
 | **investigation** | 只读解释/建议 | 只读追踪（`$efe-how`）→ 输出解释或带权衡表的建议 → 不写代码 | 解释/建议 + 证据引用；无 PR | 单代理或 2–4 只读 explorer | 只读；若转实现，先回 S0–S8 与 feature/bug-fix |
 | **refactor** | 改结构不改行为 | 先钉行为契约（characterization test / snapshot / 等价性 harness）→ 目标形状 → 先删后加 → 小步保绿 → API reshape 同波迁移调用方并删旧 API → 等价性证明 → reader load 降低 | 等价性证据 + 测试绿；`$efe-how`（形状/边界）；D1–D15 | 重构 owner + 独立验证 | 发现新行为/真 bug 拆出去先交结构变更；无 reader load 降低则回退；不自动合并 |
 | **perf** | 修性能问题 | 先测基线（可复现 harness，采样足够，记录方法）→ trace 定位 → 按性能口诀从便宜到贵 → 一改一测保留/回退 → 回归门禁 → PR 引用测量 | `$efe-api-performance`；`profiles/performance/check.py`、`profiles/api_latency/check.py`；`docs/performance-testing.md` | perf owner + 独立复测 | 不靠读源码代替测量；`inconclusive` 不是 pass；放宽阈值需人类审批 |
-| **visual parity** | 视觉/交互对齐迁移 | 迁移前建立基线 harness（同状态截图）→ 基线是规格不得改 → 共享原语先迁 → 一次一个组件 → 图像差异/布局实测 → 非零差异即 fail → 人工审核 | `profiles/ui_compare/check.py`（O03）；`$efe-verify`；`$efe-review-rsi` 视觉复审；UI quality checklist | 组件 owner；独立视觉复审（不同模型/底座） | 无基线不声称 parity；不改基线/不改 harness 让差异通过；人工签认 |
+| **visual parity** | 视觉/交互对齐迁移 | 迁移前建立基线 harness（同状态截图）→ 基线是规格不得改 → 共享原语先迁 → 一次一个组件 → 图像差异/布局实测 → 非零差异即 fail → 人工审核 | `profiles/ui_compare/check.py`（O03）；`$efe-verify`；`$efe-review` 视觉复审；UI quality checklist | 组件 owner；独立视觉复审（不同模型/底座） | 无基线不声称 parity；不改基线/不改 harness 让差异通过；人工签认 |
 | **multi-phase-plan** | 多文件/跨切面计划 | 1–2 文件明显方案跳过；开放问题先原型；写计划文件（变更、PR id/顺序、依赖图、每 PR 文件/单一变更/可见结果/验证 unit+live+perf）→ 仅计划不实现 | 计划文件；后续走 `efe_solution_review.py` / `efe_plan.py` / `$efe-swarm` | 计划 owner（lead） | 执行需人类明确 go；不在计划阶段实现 |
 | **opening-a-PR** | 准备提交 PR | 独立 worktree off trunk；整理小 landable commits；清理 diff；标题 `type(scope): subject`；正文 ≤40 行：Why / What changed / Scope / Tradeoffs / Blast Radius / Verification；ready for review | `pr_create`（可覆盖时）或已登录 `gh`（不可达时按用户授权）；CI 检查 | 实现 owner；独立验证/审核 | 不自动合并；不把外部仓库内容/私有数据带入 PR；不绕过人工审批 |
 | **shipping / babysit** | 跟进 PR 到可合并 | 声明模式（check / threads-only / drive 到 merge-ready）；顺序：冲突 → review threads → CI；只修 diff 自身失败；flake 一次新构建；不擅自 rebase/force-push 他人分支 | `pr.getChecks` / `pr.getComments` / `pr.getFindings` 或 `gh`；CI 日志 | PR owner + 独立审核 | 冲突/过期 base 报告并停；审查发现逐条按证据处置；**合并必须人类批准**；不启用 auto-merge |
 | **overnight / autonomous** | 长程/无人值守推进 | 先定可检查 exit predicate；选 wake 机制（平台能力为准）；每轮最小改动 + 验证 + 记录 decision-log；可逆工作直接做；不可逆/发布/合并/凭据/范围变更停；不放松 predicate；同错误两次无新信息停 BLOCKED | decision-log；本地/CI 检查；D1–D15；`$efe` 默认流水线 | 自主 owner；必要时只读/独立验证 | **只推进到 verified + CI 绿 + 待人工**；不自动合并、不发布、不写生产、不夜间自动部署；dead end 如实上报 |
 | **session pickup / pause safely** | 接续/暂停长程工作 | pickup：读 prior trail/decision-log → 重建分支/worktree/已完成/待办 → diff done vs pending → 验证继承声明 → 路由到对应 playbook；pause：停在安全边界、不新建 PR/push（除非已有）、wip commit、写 resume note | prior trail、`git log/diff`、decision-log | 接续者/暂停者 | 不重做已完成工作；继承结论仍需真实产物验证；不把暂停当最终报告 |
 | **authoring-a-skill** | 新建/修改 skill | frontmatter `name`/`description` 规范；可执行步骤 + 输入输出 + 反例/验收；相对链接与引用文件真实存在；删掉不改变决策的文字；结构优先；eval 与回归 | `templates/skill-eval-rubric.md`；`tests/`；README/plugin.json/docs 同步 | skill owner + 独立 eval | 不复制第三方受限文本；不照搬平台专属工具假设；改动需验证链接/测试/版本 |
-| **no-comments（注释审计）** | 清理注释/约束 | 扫描死代码、过时/解释性注释、被注释代码、为绕过辩护的注释、`do not remove/change` 约束；能由架构/类型/测试/CI 强制的先固化再删；不能强制的保留并写原因/到期/批准人 | 检查/测试/类型；`$efe-review-rsi`；`lessons-ledger.tsv` | 实现 owner + 独立审核 | 不删除安全/正确性抑制注释而无等价保障；不改出范围；不把约束悄悄丢掉 |
+| **no-comments（注释审计）** | 清理注释/约束 | 扫描死代码、过时/解释性注释、被注释代码、为绕过辩护的注释、`do not remove/change` 约束；能由架构/类型/测试/CI 强制的先固化再删；不能强制的保留并写原因/到期/批准人 | 检查/测试/类型；`$efe-review`；`$efe-rsi`；`lessons-ledger.tsv` | 实现 owner + 独立审核 | 不删除安全/正确性抑制注释而无等价保障；不改出范围；不把约束悄悄丢掉 |
 
 ## 无匹配 playbook：figure-it-out
 
@@ -56,7 +56,7 @@ description: "EFE 场景 playbooks：把 pstack/noodle 的任务型工作流映�
 - `$efe-how`：解释/批判/blast radius，供 investigation、feature、refactor、bug-fix 前置。
 - `$efe-verify`：项目本地验证 skill + feature map，供 feature/bug-fix/visual parity/overnight 的真实面验证与 O03/O04 证据。
 - `$efe-adversarial`：属性测试/随机探索/独立对抗审查，供 bug-fix/refactor/feature 的可选强化。
-- `$efe-testing` / `$efe-delivery` / `$efe-review-rsi` / `$efe-swarm` / `$efe-pc-parallel` / `$efe-miniapp-parallel` / `$efe-api-performance` / `$efe-feedback`：门禁、证据、并行、回馈。`$efe-swarm` 在非 Capy 环境使用 `swarm-workers/<lane>.md` 自包含 brief，由通用 agent harness 或人工串行执行并按 `report_path` 回收，不依赖 Capy 工具、不伪造 worker。
+- `$efe-testing` / `$efe-delivery` / `$efe-review` / `$efe-rsi` / `$efe-env-setup` / `$efe-swarm` / `$efe-pc-parallel` / `$efe-miniapp-parallel` / `$efe-api-performance` / `$efe-feedback`：门禁、证据、并行、回馈。preflight 缺必需/按栈工具时用 `$efe-env-setup` 先向用户说明并取得确认后安装复检，不静默安装。`$efe-swarm` 在非 Capy 环境使用 `swarm-workers/<lane>.md` 自包含 brief，由通用 agent harness 或人工串行执行并按 `report_path` 回收，不依赖 Capy 工具、不伪造 worker。
 - 详细步骤、输入输出与每类 playbook 的验收/反例见 [`references/playbooks.md`](references/playbooks.md)；原则依据见 [`docs/10-engineering-principles.md`](../../docs/10-engineering-principles.md)。
 
 ## 正例 / 反例与验收

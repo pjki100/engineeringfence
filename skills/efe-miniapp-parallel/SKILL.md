@@ -38,7 +38,7 @@ python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --requir
 
 ## UI / 交互质量（小程序与视觉复审配合）
 
-按 [`skills/efe-review-rsi/references/ui-quality-checklist.md`](../efe-review-rsi/references/ui-quality-checklist.md) 检查并保留证据（不替代真机/开发者工具验收、像素门禁与人工审核）：
+按 [`skills/efe-review/references/ui-quality-checklist.md`](../efe-review/references/ui-quality-checklist.md) 检查并保留证据（不替代真机/开发者工具验收、像素门禁与人工审核）：
 
 - 触摸命中区 ≥40×40px、间距不误触；安全区/胶囊按钮避让正确；不同机型宽度下无溢出/遮挡/操作不可达；
 - 空态/加载态/错误态/禁用态齐全；加载不跳布局；错误可恢复；文案与术语一致；无占位/调试残留；
@@ -64,4 +64,4 @@ npm run poc:all
 ## 必须运行脚本与人工审批
 
 - 必须运行 `profiles/miniapp/check.py`（或统一入口）与需要时的 PoC 脚本；构建、真机与发布验收由项目负责人/人类确认。
-- 本 skill 是流程指引，不能自动强制门禁；门禁由脚本退出码、CI 与人工审批执行。相关技能：`$efe-verify`、`$efe-playbooks`、`$efe-review-rsi`、`$efe-testing`、`$efe-delivery`。
+- 本 skill 是流程指引，不能自动强制门禁；门禁由脚本退出码、CI 与人工审批执行。相关技能：`$efe-verify`、`$efe-playbooks`、`$efe-review`、`$efe-testing`、`$efe-delivery`。

@@ -82,7 +82,7 @@
 2. **反捷径条款**：不改 harness、不动基线、不为让 diff 通过而重构组件；基线看起来错了就停下问，不编辑它。
 3. **共享原语先迁**：作为阻塞阶段先迁共享 primitives，再迁组件；一次一个组件，并行时一组件一 owner（独立 worktree/端口/浏览器会话，见 `$efe-pc-parallel` / `$efe-miniapp-parallel`）。
 4. **逐组件验证**：在匹配表面用图像差异/实测布局验证（`profiles/ui_compare/check.py` 做真实 PNG 差异/显式阈值/签认区域；布局坐标/尺寸/列序/面板数据人工核对）；非零差异即 fail；调查像素差异直到为零或有签认。
-5. **UI 质量复核**：按 `skills/efe-review-rsi/references/ui-quality-checklist.md` 检查圆角/对齐/阴影/数字对齐/交互态/命中区/动效/reduced-motion/空态/错误态等；不把“元素存在”当一致。
+5. **UI 质量复核**：按 `skills/efe-review/references/ui-quality-checklist.md` 检查圆角/对齐/阴影/数字对齐/交互态/命中区/动效/reduced-motion/空态/错误态等；不把“元素存在”当一致。
 6. **收尾**：O03 报告 + 独立视觉复审（不同模型/底座）+ 人工签认；每个组件/安全批次走 PR playbook；记录差异与未验证项。
 
 ## 7. Multi-phase / multi-PR plan（多阶段计划）

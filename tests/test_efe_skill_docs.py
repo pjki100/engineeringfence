@@ -36,12 +36,16 @@ class TestPluginManifest(unittest.TestCase):
         data = json.loads(read(REPO_ROOT / "plugin.json"))
         self.assertEqual(data["name"], "efe")
         parts = [int(x) for x in data["version"].split(".")]
-        self.assertGreaterEqual(tuple(parts), (1, 4, 0))
+        self.assertGreaterEqual(tuple(parts), (1, 7, 0))
         desc = data["description"]
         for needle in (
             "$efe-verify", "$efe-how", "$efe-adversarial", "$efe-playbooks",
             "reflect", "THIRD_PARTY_NOTICES.md", "verification-skill-example",
             "never auto-merges", "feature map", "Bombadil", "learning loop",
+            "v1.7.0", "$efe-review", "$efe-rsi", "$efe-env-setup",
+            "no auto privilege escalation", "explicit user confirmation",
+            "never silently installs or changes global environments",
+            "17 efe* skills", "without fabricating PASS",
         ):
             self.assertIn(needle, desc)
         keywords = set(data["keywords"])
@@ -49,6 +53,8 @@ class TestPluginManifest(unittest.TestCase):
             "verification-skill", "feature-map", "code-understanding",
             "architecture-critique", "blast-radius", "adversarial-testing",
             "property-based-testing", "playbooks", "learning-loop", "ui-quality",
+            "review-gate", "rsi", "env-setup", "environment-setup", "tool-install",
+            "human-confirmation", "trust-curve",
         ):
             self.assertIn(kw, keywords)
         self.assertEqual(data["license"], "MIT")
@@ -62,12 +68,12 @@ class TestSkillFrontmatter(unittest.TestCase):
         names = [d.name for d in dirs]
         for required in (
             "efe", "efe-verify", "efe-how", "efe-adversarial", "efe-playbooks",
-            "efe-testing", "efe-delivery", "efe-review-rsi", "efe-swarm",
-            "efe-tools", "efe-profiles", "efe-feedback", "efe-api-performance",
-            "efe-pc-parallel", "efe-miniapp-parallel",
+            "efe-testing", "efe-delivery", "efe-review", "efe-rsi", "efe-env-setup",
+            "efe-swarm", "efe-tools", "efe-profiles", "efe-feedback",
+            "efe-api-performance", "efe-pc-parallel", "efe-miniapp-parallel",
         ):
             self.assertIn(required, names)
-        self.assertEqual(len(dirs), 15)
+        self.assertEqual(len(dirs), 17)
         for d in dirs:
             skill = d / "SKILL.md"
             self.assertTrue(skill.is_file(), skill)
@@ -147,24 +153,101 @@ class TestNewSkillContracts(unittest.TestCase):
         for needle in ("Feature", "Bug fix", "Investigation", "Refactoring", "Perf issue", "Visual parity", "Overnight", "No-comments"):
             self.assertIn(needle, detail)
 
-    def test_review_rsi_learning_loop_and_ui(self):
-        text = read(SKILLS_DIR / "efe-review-rsi" / "SKILL.md")
+    def test_review_skill_contract_and_separation(self):
+        text = read(SKILLS_DIR / "efe-review" / "SKILL.md")
         for needle in (
-            "reflect", "ruminate", "meditate", "correct", "lessons-ledger.tsv",
-            "①", "②", "references/learning-loop.md", "references/ui-quality-checklist.md",
-            "高信号", "规则表", "no-comments", "不另起",
+            "8 条清单", "独立视觉复审", "UI 对照", "布局实测", "流程验证审核",
+            "功能可用性评估", "风险评估", "缺陷单", "裁决", "UI / 交互质量检查",
+            "references/ui-quality-checklist.md", "no-comments", "注释与约束审计",
+            "独立审核者", "不替代", "不承担 RSI", "$efe-rsi", "$efe-feedback",
+            "$efe-delivery", "fence_gate.py", "fence_profiles.py", "人工审批",
         ):
-            self.assertIn(needle, text)
-        loop = read(SKILLS_DIR / "efe-review-rsi" / "references" / "learning-loop.md")
-        for needle in ("reflect", "ruminate", "meditate", "correct", "高信号", "lessons-ledger.tsv", "不另起一套", "规则表"):
-            self.assertIn(needle, loop)
-        ui = read(SKILLS_DIR / "efe-review-rsi" / "references" / "ui-quality-checklist.md")
+            self.assertIn(needle, text, needle)
+        for forbidden in (
+            "reflect", "ruminate", "meditate", "correct（", "lessons-ledger.tsv",
+            "信任曲线", "Stage 0–5", "references/learning-loop.md",
+        ):
+            self.assertNotIn(forbidden, text, forbidden)
+        ui = read(SKILLS_DIR / "efe-review" / "references" / "ui-quality-checklist.md")
         for needle in (
             "同心圆角", "tabular-nums", "40×40", "prefers-reduced-motion",
             "transition: all", "will-change", "text-wrap: balance", "空态", "错误态",
             "小程序", "不替代",
         ):
             self.assertIn(needle, ui)
+
+    def test_rsi_skill_contract_and_separation(self):
+        text = read(SKILLS_DIR / "efe-rsi" / "SKILL.md")
+        for needle in (
+            "reflect", "ruminate", "meditate", "correct", "lessons-ledger.tsv",
+            "唯一缺陷台账", "①", "②", "references/learning-loop.md", "高信号",
+            "规则表", "工程原则", "不另起", "信任曲线", "Stage 0–5", "不自动升权",
+            "auto_privilege_change=false", "O08", "O09", "人类优化建议",
+            "$efe-feedback", "$efe-delivery", "$efe-review", "分工", "不承担",
+            "人工审批", "不伪造", "不自动合并",
+        ):
+            self.assertIn(needle, text, needle)
+        for forbidden in (
+            "8 条清单", "视觉复审", "ui-quality-checklist.md", "no-comments",
+            "注释与约束审计", "UI 质量清单",
+        ):
+            self.assertNotIn(forbidden, text, forbidden)
+        loop = read(SKILLS_DIR / "efe-rsi" / "references" / "learning-loop.md")
+        for needle in ("reflect", "ruminate", "meditate", "correct", "高信号", "lessons-ledger.tsv", "不另起一套", "规则表"):
+            self.assertIn(needle, loop)
+
+    def test_env_setup_skill_contract(self):
+        text = read(SKILLS_DIR / "efe-env-setup" / "SKILL.md")
+        for needle in (
+            "efe-output/preflight.md", "preflight.json", "缺失", "不可用", "待人工确认",
+            "必要性", "影响", "推荐安装", "将安装什么", "包管理器", "版本管理器",
+            "影响范围", "用户确认", "帮我装好", "不得静默安装", "全局环境",
+            "Windows", "macOS", "Linux", "Node", "nvm", "corepack", "pnpm", "yarn",
+            "Python", "uv", "pip", "Java", "Maven", "Docker", "浏览器",
+            "官方", "受信任", "用户级", "项目级", "sudo", "admin", "curl", "未知脚本",
+            "不打印凭据", "不执行目标项目未知脚本", "安装后", "重新运行",
+            "tools/efe_preflight.py", "相关 profile", "记录证据", "BLOCKED_TOOL",
+            "降级", "离线", "不伪造 PASS", "可选工具",
+        ):
+            self.assertIn(needle, text, needle)
+        self.assertIn("确认", text)
+        self.assertIn("复检", text)
+        self.assertIn("失败", text)
+        self.assertIn("拒绝", text)
+        self.assertIn("受限", text)
+
+    def test_review_rsi_env_descriptions_and_triggers(self):
+        for skill, triggers in {
+            "efe-review": ("审核", "复审", "视觉", "验收", "8 条清单"),
+            "efe-rsi": ("RSI", "复盘", "学习循环", "纠正固化", "信任曲线", "lessons-ledger"),
+            "efe-env-setup": ("环境补齐", "缺失工具", "装好", "preflight", "安装", "确认"),
+        }.items():
+            text = read(SKILLS_DIR / skill / "SKILL.md")
+            m_desc = re.search(r"^description:\s*(.+)$", text[4:text.find("\n---\n", 4)], re.M)
+            self.assertIsNotNone(m_desc, skill)
+            desc = json.loads(m_desc.group(1).strip())
+            self.assertLessEqual(len(desc), 1024, skill)
+            self.assertIn("已激活 EFE", desc, skill)
+            self.assertIn("无需再次 $efe", desc, skill)
+            for trigger in triggers:
+                self.assertIn(trigger, desc, "%s missing trigger %s" % (skill, trigger))
+
+    def test_no_old_combined_skill_residue(self):
+        old = "efe-" + "review-rsi"
+        self.assertFalse((SKILLS_DIR / old).exists(), old)
+        offenders = []
+        suffixes = {".md", ".py", ".js", ".json", ".yml", ".yaml", ".tsv", ".txt"}
+        for path in REPO_ROOT.rglob("*"):
+            if not path.is_file() or path.suffix not in suffixes:
+                continue
+            if any(part in (".git", "__pycache__", "node_modules") for part in path.parts):
+                continue
+            try:
+                if old in path.read_text(encoding="utf-8"):
+                    offenders.append(str(path.relative_to(REPO_ROOT)))
+            except (UnicodeDecodeError, OSError):
+                continue
+        self.assertEqual(offenders, [], "old combined skill name still referenced")
 
 
 class TestTemplatesAndDocs(unittest.TestCase):
@@ -229,22 +312,40 @@ class TestTemplatesAndDocs(unittest.TestCase):
         for needle in ("reflect", "ruminate", "meditate", "correct", "规则表", "不另起"):
             self.assertIn(needle, self_loop)
         readme = read(REPO_ROOT / "README.md")
-        for needle in ("$efe-verify", "$efe-how", "$efe-adversarial", "$efe-playbooks", "THIRD_PARTY_NOTICES.md"):
-            self.assertIn(needle, readme)
+        for needle in (
+            "$efe-verify", "$efe-how", "$efe-adversarial", "$efe-playbooks",
+            "$efe-review", "$efe-rsi", "$efe-env-setup", "THIRD_PARTY_NOTICES.md",
+            "17 个", "v1.7.0",
+        ):
+            self.assertIn(needle, readme, needle)
         for doc_name in ("01-constraint-layers.md", "02-trust-curve.md", "03-three-gates.md", "05-agent-invocation.md", "07-how-to-use.md", "08-profile-entry.md", "09-delivery-outputs.md"):
             self.assertIn("10-engineering-principles.md", read(DOCS_DIR / doc_name), doc_name)
+        for doc_name in ("05-agent-invocation.md", "07-how-to-use.md", "08-profile-entry.md", "09-delivery-outputs.md", "11-auto-trigger-matrix.md"):
+            text = read(DOCS_DIR / doc_name)
+            for needle in ("$efe-review", "$efe-rsi", "$efe-env-setup"):
+                self.assertIn(needle, text, "%s missing %s" % (doc_name, needle))
+        old_skill_path = "skills/" + "efe-" + "review-rsi"
+        for doc_name in ("03-three-gates.md", "07-how-to-use.md", "01-constraint-layers.md", "02-trust-curve.md", "04-self-loop.md", "06-reference-tools.md", "10-engineering-principles.md"):
+            text = read(DOCS_DIR / doc_name)
+            self.assertNotIn(old_skill_path, text, doc_name)
+        d11 = read(DOCS_DIR / "11-auto-trigger-matrix.md")
+        for needle in ("17 个", "v1.7.0", "$efe-env-setup", "$efe-review", "$efe-rsi", "不静默安装", "BLOCKED_TOOL"):
+            self.assertIn(needle, d11, needle)
+        notices = read(REPO_ROOT / "THIRD_PARTY_NOTICES.md")
+        for needle in ("skills/efe-rsi/references/learning-loop.md", "skills/efe-review/references/ui-quality-checklist.md"):
+            self.assertIn(needle, notices, needle)
 
     def test_other_skills_reference_new_capabilities(self):
         checks = {
-            "efe": ("$efe-verify", "$efe-how", "$efe-adversarial", "$efe-playbooks"),
-            "efe-testing": ("$efe-verify", "$efe-adversarial"),
-            "efe-delivery": ("$efe-verify", "$efe-playbooks"),
-            "efe-swarm": ("$efe-playbooks", "$efe-how", "$efe-verify", "$efe-adversarial"),
-            "efe-pc-parallel": ("ui-quality-checklist.md", "$efe-verify", "$efe-playbooks"),
-            "efe-miniapp-parallel": ("ui-quality-checklist.md", "$efe-verify", "$efe-playbooks"),
-            "efe-tools": ("Bombadil", "Hegel", "subagent.create"),
-            "efe-profiles": ("$efe-verify", "$efe-playbooks"),
-            "efe-feedback": ("学习循环",),
+            "efe": ("$efe-verify", "$efe-how", "$efe-adversarial", "$efe-playbooks", "$efe-review", "$efe-rsi", "$efe-env-setup"),
+            "efe-testing": ("$efe-verify", "$efe-adversarial", "$efe-review"),
+            "efe-delivery": ("$efe-verify", "$efe-playbooks", "$efe-rsi", "$efe-review", "$efe-feedback"),
+            "efe-swarm": ("$efe-playbooks", "$efe-how", "$efe-verify", "$efe-adversarial", "$efe-review", "$efe-rsi"),
+            "efe-pc-parallel": ("ui-quality-checklist.md", "$efe-verify", "$efe-playbooks", "$efe-review"),
+            "efe-miniapp-parallel": ("ui-quality-checklist.md", "$efe-verify", "$efe-playbooks", "$efe-review"),
+            "efe-tools": ("Bombadil", "Hegel", "subagent.create", "$efe-env-setup"),
+            "efe-profiles": ("$efe-verify", "$efe-playbooks", "$efe-env-setup"),
+            "efe-feedback": ("学习循环", "$efe-rsi", "$efe-review"),
         }
         for skill, needles in checks.items():
             text = read(SKILLS_DIR / skill / "SKILL.md")

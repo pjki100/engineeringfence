@@ -1,6 +1,6 @@
 ---
 name: efe-profiles
-description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/RuoYi、严格 MVC、单表使用脚手架 MyBatis-Plus 封装、手写/自定义 SQL 在 Mapper XML、新业务表八字段、建表迁移）、PC 前端（Vue 3 + TypeScript）、小程序（uni-app→mp-weixin）、性能预算与结果、API-3S 接口延迟、O01–O10 交付输出、UI 对比（ui_compare）与流程验证（flow_verify）；区分预检与 --require-acceptance 正式验收。用户要跑工程围栏检查、配置 fence-profiles.json、查看某个 profile 规则或排查退出码 0/1/2/3 时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“跑规范检查/静态检查/fence-profiles/前端/后端/小程序/性能 profile”时使用。"
+description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/RuoYi、严格 MVC、单表使用脚手架 MyBatis-Plus 封装、手写/自定义 SQL 在 Mapper XML、新业务表八字段、建表迁移）、PC 前端（Vue 3 + TypeScript）、小程序（uni-app→mp-weixin）、性能预算与结果、API-3S 接口延迟、O01–O10 交付输出、UI 对比（ui_compare）与流程验证（flow_verify）；区分预检与 --require-acceptance 正式验收。用户要跑工程围栏检查、配置 fence-profiles.json、查看某个 profile 规则、排查退出码 0/1/2/3 或补齐前置工具时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“跑规范检查/静态检查/fence-profiles/前端/后端/小程序/性能 profile/缺工具/环境补齐”时使用。"
 ---
 
 # EFE · 八项 profiles 检查
@@ -14,6 +14,7 @@ description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/
 - 项目接入或运行 `tools/fence_profiles.py`；配置 `fence-profiles.json` / `profile_roots`。
 - 需要知道某类工程该跑哪个 profile、退出码含义、预检与正式验收的差别。
 - 不适用：真实接口测试、真机/浏览器实测、性能压测——profile 只做静态/证据核对或预算/结果判定，findings 是待核查线索。
+- **前置工具缺失**：先运行 `tools/efe_preflight.py`；缺失必需/按栈需要工具时加载 `$efe-env-setup`，先向用户说明将安装什么/包管理器/影响范围并取得确认后再安装，安装后重跑 preflight 与相关 profile 复检并记录证据；**不得静默安装或改全局环境**，失败/拒绝/受限保留 `BLOCKED_TOOL`/降级说明并继续可执行的离线检查。
 
 ## 八个 profile（固定白名单）
 
@@ -68,4 +69,4 @@ python3 tools/fence_profiles.py --root /tmp/all-profiles --require-acceptance --
 
 - 必须运行 `tools/fence_profiles.py`（以及需要时 `tools/fence_gate.py` / `tools/efe_run.py`）；CI 见 `.github/workflows/fence-ci.yml` 与 `docs/08-profile-entry.md`。
 - 规则调整、豁免、baseline 冻结与验收放行须人工确认；不能靠省略 manifest 字段或删除 profile 降级。
-- 细则：`docs/08-profile-entry.md`、`profiles/README.md`、各 profile `README.md`、`docs/10-engineering-principles.md`。
+- 细则：`docs/08-profile-entry.md`、`profiles/README.md`、各 profile `README.md`、`docs/10-engineering-principles.md`、`skills/efe-env-setup/SKILL.md`。

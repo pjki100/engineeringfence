@@ -35,7 +35,7 @@
 
 > 只写进 skill 或风格指南不算固化完成；重复两次仍无硬约束动作，应升级处理。
 
-**规则表与 `correct`**：在 `AGENTS.md` / `CREW.md` 或项目规则文档维护“规则 → 由什么强制 → 落点”表（示例见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md) §1）。每次纠正按 `correct` 在能生效的最高层修：架构消除 → 类型/静态检查/CI（错误信息直接给出正确用法）→ 行为测试 → 文档/规则最后；证明新检查在真实历史错误上变红；规则已在却无强制 = 重复缺陷，当次修到最高层；错误已不可能发生就删规则。学习循环（reflect / ruminate / meditate / correct）见 [`docs/04-self-loop.md`](./04-self-loop.md) §1.1 与 [`skills/efe-review-rsi/references/learning-loop.md`](../skills/efe-review-rsi/references/learning-loop.md)。
+**规则表与 `correct`**：在 `AGENTS.md` / `CREW.md` 或项目规则文档维护“规则 → 由什么强制 → 落点”表（示例见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md) §1）。每次纠正按 `correct` 在能生效的最高层修：架构消除 → 类型/静态检查/CI（错误信息直接给出正确用法）→ 行为测试 → 文档/规则最后；证明新检查在真实历史错误上变红；规则已在却无强制 = 重复缺陷，当次修到最高层；错误已不可能发生就删规则。学习循环（reflect / ruminate / meditate / correct）见 [`docs/04-self-loop.md`](./04-self-loop.md) §1.1 与 [`skills/efe-rsi/references/learning-loop.md`](../skills/efe-rsi/references/learning-loop.md)（由 `$efe-rsi` 执行）。
 
 ## 4. 硬约束清单示例（HC-01～HC-14）
 
@@ -91,4 +91,4 @@
 | [how](https://github.com/poteto/how)（MIT，Lauren Tan） | 代码解释与多视角架构批判 rubric | 改写为 `$efe-how`；只读输入，不替代审核与验收 |
 | [bombadil](https://github.com/antithesishq/bombadil)（MIT，Antithesis）与 hegel / hegel-review | 属性测试、随机/组合探索、失败 trace 复现/收缩、PBT 审查清单 | 改写为 `$efe-adversarial` 可选能力；不随附二进制/不设强制依赖；工具缺失记 `BLOCKED_TOOL`/未运行 |
 | [verification-skill-example](https://github.com/poteto/verification-skill-example)（无 LICENSE） | 项目本地验证 skill + 行为级 feature map（四问、sweep 顺序、proof bar）的结构与做法 | **只学结构与做法，未复制原文/示例内容**；改写为 `$efe-verify` 与 `templates/verify-*.md`，对接 `flow_verify`/`ui_compare`/O03–O05 |
-| [noodle](https://github.com/poteto/noodle)（MIT，Lauren Tan） | 多 agent 编排/角色分工/失败时间盒、plan/execute/quality/refine/review/adversarial-review/testing/debugging、UI/交互打磨清单 | 改写进 `$efe-swarm`、`$efe-playbooks`、`$efe-review-rsi/references/ui-quality-checklist.md`；不引入 Noodle 运行时、自动合并或夜间自动发布 |
+| [noodle](https://github.com/poteto/noodle)（MIT，Lauren Tan） | 多 agent 编排/角色分工/失败时间盒、plan/execute/quality/refine/review/adversarial-review/testing/debugging、UI/交互打磨清单 | 改写进 `$efe-swarm`、`$efe-playbooks`、`$efe-review/references/ui-quality-checklist.md`；不引入 Noodle 运行时、自动合并或夜间自动发布 |

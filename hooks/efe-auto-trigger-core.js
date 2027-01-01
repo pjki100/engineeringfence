@@ -42,19 +42,21 @@ export const STAGE_DEFS = {
   "preflight_pending": {
     "order": 1,
     "label": "阶段 1/12：工具前置检查（preflight）待运行",
-    "next_action": "运行 tools/efe_preflight.py --root . --out efe-output --json 生成 preflight.md/json；缺失工具记 BLOCKED_TOOL/降级，不是业务失败，继续可执行的离线步骤。",
+    "next_action": "运行 tools/efe_preflight.py --root . --out efe-output --json 生成 preflight.md/json；缺失工具记 BLOCKED_TOOL/降级，不是业务失败，继续可执行的离线步骤；如缺必需/按栈工具，加载 $efe-env-setup 先向用户说明并取得确认后安装复检，不静默安装。",
     "skills": [
       "$efe",
-      "$efe-tools"
+      "$efe-tools",
+      "$efe-env-setup"
     ],
     "human_gate": false
   },
   "preflight_blocked": {
     "order": 2,
     "label": "阶段 1/12：工具前置检查缺失必需工具（BLOCKED_TOOL / 降级）",
-    "next_action": "缺失必需/按栈需要工具见 efe-output/preflight.md；由人类决定安装、替代或降级回退，继续可执行的离线步骤；不判 PASS/FAIL、不伪造通过。",
+    "next_action": "缺失必需/按栈需要工具见 efe-output/preflight.md；加载 $efe-env-setup 向用户说明缺失项/安装方式/影响范围并取得确认后安装并重新运行 preflight 复检，不静默安装或改全局环境；也可由人类决定替代或降级回退，继续可执行的离线步骤；不判 PASS/FAIL、不伪造通过。",
     "skills": [
       "$efe",
+      "$efe-env-setup",
       "$efe-profiles"
     ],
     "human_gate": false
@@ -203,34 +205,36 @@ export const STAGE_DEFS = {
   "verification_evidence_pending": {
     "order": 17,
     "label": "阶段 6/12：测试证据待补齐（UI/流程/API/性能）",
-    "next_action": "按缺失项补齐真实证据：UI 同状态截图→ui-compare/manifest.json（$efe-testing/$efe-verify，视觉复审 $efe-review-rsi）；流程→flow-verification/plan.json+results.json（O04）；API-3S→api-inventory.csv+api-samples.csv（$efe-api-performance，方案优先/3s 兜底）；性能→performance/plan.json+result.json（$efe-testing，不靠均值/P95 掩盖）；缺测/模拟/BLOCKED_TOOL 不得判 PASS。",
+    "next_action": "按缺失项补齐真实证据：UI 同状态截图→ui-compare/manifest.json（$efe-testing/$efe-verify，视觉复审 $efe-review）；流程→flow-verification/plan.json+results.json（O04）；API-3S→api-inventory.csv+api-samples.csv（$efe-api-performance，方案优先/3s 兜底）；性能→performance/plan.json+result.json（$efe-testing，不靠均值/P95 掩盖）；缺测/模拟/BLOCKED_TOOL 不得判 PASS。",
     "skills": [
       "$efe-testing",
       "$efe-verify",
       "$efe-api-performance",
-      "$efe-profiles"
+      "$efe-profiles",
+      "$efe-review"
     ],
     "human_gate": false
   },
   "delivery_outputs_pending": {
     "order": 18,
     "label": "阶段 7/12：O01–O10 交付输出（delivery-outputs.json）待生成",
-    "next_action": "加载 $efe-delivery 生成真实 delivery-outputs.json（O01–O10，真实证据、独立 reviewer、状态分列）；efe-output/delivery-outputs.draft.json 只是全 not_run 草稿，不是验收；O10 上游回馈可用 $efe-feedback。",
+    "next_action": "加载 $efe-delivery 生成真实 delivery-outputs.json（O01–O10，真实证据、独立 reviewer、状态分列）；efe-output/delivery-outputs.draft.json 只是全 not_run 草稿，不是验收；审核/视觉复审见 $efe-review，O08 RSI 建议见 $efe-rsi，O10 上游回馈可用 $efe-feedback。",
     "skills": [
       "$efe-delivery",
       "$efe-testing",
-      "$efe-review-rsi"
+      "$efe-review",
+      "$efe-rsi"
     ],
     "human_gate": false
   },
   "delivery_outputs_incomplete": {
     "order": 19,
     "label": "阶段 7/12：O01–O10 交付输出未完成/未达验收状态",
-    "next_action": "补齐未通过/未测/阻塞的 O 项与真实证据、独立 reviewer 审核（report_stage=acceptance、review_status=approved、O01–O10 pass/not_applicable）；O10 用 feedback.json 回填 patch/PR 状态；不得把本地 patch 当已提 PR 或伪造 PASS。",
+    "next_action": "补齐未通过/未测/阻塞的 O 项与真实证据、独立 reviewer 审核（report_stage=acceptance、review_status=approved、O01–O10 pass/not_applicable）；O08 建议见 $efe-rsi，O10 用 feedback.json 回填 patch/PR 状态；不得把本地 patch 当已提 PR 或伪造 PASS。",
     "skills": [
       "$efe-delivery",
-      "$efe-testing",
-      "$efe-review-rsi",
+      "$efe-review",
+      "$efe-rsi",
       "$efe-feedback"
     ],
     "human_gate": false
@@ -268,10 +272,10 @@ export const STAGE_DEFS = {
   "quality_gate_pending": {
     "order": 23,
     "label": "阶段 9/12：交付质量门材料（QUALITY_GATE_REPORT/DECISION）待完成",
-    "next_action": "加载 $efe-delivery 完成 D1–D15 自检、验收合同、三路审查、8 条清单 + 独立视觉复审，写 QUALITY_GATE_REPORT.md 与 QUALITY_GATE_DECISION.json（efe-output/*.draft.* 恒 pass=false 仅草稿），并运行 tools/fence_gate.py 与 tools/fence_profiles.py --require-acceptance；退出码 0 仅表示材料/必跑项通过，仍需人工审核。",
+    "next_action": "加载 $efe-delivery 与 $efe-review 完成 D1–D15 自检、验收合同、三路审查、8 条清单 + 独立视觉复审，写 QUALITY_GATE_REPORT.md 与 QUALITY_GATE_DECISION.json（efe-output/*.draft.* 恒 pass=false 仅草稿），并运行 tools/fence_gate.py 与 tools/fence_profiles.py --require-acceptance；退出码 0 仅表示材料/必跑项通过，仍需人工审核。",
     "skills": [
       "$efe-delivery",
-      "$efe-review-rsi"
+      "$efe-review"
     ],
     "human_gate": false
   },
@@ -281,16 +285,16 @@ export const STAGE_DEFS = {
     "next_action": "按 QUALITY_GATE_DECISION.json / fence_gate.py / fence_profiles.py 输出修复缺陷、补齐证据与材料一致性，再重跑门禁；未通过前不提交人类验收，不伪造 pass。",
     "skills": [
       "$efe-delivery",
-      "$efe-review-rsi"
+      "$efe-review"
     ],
     "human_gate": false
   },
   "independent_review_pending": {
     "order": 25,
     "label": "阶段 10/12：独立审核与视觉复审待完成",
-    "next_action": "由独立审核者（非实现者、优先不同模型/底座）按 8 条清单 + 视觉复审从零审核最新 head 与证据，写 verification/review/review-report.md 与缺陷单；有缺陷打回修复复审，零缺陷才提交人类验收。",
+    "next_action": "由独立审核者（非实现者、优先不同模型/底座）加载 $efe-review 按 8 条清单 + 视觉复审从零审核最新 head 与证据，写 verification/review/review-report.md 与缺陷单；有缺陷打回修复复审，零缺陷才提交人类验收。",
     "skills": [
-      "$efe-review-rsi",
+      "$efe-review",
       "$efe-delivery"
     ],
     "human_gate": false
@@ -298,9 +302,9 @@ export const STAGE_DEFS = {
   "rsi_learning_loop_pending": {
     "order": 26,
     "label": "阶段 11/12：RSI 学习循环与纠正固化待完成",
-    "next_action": "加载 $efe-review-rsi：把缺陷/纠正登记 lessons-ledger.tsv，按 reflect/ruminate/meditate/correct 选最高可强制层固化（架构→类型/静态/CI→行为测试→文档/规则），证明检查在旧错误上变红；不另起重复台账。",
+    "next_action": "加载 $efe-rsi：把缺陷/纠正登记 lessons-ledger.tsv，按 reflect/ruminate/meditate/correct 选最高可强制层固化（架构→类型/静态/CI→行为测试→文档/规则），证明检查在旧错误上变红；不另起重复台账；不自动升权。",
     "skills": [
-      "$efe-review-rsi",
+      "$efe-rsi",
       "$efe-feedback"
     ],
     "human_gate": false
@@ -311,7 +315,8 @@ export const STAGE_DEFS = {
     "next_action": "向人类提交报告、门控 JSON、O01–O10、证据索引、已知缺口与模拟/未测/待人工清单；合并、发布、生产写入、凭据/TLS、真实外部对接、信任升级必须人类审批；PR open ≠ merged，不自动合并/发布/写生产。",
     "skills": [
       "$efe-delivery",
-      "$efe-review-rsi"
+      "$efe-review",
+      "$efe-rsi"
     ],
     "human_gate": true
   }
@@ -1005,15 +1010,21 @@ const ROUTE_SCENARIOS = [
   },
   {
     id: "review",
-    label: "审核/RSI",
-    pattern: /审查|审核|代码审查|\breview\b|复审|8\s*条清单|视觉复审|\brsi\b|复盘|信任曲线|可用性|风险评估/i,
-    skills: ["$efe-review-rsi", "$efe-delivery"],
+    label: "审核/验收",
+    pattern: /审查|审核|代码审查|\breview\b|复审|8\s*条清单|视觉复审|可用性|风险评估/i,
+    skills: ["$efe-review", "$efe-delivery"],
+  },
+  {
+    id: "rsi",
+    label: "RSI/学习循环",
+    pattern: /\brsi\b|复盘|学习循环|纠正固化|信任曲线|lessons-ledger|人类优化建议/i,
+    skills: ["$efe-rsi", "$efe-feedback"],
   },
   {
     id: "delivery",
     label: "交付/验收",
     pattern: /验收|交付|质量门|门禁|O0[1-9]|O01[–-]O10|D1.?D15|delivery|上线前/i,
-    skills: ["$efe-delivery", "$efe-testing", "$efe-review-rsi"],
+    skills: ["$efe-delivery", "$efe-testing", "$efe-review"],
   },
   {
     id: "pr",
@@ -1056,6 +1067,12 @@ const ROUTE_SCENARIOS = [
     label: "工具/执行层",
     pattern: /浏览器|截图|computer use|Ego|Orca|OpenSkyDrive|飞书|automation|webhook/i,
     skills: ["$efe-tools", "$efe-verify"],
+  },
+  {
+    id: "env-setup",
+    label: "环境补齐",
+    pattern: /环境补齐|补齐环境|缺失工具|缺.{0,4}工具|preflight|工具前置检查|帮我装好|装好环境|安装.{0,8}(依赖|工具|环境|node|python|java|maven|docker|浏览器)/i,
+    skills: ["$efe-env-setup", "$efe-tools"],
   },
   {
     id: "profiles",

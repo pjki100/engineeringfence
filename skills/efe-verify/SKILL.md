@@ -1,6 +1,6 @@
 ---
 name: efe-verify
-description: "EFE 验证优先：为项目生成并维护项目本地验证 skill（verify-<app>）与行为级 feature map（按功能分文件，固定四问：存在什么 / 用户如何到达 / 如何驱动 / 哪里容易骗人），像用户一样启动、doctor、驱动、取证、清理并端到端证明；支持源码并行核对 + 单实例 live sweep 维护与文档漂移/测试缺口/产品回归分诊；对接 flow_verify（O04）、ui_compare（O03）、O03/O04/O05 交付证据与 efe-testing/efe-delivery/efe-review-rsi。用户要建立项目验证入口、写或维护 feature map、补流程/UI 证据或排查验证 skill 漂移时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“验证 skill/feature map/补流程或 UI 证据/验证漂移/继续做前端并验证”时使用。"
+description: "EFE 验证优先：为项目生成并维护项目本地验证 skill（verify-<app>）与行为级 feature map（按功能分文件，固定四问：存在什么 / 用户如何到达 / 如何驱动 / 哪里容易骗人），像用户一样启动、doctor、驱动、取证、清理并端到端证明；支持源码并行核对 + 单实例 live sweep 维护与文档漂移/测试缺口/产品回归分诊；对接 flow_verify（O04）、ui_compare（O03）、O03/O04/O05 交付证据与 efe-testing/efe-delivery/efe-review/efe-rsi。用户要建立项目验证入口、写或维护 feature map、补流程/UI 证据或排查验证 skill 漂移时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“验证 skill/feature map/补流程或 UI 证据/验证漂移/继续做前端并验证”时使用。"
 ---
 
 # EFE · 项目本地验证 skill 与行为级 feature map（`$efe-verify`）
@@ -14,7 +14,7 @@ description: "EFE 验证优先：为项目生成并维护项目本地验证 skil
 ## 适用场景 / 不适用
 
 - 适用：项目没有脚本化的真实应用验证入口；要把一次性验证脚本收敛为可复用的项目本地验证 skill；要建/维护行为级 feature map；要为流程验证（O04）、UI 对照（O03）补真实驱动与证据；要审计验证 skill 是否与代码漂移。
-- 适用：给 `$efe` 默认流水线、`$efe-testing`、`$efe-delivery`、`$efe-review-rsi` 提供项目内“怎么驱动”的稳定入口。
+- 适用：给 `$efe` 默认流水线、`$efe-testing`、`$efe-delivery`、`$efe-review` 提供项目内“怎么驱动”的稳定入口。
 - 不适用：只跑静态 profile 就宣称验收；用内部 setter / 测试专用接口代替用户路径；把模拟、未执行、未取证写成通过；替人类签认布局与业务含义。
 
 ## 核心原则（红线）
@@ -119,7 +119,7 @@ description: "EFE 验证优先：为项目生成并维护项目本地验证 skil
 | UI 对比 `ui_compare`（O03） | 同页签/同状态/同弹窗真实截图 → `ui-compare/manifest.json`；像素差异、显式阈值、签认区域由 `ui_compare` 校验；布局实测 JSON 与业务流程仍由人工审核 | `python3 profiles/ui_compare/check.py --root <项目根> --json` |
 | feature map TSV | `feature-map.tsv` 的 `feature_id` 与 markdown feature 文件互相对应；8 条清单第 7 条覆盖要求可追溯 | `templates/feature-map.tsv`、`templates/verify-feature.md` |
 | 测试三件套 | 本 skill 负责真实驱动与取证；`ui_compare`/`flow_verify` 负责证据门禁；`performance`/`api_latency` 负责预算与 API-3S 证据；不互相替代 | `$efe-testing`、`$efe-api-performance` |
-| 交付与审核 | 验证结果填入 O03/O04/O05 交付证据与 `delivery-outputs.json`；独立审核按 8 条清单 + 视觉复审；未测/模拟/未取证分列 | `$efe-delivery`、`$efe-review-rsi`、`docs/09-delivery-outputs.md` |
+| 交付与审核 | 验证结果填入 O03/O04/O05 交付证据与 `delivery-outputs.json`；独立审核按 8 条清单 + 视觉复审；未测/模拟/未取证分列 | `$efe-delivery`、`$efe-review`、`docs/09-delivery-outputs.md` |
 | 统一入口 | 正式验收显式开启；选 `ui_compare`/`flow_verify` 后必须通过；仍不替代人工 O03/O04 审核 | `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --json` |
 
 - 工具失败记 `BLOCKED_TOOL`（保留原始错误与恢复尝试），不判 PASS/FAIL；缺测、未取证、模拟与通过分列。

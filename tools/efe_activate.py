@@ -76,18 +76,18 @@ GUARD_BODY = """## EFE 工程围栏（已激活项目）
 - 本项目已通过 `$efe` 激活 EFE（标记 `efe-output/efe-active.json`，产物在 `efe-output/`）。用户后续请求（如“继续做前端”“修一下这个 bug”“跑测试/验收/审查/提交 PR/重构”）无需再次输入 `$efe`。若 `efe-output/efe-active.json` 存在且 `active=false`，忽略本规则并停止自动接续（可删除本规则/标记块）。
 - 先看真实状态再行动：读 `efe-output/efe-summary.md`、`efe-output/pending-human.md` 与当前阶段产物（存在则读，不存在不伪造）；若可用，运行 `python3 tools/efe_activate.py --root . --status --json` 查看阶段与下一步。不要每轮盲目重跑完整 `$efe` 流水线。
 - 按生命周期节点自动接续（详见 `docs/11-auto-trigger-matrix.md`）：
-  1. preflight：`efe-output/preflight.json` 缺失/blocked → 运行 preflight；缺失工具记 `BLOCKED_TOOL`/降级，不是业务失败，继续可执行的离线步骤。
+  1. preflight：`efe-output/preflight.json` 缺失/blocked → 运行 preflight；缺失工具记 `BLOCKED_TOOL`/降级，不是业务失败，继续可执行的离线步骤；缺必需/按栈工具时加载 `$efe-env-setup`，先向用户说明将安装什么/包管理器/影响范围并取得确认后安装并重新运行 preflight 复检，不静默安装或改全局环境。
   2. 技术方案：`solution-review.json` 缺失/fail/pending_human → 审核人类方案或起草 AI 草案并跑 solution-review；**必须人类确认 `human_approved=true`** 后才生成 worker-plan、开始实现。
   3. worker-plan：门禁通过且已确认但 `worker-plan.json` 缺失/未 ready → 运行 `tools/efe_plan.py` 补齐。
   4. swarm 派发：`swarm-dispatch.json` 缺失 → 可运行 `tools/efe_swarm.py` 生成清单与 `swarm-workers/<lane>.md`；ready 后**创建 worker 线程/并行派发需人类明确确认**，非 Capy 用 brief + 通用 harness 或人工串行；不自动开线程。
   5. 开发与验证：按 `$efe-playbooks` 选 feature/bug-fix/investigation/refactor/perf 等；用 `$efe-verify` 建立项目验证 skill（verify-<app>）与行为级 feature map（四问）；不改产品代码让验证变绿。
-  6. 测试证据：按 manifest 补齐 UI 同状态截图 `ui-compare/manifest.json`（O03，`$efe-testing` + `$efe-review-rsi` 视觉复审）、流程验证 `flow-verification/plan.json`+`results.json`（O04）、API-3S `api-inventory.csv`+`api-samples.csv`（`$efe-api-performance`，方案优先/3s 兜底）、性能 `performance/plan.json`+`result.json`；缺测/模拟/`BLOCKED_TOOL` 不得判 PASS。
+  6. 测试证据：按 manifest 补齐 UI 同状态截图 `ui-compare/manifest.json`（O03，`$efe-testing` + `$efe-review` 视觉复审）、流程验证 `flow-verification/plan.json`+`results.json`（O04）、API-3S `api-inventory.csv`+`api-samples.csv`（`$efe-api-performance`，方案优先/3s 兜底）、性能 `performance/plan.json`+`result.json`；缺测/模拟/`BLOCKED_TOOL` 不得判 PASS。
   7. 交付 O01–O10：生成真实 `delivery-outputs.json`（证据、独立 reviewer、状态分列）；`efe-output/delivery-outputs.draft.json` 是全 `not_run` 草稿，不是验收。
-  8. 质量门：完成 D1–D15、三路审查、8 条清单 + 独立视觉复审，写 `QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json`（草稿恒 `pass=false`），运行 `tools/fence_gate.py` 与 `tools/fence_profiles.py --require-acceptance`；退出码 0 仅表示材料/必跑项通过。
-  9. 独立审核：`verification/review/review-report.md` 由非实现者（优先不同模型/底座）从零审核；零缺陷才提交人类验收。
-  10. RSI 学习循环：缺陷/纠正登记 `lessons-ledger.tsv`，reflect/correct 固化到最高可强制层（架构 → 类型/静态/CI → 行为测试 → 文档/规则），不另起台账。
+  8. 质量门：加载 `$efe-delivery` 与 `$efe-review` 完成 D1–D15、三路审查、8 条清单 + 独立视觉复审，写 `QUALITY_GATE_REPORT.md` + `QUALITY_GATE_DECISION.json`（草稿恒 `pass=false`），运行 `tools/fence_gate.py` 与 `tools/fence_profiles.py --require-acceptance`；退出码 0 仅表示材料/必跑项通过。
+  9. 独立审核：`verification/review/review-report.md` 由非实现者（优先不同模型/底座）加载 `$efe-review` 从零审核；零缺陷才提交人类验收。
+  10. RSI 学习循环：加载 `$efe-rsi`，缺陷/纠正登记 `lessons-ledger.tsv`，reflect/correct 固化到最高可强制层（架构 → 类型/静态/CI → 行为测试 → 文档/规则），不另起台账、不自动升权。
   11. 上游回馈 O10：`tools/efe_feedback.py` / `$efe-feedback` 生成脱敏包，默认停在待人工；**提交公开 PR 前必须人类复核并授权**；无改动写 `no_upstream_change` + rationale；不自动 push/开 PR/合并/改 main。
-  12. 人类验收：合并、发布、生产写入、凭据/TLS、真实外部对接、信任升级必须人类审批；PR open ≠ merged。
+  12. 人类验收：汇总（`$efe-delivery`/`$efe-review`/`$efe-rsi`）后，合并、发布、生产写入、凭据/TLS、真实外部对接、信任升级必须人类审批；PR open ≠ merged。
 - 自动可做（可逆、离线）：读取/核对产物、运行离线 preflight/review/plan/swarm 生成、静态检查、修可逆静态问题、写草稿与证据、更新台账/规则、生成脱敏回馈包（不提交）。
 - 必须停下等人类：`human_approved=true` 方案确认、创建 worker/并行派发、凭据/TLS/真实外部系统/不可逆动作、合并/发布/生产写入、上游公开 PR 提交授权、信任阶段升级。不得为自动触发绕过审批、伪造 PASS/证据或执行结果；不自动合并、不自动发布、不自动写生产。
 - 非 EFE 项目、一次性闲聊不适用本规则；把 `efe-output/efe-active.json` 的 `active` 设为 `false` 可停用 Capy hooks/`--status` 自动接续并忽略本规则（非 Capy 可同时删除受管规则/标记块）。本规则是软指引，门禁仍由脚本退出码、CI 与人工审批执行。
@@ -104,15 +104,15 @@ STAGE_DEFS: Dict[str, Dict[str, Any]] = {
     "preflight_pending": {
         "order": 1,
         "label": "阶段 1/12：工具前置检查（preflight）待运行",
-        "next_action": "运行 tools/efe_preflight.py --root . --out efe-output --json 生成 preflight.md/json；缺失工具记 BLOCKED_TOOL/降级，不是业务失败，继续可执行的离线步骤。",
-        "skills": ["$efe", "$efe-tools"],
+        "next_action": "运行 tools/efe_preflight.py --root . --out efe-output --json 生成 preflight.md/json；缺失工具记 BLOCKED_TOOL/降级，不是业务失败，继续可执行的离线步骤；如缺必需/按栈工具，加载 $efe-env-setup 先向用户说明并取得确认后安装复检，不静默安装。",
+        "skills": ["$efe", "$efe-tools", "$efe-env-setup"],
         "human_gate": False,
     },
     "preflight_blocked": {
         "order": 2,
         "label": "阶段 1/12：工具前置检查缺失必需工具（BLOCKED_TOOL / 降级）",
-        "next_action": "缺失必需/按栈需要工具见 efe-output/preflight.md；由人类决定安装、替代或降级回退，继续可执行的离线步骤；不判 PASS/FAIL、不伪造通过。",
-        "skills": ["$efe", "$efe-profiles"],
+        "next_action": "缺失必需/按栈需要工具见 efe-output/preflight.md；加载 $efe-env-setup 向用户说明缺失项/安装方式/影响范围并取得确认后安装并重新运行 preflight 复检，不静默安装或改全局环境；也可由人类决定替代或降级回退，继续可执行的离线步骤；不判 PASS/FAIL、不伪造通过。",
+        "skills": ["$efe", "$efe-env-setup", "$efe-profiles"],
         "human_gate": False,
     },
     "solution_input_missing": {
@@ -216,22 +216,22 @@ STAGE_DEFS: Dict[str, Dict[str, Any]] = {
     "verification_evidence_pending": {
         "order": 17,
         "label": "阶段 6/12：测试证据待补齐（UI/流程/API/性能）",
-        "next_action": "按缺失项补齐真实证据：UI 同状态截图→ui-compare/manifest.json（$efe-testing/$efe-verify，视觉复审 $efe-review-rsi）；流程→flow-verification/plan.json+results.json（O04）；API-3S→api-inventory.csv+api-samples.csv（$efe-api-performance，方案优先/3s 兜底）；性能→performance/plan.json+result.json（$efe-testing，不靠均值/P95 掩盖）；缺测/模拟/BLOCKED_TOOL 不得判 PASS。",
-        "skills": ["$efe-testing", "$efe-verify", "$efe-api-performance", "$efe-profiles"],
+        "next_action": "按缺失项补齐真实证据：UI 同状态截图→ui-compare/manifest.json（$efe-testing/$efe-verify，视觉复审 $efe-review）；流程→flow-verification/plan.json+results.json（O04）；API-3S→api-inventory.csv+api-samples.csv（$efe-api-performance，方案优先/3s 兜底）；性能→performance/plan.json+result.json（$efe-testing，不靠均值/P95 掩盖）；缺测/模拟/BLOCKED_TOOL 不得判 PASS。",
+        "skills": ["$efe-testing", "$efe-verify", "$efe-api-performance", "$efe-profiles", "$efe-review"],
         "human_gate": False,
     },
     "delivery_outputs_pending": {
         "order": 18,
         "label": "阶段 7/12：O01–O10 交付输出（delivery-outputs.json）待生成",
-        "next_action": "加载 $efe-delivery 生成真实 delivery-outputs.json（O01–O10，真实证据、独立 reviewer、状态分列）；efe-output/delivery-outputs.draft.json 只是全 not_run 草稿，不是验收；O10 上游回馈可用 $efe-feedback。",
-        "skills": ["$efe-delivery", "$efe-testing", "$efe-review-rsi"],
+        "next_action": "加载 $efe-delivery 生成真实 delivery-outputs.json（O01–O10，真实证据、独立 reviewer、状态分列）；efe-output/delivery-outputs.draft.json 只是全 not_run 草稿，不是验收；审核/视觉复审见 $efe-review，O08 RSI 建议见 $efe-rsi，O10 上游回馈可用 $efe-feedback。",
+        "skills": ["$efe-delivery", "$efe-testing", "$efe-review", "$efe-rsi"],
         "human_gate": False,
     },
     "delivery_outputs_incomplete": {
         "order": 19,
         "label": "阶段 7/12：O01–O10 交付输出未完成/未达验收状态",
-        "next_action": "补齐未通过/未测/阻塞的 O 项与真实证据、独立 reviewer 审核（report_stage=acceptance、review_status=approved、O01–O10 pass/not_applicable）；O10 用 feedback.json 回填 patch/PR 状态；不得把本地 patch 当已提 PR 或伪造 PASS。",
-        "skills": ["$efe-delivery", "$efe-testing", "$efe-review-rsi", "$efe-feedback"],
+        "next_action": "补齐未通过/未测/阻塞的 O 项与真实证据、独立 reviewer 审核（report_stage=acceptance、review_status=approved、O01–O10 pass/not_applicable）；O08 建议见 $efe-rsi，O10 用 feedback.json 回填 patch/PR 状态；不得把本地 patch 当已提 PR 或伪造 PASS。",
+        "skills": ["$efe-delivery", "$efe-review", "$efe-rsi", "$efe-feedback"],
         "human_gate": False,
     },
     "upstream_feedback_pending": {
@@ -258,36 +258,36 @@ STAGE_DEFS: Dict[str, Dict[str, Any]] = {
     "quality_gate_pending": {
         "order": 23,
         "label": "阶段 9/12：交付质量门材料（QUALITY_GATE_REPORT/DECISION）待完成",
-        "next_action": "加载 $efe-delivery 完成 D1–D15 自检、验收合同、三路审查、8 条清单 + 独立视觉复审，写 QUALITY_GATE_REPORT.md 与 QUALITY_GATE_DECISION.json（efe-output/*.draft.* 恒 pass=false 仅草稿），并运行 tools/fence_gate.py 与 tools/fence_profiles.py --require-acceptance；退出码 0 仅表示材料/必跑项通过，仍需人工审核。",
-        "skills": ["$efe-delivery", "$efe-review-rsi"],
+        "next_action": "加载 $efe-delivery 与 $efe-review 完成 D1–D15 自检、验收合同、三路审查、8 条清单 + 独立视觉复审，写 QUALITY_GATE_REPORT.md 与 QUALITY_GATE_DECISION.json（efe-output/*.draft.* 恒 pass=false 仅草稿），并运行 tools/fence_gate.py 与 tools/fence_profiles.py --require-acceptance；退出码 0 仅表示材料/必跑项通过，仍需人工审核。",
+        "skills": ["$efe-delivery", "$efe-review"],
         "human_gate": False,
     },
     "quality_gate_failed": {
         "order": 24,
         "label": "阶段 9/12：质量门未通过（存在 BLOCKER/MAJOR 或材料不一致）",
         "next_action": "按 QUALITY_GATE_DECISION.json / fence_gate.py / fence_profiles.py 输出修复缺陷、补齐证据与材料一致性，再重跑门禁；未通过前不提交人类验收，不伪造 pass。",
-        "skills": ["$efe-delivery", "$efe-review-rsi"],
+        "skills": ["$efe-delivery", "$efe-review"],
         "human_gate": False,
     },
     "independent_review_pending": {
         "order": 25,
         "label": "阶段 10/12：独立审核与视觉复审待完成",
-        "next_action": "由独立审核者（非实现者、优先不同模型/底座）按 8 条清单 + 视觉复审从零审核最新 head 与证据，写 verification/review/review-report.md 与缺陷单；有缺陷打回修复复审，零缺陷才提交人类验收。",
-        "skills": ["$efe-review-rsi", "$efe-delivery"],
+        "next_action": "由独立审核者（非实现者、优先不同模型/底座）加载 $efe-review 按 8 条清单 + 视觉复审从零审核最新 head 与证据，写 verification/review/review-report.md 与缺陷单；有缺陷打回修复复审，零缺陷才提交人类验收。",
+        "skills": ["$efe-review", "$efe-delivery"],
         "human_gate": False,
     },
     "rsi_learning_loop_pending": {
         "order": 26,
         "label": "阶段 11/12：RSI 学习循环与纠正固化待完成",
-        "next_action": "加载 $efe-review-rsi：把缺陷/纠正登记 lessons-ledger.tsv，按 reflect/ruminate/meditate/correct 选最高可强制层固化（架构→类型/静态/CI→行为测试→文档/规则），证明检查在旧错误上变红；不另起重复台账。",
-        "skills": ["$efe-review-rsi", "$efe-feedback"],
+        "next_action": "加载 $efe-rsi：把缺陷/纠正登记 lessons-ledger.tsv，按 reflect/ruminate/meditate/correct 选最高可强制层固化（架构→类型/静态/CI→行为测试→文档/规则），证明检查在旧错误上变红；不另起重复台账；不自动升权。",
+        "skills": ["$efe-rsi", "$efe-feedback"],
         "human_gate": False,
     },
     "awaiting_human_acceptance": {
         "order": 27,
         "label": "阶段 12/12：材料已齐，等待人类验收/合并/发布审批",
         "next_action": "向人类提交报告、门控 JSON、O01–O10、证据索引、已知缺口与模拟/未测/待人工清单；合并、发布、生产写入、凭据/TLS、真实外部对接、信任升级必须人类审批；PR open ≠ merged，不自动合并/发布/写生产。",
-        "skills": ["$efe-delivery", "$efe-review-rsi"],
+        "skills": ["$efe-delivery", "$efe-review", "$efe-rsi"],
         "human_gate": True,
     },
 }

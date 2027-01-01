@@ -36,7 +36,7 @@ flowchart LR
 
 ### 1.1 学习循环：reflect / ruminate / meditate / correct（轻量流程）
 
-> 来源：brainmaxxing 的持久记忆/反思循环与 pstack 的 `correct` / `reflect`（MIT，见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)）；本方案只做轻量流程与路由，**唯一缺陷台账仍是 `lessons-ledger.tsv`，不另起一套重复体系**。详细步骤与模板见 [`skills/efe-review-rsi/references/learning-loop.md`](../skills/efe-review-rsi/references/learning-loop.md)，原则依据见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md)。
+> 来源：brainmaxxing 的持久记忆/反思循环与 pstack 的 `correct` / `reflect`（MIT，见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)）；本方案只做轻量流程与路由，**唯一缺陷台账仍是 `lessons-ledger.tsv`，不另起一套重复体系**。详细步骤与模板见 [`skills/efe-rsi/references/learning-loop.md`](../skills/efe-rsi/references/learning-loop.md)（由 `$efe-rsi` 执行），原则依据见 [`docs/10-engineering-principles.md`](./10-engineering-principles.md)。
 
 | 环节 | 何时做 | 输入 → 输出 | 路由与边界 |
 | --- | --- | --- | --- |

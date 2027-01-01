@@ -43,7 +43,7 @@ yarn build
 - `pc` profile 退出码：`0` pass（实际扫描文件且无违规）；`1` 检出违规；`2` 参数/配置错误；`3` not_applicable（不是通过）。
 - `pc` profile 是**静态预检**，只做 14 条高置信静态规则；不替代 `vue-tsc`、ESLint/Prettier/Stylelint、构建包体、运行时性能、真实接口联调与浏览器回归，也不等于真实接口/浏览器/性能验收。
 - `--baseline` 只冻结已识别存量债务，**不得把新增违规写入 baseline 掩盖**；baseline 存在时仍须检查新增违规与真实测试证据。
-- 浏览器截图必须同页签/同状态/同弹窗、正常业务流；布局以实测坐标/尺寸/列序/面板数据判定（见 `$efe-review-rsi` 与 `docs/03-three-gates.md` §4）。
+- 浏览器截图必须同页签/同状态/同弹窗、正常业务流；布局以实测坐标/尺寸/列序/面板数据判定（见 `$efe-review` 与 `docs/03-three-gates.md` §4）。
 
 ### 可复跑命令模板（按项目实际脚本替换）
 
@@ -74,7 +74,7 @@ yarn build:type && yarn lint && yarn stylelint && yarn build
 
 ## UI / 交互质量（与视觉复审配合）
 
-并行开发 PC 管理端时，每个 agent 在提交前按 [`skills/efe-review-rsi/references/ui-quality-checklist.md`](../efe-review-rsi/references/ui-quality-checklist.md) 自查并保留截图/布局证据（不替代像素门禁、布局实测与人工视觉复审）：
+并行开发 PC 管理端时，每个 agent 在提交前按 [`skills/efe-review/references/ui-quality-checklist.md`](../efe-review/references/ui-quality-checklist.md) 自查并保留截图/布局证据（不替代像素门禁、布局实测与人工视觉复审）：
 
 - 同心圆角（外 = 内 + padding）、图标光学居中、阴影代替硬边框、动态数字 `tabular-nums`、标题 `text-wrap: balance`、图片细 outline；
 - 只过渡会变的属性（禁止 `transition: all`）；优先 `transform`/`opacity`；`will-change` 只用于可合成属性且确有卡顿时；尊重 `prefers-reduced-motion`；
@@ -91,4 +91,4 @@ yarn build:type && yarn lint && yarn stylelint && yarn build
 
 - 本技能定义的是并行隔离与汇合的工程规范，**不声称**任何浏览器自动化工具、Ego 或平台已实测支持多 agent 并发多账号/多会话隔离；具体工具能力以实际验证结果为准，未验证项如实标注。
 - 本 skill 只是流程指引，**不能自动强制门禁**；门禁由 `profiles/pc/check.py`、项目工具链、CI 与人工审批执行。
-- 人类审批：凭据/TLS、真实账号、范围/基线变更、真实外部对接、发布/合并；不得由 agent 自签。相关技能：`$efe-verify`、`$efe-playbooks`、`$efe-review-rsi`、`$efe-testing`、`$efe-delivery`。
+- 人类审批：凭据/TLS、真实账号、范围/基线变更、真实外部对接、发布/合并；不得由 agent 自签。相关技能：`$efe-verify`、`$efe-playbooks`、`$efe-review`、`$efe-testing`、`$efe-delivery`。

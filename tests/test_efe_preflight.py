@@ -131,6 +131,35 @@ class EfePreflightTests(unittest.TestCase):
         self.assertEqual([m["id"] for m in data["summary"]["missing_required"]], ["git"])
         self.assertFalse(data["business_failure"])
 
+    def test_blocked_output_guides_env_setup_confirmation(self):
+        empty_bin = self.base / "emptybin"
+        empty_bin.mkdir()
+        env_missing = clean_env(empty_bin)
+        proc = run_tool(self.root, "--stack", "none", "--json", env=env_missing)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["summary"]["status"], "blocked")
+        self.assertEqual(data["summary"]["exit_code"], 1)
+        self.assertFalse(data["business_failure"])
+        actions = "\n".join(data["summary"]["next_actions"])
+        for needle in ("$efe-env-setup", "preflight.md/json", "确认", "重新运行", "复检", "不得静默安装", "BLOCKED_TOOL", "不伪造 PASS"):
+            self.assertIn(needle, actions, needle)
+        out = self.root / "efe-output"
+        md = (out / "preflight.md").read_text(encoding="utf-8")
+        for needle in ("$efe-env-setup", "确认", "复检", "不得静默安装", "BLOCKED_TOOL"):
+            self.assertIn(needle, md, needle)
+        # ready/degraded output keeps the same schema and exit code semantics
+        bin_ok = self.base / "bin-ok"
+        write_fake_bin(bin_ok, "git", "git version 9.9.9")
+        proc_ok = run_tool(self.root, "--stack", "none", "--no-write", "--json", env=clean_env(bin_ok))
+        self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout + proc_ok.stderr)
+        data_ok = json.loads(proc_ok.stdout)
+        self.assertEqual(data_ok["schema_version"], 1)
+        self.assertIn(data_ok["summary"]["status"], ("ready", "degraded"))
+        self.assertEqual(data_ok["summary"]["exit_code"], 0)
+        self.assertFalse(data_ok["business_failure"])
+
     def test_stack_required_tools(self):
         write_fake_bin(self.bin, "git", "git version 9.9.9")
         write_fake_bin(self.bin, "node", "v20.11.1")

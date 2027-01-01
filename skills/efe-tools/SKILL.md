@@ -1,6 +1,6 @@
 ---
 name: efe-tools
-description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作的围栏约束——computer use（桌面截图/点击/键盘）、Ego Lite（浏览器自动化/截图/断言/视口）、Orca CLI（浏览器/桌面）、OpenSkyDrive（开源语音+屏幕控制，macOS 实验性）、automation/incoming webhook、飞书/应用内人机通道、模型路由，以及可选属性/对抗工具（Bombadil、Hegel 等，不设强制依赖）与 Capy 只读子代理/线程路由。工具失败记 BLOCKED_TOOL 不判 PASS/FAIL，保留原始错误与恢复尝试，截图脱敏，同页依赖动作串行，自动化不得绕过门闸自动合并。用户要选用取证工具、接入自动化/通知或处理工具失败时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“截图/浏览器自动化/桌面取证/飞书通知/工具失败 BLOCKED_TOOL”时使用。"
+description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作的围栏约束——computer use（桌面截图/点击/键盘）、Ego Lite（浏览器自动化/截图/断言/视口）、Orca CLI（浏览器/桌面）、OpenSkyDrive（开源语音+屏幕控制，macOS 实验性）、automation/incoming webhook、飞书/应用内人机通道、模型路由，以及可选属性/对抗工具（Bombadil、Hegel 等，不设强制依赖）与 Capy 只读子代理/线程路由。工具失败记 BLOCKED_TOOL 不判 PASS/FAIL，保留原始错误与恢复尝试，截图脱敏，同页依赖动作串行，自动化不得绕过门闸自动合并。用户要选用取证工具、接入自动化/通知、处理工具失败或做环境补齐时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“截图/浏览器自动化/桌面取证/飞书通知/工具失败 BLOCKED_TOOL/缺失工具/环境补齐”时使用。"
 ---
 
 # EFE · 工具与执行层
@@ -30,6 +30,7 @@ description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作�
 ## 硬约束
 
 - **工具可用性前置检查**：调用 `$efe` 先运行 `tools/efe_preflight.py`，输出 `efe-output/preflight.md/json` 表格（必需/按栈需要/可选/平台限制）；缺失必需或按栈需要工具时提醒安装或回退，并记 `BLOCKED_TOOL`/降级说明，不把工具缺失当业务失败、不伪造可用或 PASS。
+- **缺工具先确认再补齐**：preflight 缺失必需/按栈需要工具时加载 `$efe-env-setup`：读取 `preflight.md/json` 列出缺失/不可用/待人工确认工具、必要性与影响，向用户说明将安装什么、用什么包管理器/版本管理器、影响范围并取得确认后再安装，安装后重新运行 `tools/efe_preflight.py` 与相关 profile 验证版本/状态并记录证据；**未确认不得静默安装或改全局环境**，失败/拒绝/受限保留 `BLOCKED_TOOL`/降级说明并继续离线步骤，不伪造 PASS。
 - **工具失败与业务失败分开**：`ERROR / TIMEOUT / BLOCKED_TOOL` 映射为 BLOCKED，**不判 PASS / FAIL，也不折算通过**；有明确断言不符才是 FAIL。
 - **保留原始错误与恢复尝试**：记录原始错误信息、已尝试的恢复步骤、最终状态与负责人；不把工具超时当 PASS / FAIL。
 - **截图与证据脱敏**：只存脱敏摘要 / 哈希 / 安全引用；不写敏感个人信息、业务标识明文、凭据、私有网络地址；截图可打开且路径有效。
@@ -71,4 +72,4 @@ description: "EFE 工具与执行层：桌面/浏览器取证与自动化协作�
 
 - 工具结果不能替代 `tools/fence_gate.py`、`tools/fence_profiles.py`、profile 检查、CI 与独立审核；门禁仍由脚本退出码与人工审批执行。
 - 必须人工审批：凭据/TLS、真实账号、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布、信任升级。
-- 本 skill 只是流程指引，**不能自动强制门禁**；细则见 `docs/05-agent-invocation.md`、`docs/03-three-gates.md`、`skills/efe-how/SKILL.md`、`skills/efe-verify/SKILL.md`、`skills/efe-adversarial/SKILL.md` 与 `THIRD_PARTY_NOTICES.md`。
+- 本 skill 只是流程指引，**不能自动强制门禁**；细则见 `docs/05-agent-invocation.md`、`docs/03-three-gates.md`、`skills/efe-how/SKILL.md`、`skills/efe-verify/SKILL.md`、`skills/efe-adversarial/SKILL.md`、`skills/efe-env-setup/SKILL.md` 与 `THIRD_PARTY_NOTICES.md`。

@@ -1,13 +1,13 @@
 ---
 name: efe
-description: "Engineering Fence（EFE）总入口与默认全自动流水线：调用 $efe 后先做工具前置检查（输出可用/不可用表格并提醒缺失工具），再审核人类提供的技术方案或根据需求自动起草 technical-solution.draft.md 并输出 solution-review 门禁结论（须通过门禁且 human_approved 确认后才继续），随后自动生成多 worker 分工调度方案（lanes/文件所有权/波次/验证/集成/人工审批，不自动开线程/不消耗额度），门禁通过并人工确认后可用 $efe-swarm 生成 swarm-dispatch 调度清单与 swarm-workers/<lane>.md 自包含 brief（harness-neutral：Capy 原生 / 通用 agent harness / 人工串行，默认只产出清单与 brief、不自动开线程/不消耗额度），再识别项目根/技术栈与适用 profiles、生成或校验 fence-profiles.json、运行静态/行为/API-3S/performance/UI 对比/流程验证检查，生成 O01–O10 交付输出与证据索引、质量门草稿和 efe-output/ 汇总；覆盖后端 Java/RuoYi、PC Vue3+TS、小程序、性能、UI 对比、流程验证、审核/信任曲线/RSI、PC/小程序并行与工具执行层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查或接入工程围栏时使用。项目已激活 EFE（efe-output/efe-active.json 或 EFE 产物）时，用户后续无需再次输入 $efe：按真实状态检测当前阶段与下一步，自动接续 $efe-playbooks/$efe-verify/$efe-testing/$efe-delivery/$efe-review-rsi/$efe-swarm 等技能与门禁（preflight、方案审核/确认、worker-plan、swarm、验证/feature map、UI/流程/API/性能、O01–O10、质量门、独立审核、RSI、上游回馈），可逆步骤自动推进，方案确认/创建 worker/合并发布/生产写入等必须停下等人工。用户说“继续做前端”“修一下这个 bug”“跑测试/验收/审查/提交 PR/重构”“接下来做什么”或继续上次 EFE 开发时使用。"
+description: "Engineering Fence（EFE）总入口与默认全自动流水线：调用 $efe 后先做工具前置检查（输出可用/不可用表格提醒缺失工具；缺必需/按栈工具时加载 $efe-env-setup，说明并取得确认后安装复检，不静默安装），再审核人类技术方案或起草 technical-solution.draft.md 并输出 solution-review 门禁（须通过且 human_approved 确认后继续），自动生成 worker 分工方案（lanes/所有权/波次/验证/审批，不自动开线程/不消耗额度），门禁通过并人工确认后可用 $efe-swarm 生成 swarm-dispatch 与 swarm-workers/<lane>.md（harness-neutral：Capy/通用 harness/人工串行，默认不自动开线程/不消耗额度），识别项目根/技术栈与 profiles、校验 fence-profiles.json、运行静态/行为/API-3S/performance/UI/流程检查，生成 O01–O10、质量门草稿与 efe-output/ 汇总；覆盖后端 Java/RuoYi、PC Vue3+TS、小程序、性能、UI 对比、流程验证、审核（$efe-review）/RSI（$efe-rsi）/环境补齐（$efe-env-setup）、并行与工具层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查或接入工程围栏时使用。项目已激活 EFE（efe-output/efe-active.json 或 EFE 产物）时，用户后续无需再次输入 $efe：按真实状态检测当前阶段与下一步，自动接续 $efe-playbooks/$efe-verify/$efe-testing/$efe-delivery/$efe-review/$efe-rsi/$efe-env-setup/$efe-swarm 等技能与门禁（preflight、方案审核/确认、worker-plan、swarm、验证/feature map、UI/流程/API/性能、O01–O10、质量门、审核/RSI、上游回馈），可逆步骤自动推进，方案确认/创建 worker/合并发布/生产写入等必须停下等人工。用户说“继续做前端”“修一下这个 bug”“跑测试/验收/审查/提交 PR/重构”“接下来做什么”或继续上次 EFE 开发时使用。"
 ---
 
 # EFE · Engineering Fence 总入口（默认全自动流水线）
 
 > **默认模式：调用 `$efe` 后自动执行完整流程，无需额外参数。** 用户只需准备需求/业务流程/环境（以及可选的人类技术方案）；worker 分工调度方案由 `$efe` 自动生成。
 
-EFE（Engineering Fence，工程围栏）覆盖后端接口、PC 前端、小程序端、性能/API-3S、UI 对比、流程验证、O01–O10 交付输出、审核/RSI 与人工审批的完整开发测试流程；PC 与小程序并行只是其中两个专题。仓库：https://github.com/pjki100/engineeringfence
+EFE（Engineering Fence，工程围栏）覆盖后端接口、PC 前端、小程序端、性能/API-3S、UI 对比、流程验证、O01–O10 交付输出、审核（`$efe-review`）/RSI（`$efe-rsi`）/环境补齐（`$efe-env-setup`）与人工审批的完整开发测试流程；PC 与小程序并行只是其中两个专题。仓库：https://github.com/pjki100/engineeringfence
 
 
 ## 已激活项目的后续自动接续（无需再次输入 `$efe`）
@@ -33,7 +33,7 @@ python3 tools/efe_activate.py --root <项目根> --status --json        # 只读
 
 | 节点 | 触发信号（真实产物/状态） | 自动可逆动作 | 必须人工 / 门禁 |
 | --- | --- | --- | --- |
-| 1 preflight | 已激活但无 `efe-output/preflight.json`；或 `status=blocked` | 运行 `tools/efe_preflight.py`；缺失工具记 `BLOCKED_TOOL`/降级，继续离线步骤 | 缺工具由人类决定安装/替代/降级；不伪造 PASS |
+| 1 preflight | 已激活但无 `efe-output/preflight.json`；或 `status=blocked` | 运行 `tools/efe_preflight.py`；缺失工具记 `BLOCKED_TOOL`/降级，继续离线步骤；缺必需/按栈工具时加载 `$efe-env-setup`，说明将安装什么/包管理器/影响范围并取得用户确认后安装、复检 | 缺工具由人类决定安装/替代/降级；**未确认不得静默安装或改全局环境**；不伪造 PASS |
 | 2 技术方案 | `solution-review.json` 缺失 / `fail` / `pending_human` / `human_approved=false` / `approval_stale` | 审核人类方案或起草 AI 草案并跑 `tools/efe_solution_review.py` | **必须 `gate_status=pass` 且 `human_approved=true`** 才生成 worker-plan、开始实现 |
 | 3 worker-plan | 门禁通过+已确认但 `worker-plan.json` 缺失/未 ready | 运行 `tools/efe_plan.py` 补输入/生成计划 | 默认不自动开线程/不消耗额度 |
 | 4 swarm 派发 | `swarm-dispatch.json` 缺失；`pending_human`/`blocked`/`ready` | 运行 `tools/efe_swarm.py` 生成清单与 `swarm-workers/<lane>.md`；按 `dispatch_batches` 回收 | `ready` 后**创建 worker/并行派发需人类明确确认**；单 agent 可按 worker-plan 继续；非 Capy 用 brief + 通用 harness/人工串行 |
@@ -42,8 +42,8 @@ python3 tools/efe_activate.py --root <项目根> --status --json        # 只读
 | 7 测试证据 | manifest 选了 `ui_compare`/`flow_verify`/`performance`/`api_latency` 但缺对应证据 | 补 `ui-compare/manifest.json`、`flow-verification/plan.json+results.json`、`performance/plan.json+result.json`、`api-inventory.csv+api-samples.csv` | 缺测/模拟/`BLOCKED_TOOL` 不得判 PASS；API-3S 方案优先/3s 兜底；视觉复审独立 |
 | 8 交付 O01–O10 | 缺 `delivery-outputs.json` 或非 acceptance/approved/全部 pass 或 `not_applicable` | 生成真实 O01–O10、证据与独立 reviewer；O10 用 `feedback.json` 回填 | 草稿 `delivery-outputs.draft.json` 全 `not_run`，不是验收 |
 | 9 上游回馈 O10 | O10 非 pass/NA；缺 `efe-output/feedback/feedback.json`；`sanitized_pending_human`/`rejected`/`submission_blocked` | 运行 `tools/efe_feedback.py` 生成脱敏包（默认停待人工） | **公开 PR 提交前必须人类复核授权**；不自动 push/开 PR/合并/改 main |
-| 10 质量门 | 缺 `QUALITY_GATE_REPORT.md`/`QUALITY_GATE_DECISION.json`；`pass!=true` 或 BLOCKER/MAJOR>0 | 完成 D1–D15、三路审查、8 条清单+视觉复审，跑 `fence_gate.py`/`fence_profiles.py --require-acceptance` | 草稿恒 `pass=false`；退出码 0 仅材料/必跑项通过，仍需人工审核 |
-| 11 独立审核 + RSI | 质量门通过但缺 `verification/review/review-report.md`；或缺 `lessons-ledger.tsv` | 独立审核者（非实现者、优先不同模型）从零审核；reflect/correct 固化到最高可强制层 | 零缺陷才提交人类验收；不另起重复台账 |
+| 10 质量门 | 缺 `QUALITY_GATE_REPORT.md`/`QUALITY_GATE_DECISION.json`；`pass!=true` 或 BLOCKER/MAJOR>0 | 加载 `$efe-review` 完成 D1–D15、三路审查、8 条清单+独立视觉复审，跑 `fence_gate.py`/`fence_profiles.py --require-acceptance` | 草稿恒 `pass=false`；退出码 0 仅材料/必跑项通过，仍需人工审核 |
+| 11 独立审核 + RSI | 质量门通过但缺 `verification/review/review-report.md`；或缺 `lessons-ledger.tsv` | 独立审核者（非实现者、优先不同模型）用 `$efe-review` 从零审核；`$efe-rsi` 把缺陷/纠正固化到最高可强制层 | 零缺陷才提交人类验收；不另起重复台账；不自动升权 |
 | 12 人类验收 | 以上材料齐全 | 汇总报告/门控/O01–O10/证据/已知缺口/待人工清单 | **合并、发布、生产写入、凭据/TLS、真实外部对接、信任升级必须人类审批**；PR open ≠ merged |
 
 ### Capy 原生自动触发（插件 hooks）
@@ -51,7 +51,7 @@ python3 tools/efe_activate.py --root <项目根> --status --json        # 只读
 - `plugin.json` 的 `extensions["ai.capy"].hooks` 指向 `hooks/efe-auto-trigger.js`，仅用静态字面量声明 `sessionStart`、`userPrompt`、`beforeCompact`（`timeoutSeconds=10`，默认 fail-open，不 block 用户、不调用外部 API、不执行目标项目代码、不读凭据/敏感内容）。
 - `sessionStart`（含压缩后）按真实 `efe-output` 状态注入**当前阶段 + 下一步 + 阶段技能 + 人工门禁**；`userPrompt` 仅在命中自然语言场景时追加路由（显式 `$efe`/其他 `$skill` 与闲聊不重复注入）；`beforeCompact` 保留阶段摘要供压缩后继续。
 - 只读固定产物文件（标记与 JSON 中仅取枚举/布尔/计数），不把文件内容/绝对路径/用户输入回显进上下文；上下文长度受控（远低于 10,000 字符上限）。
-- **配对设备需重新批准**：插件 hooks 审批绑定整包 SHA-256 摘要；升级到 v1.6.0 后需在 Settings → Devices → Plugin hooks 重新批准，云机器自动运行；未批准时 `.capy/rules/efe-guard.md` / `AGENTS.md` 规则仍可作为回退。
+- **配对设备需重新批准**：插件 hooks 审批绑定整包 SHA-256 摘要；升级到 v1.7.0 后需在 Settings → Devices → Plugin hooks 重新批准，云机器自动运行；未批准时 `.capy/rules/efe-guard.md` / `AGENTS.md` 规则仍可作为回退。
 
 ### 非 Capy 自动接续（可移植常驻规则）
 
@@ -73,7 +73,7 @@ python3 tools/efe_activate.py --root <项目根> --status --json        # 只读
 
 **新项目基线**：先按工具仓 `scaffold/README.md` 核对本地 `scaffold/ruoyi-tdesign-main.zip` 和 `scaffold/unibest.zip`。仅在明确准备新工程时用 `python tools/efe_init.py --root <仓外空目录> [--archives <原包目录>]` 离线初始化，清理敏感项后再解除 Git 隔离。默认从 `ruoyi-tdesign/`、`ruoyi-tdesign/ruoyi-ui/`、`unibest/` 开始；实施前读 `docs/standards/{backend,database,pc,miniapp}.md`：后端严格 MVC、单表 CRUD/条件查询/分页/批量/逻辑删除使用脚手架 MyBatis-Plus 封装、手写/自定义 SQL 只在 Mapper XML（禁止注解/Provider/字符串 SQL、JDBC/SqlSession、Wrapper 原始 SQL 片段与无条件更新/删除）、新业务表八字段（含 `del_flag`、`tenant_id varchar(20) NOT NULL`）；原包现状不是合规模板。不以示例、PoC 或在线最新版代替，不覆盖已有工程，不执行包内脚本，不代替下列方案审批。若只收到需求，先把这套基线写入待人审方案，不自动写目标项目。
 
-0. **工具前置检查（preflight）**：先运行 `tools/efe_preflight.py`，输出 `efe-output/preflight.md`（Markdown 表格）与 `preflight.json`：工具/类别/必要性（必需/按栈需要/可选/平台确认）/检测方式/状态（可用/不可用/未检测到/可选或平台限制/需平台/人工确认）/版本/说明/缺失时影响/安装或替代建议。检查离线只读、不执行目标项目代码、不联网、不自动安装、不打印凭据。在 `efe-summary.md` 与控制台提醒缺失工具；必需或按栈需要工具缺失时明确 `BLOCKED_TOOL`/降级说明与回退建议，**不把工具缺失当业务失败，不伪造 PASS**，继续可执行的离线步骤。
+0. **工具前置检查（preflight）**：先运行 `tools/efe_preflight.py`，输出 `efe-output/preflight.md`（Markdown 表格）与 `preflight.json`：工具/类别/必要性（必需/按栈需要/可选/平台确认）/检测方式/状态（可用/不可用/未检测到/可选或平台限制/需平台/人工确认）/版本/说明/缺失时影响/安装或替代建议。检查离线只读、不执行目标项目代码、不联网、不自动安装、不打印凭据。在 `efe-summary.md` 与控制台提醒缺失工具；必需或按栈需要工具缺失时明确 `BLOCKED_TOOL`/降级说明与回退建议，**不把工具缺失当业务失败，不伪造 PASS**，继续可执行的离线步骤。**缺必需/按栈工具时加载 `$efe-env-setup`**：读取 `preflight.md/json` 列出缺口与推荐安装方式，先向用户说明将安装什么/包管理器/影响范围并取得确认后再安装，安装后重新运行 `tools/efe_preflight.py` 与相关 profile 复检并记录证据；用户拒绝/失败/受限时保留 `BLOCKED_TOOL`/降级说明；**不得静默安装或擅自改全局环境**。
 0.5 **激活与常驻规则（后续自动接续）**：首次 `$efe` 运行 `tools/efe_run.py` 会自动写入 `efe-output/efe-active.json`（幂等、无敏感数据）并安装常驻规则；单独运行子脚本时执行 `python3 tools/efe_activate.py --root <项目根> --install-rules --json`，或用 `--status --json` 查看当前阶段/下一步。后续请求无需再次输入 `$efe`，按上节矩阵与 `docs/11-auto-trigger-matrix.md` 接续；不得跳过任何人工门禁。
 1. **技术方案审核 / AI 草案（solution-review 门禁）**：
    - 项目已有或用户提供 `technical-solution.md` / `solution/` 目录 / `efe-input.json` 指定方案：直接读取并按可核对清单审核，**不重写人类方案**。
@@ -130,7 +130,9 @@ python3 tools/efe_feedback.py --root <项目根> --json
 | 测试三件套 | UI 对比（`ui_compare` + O03）、流程验证（`flow_verify` + O04）、性能（`performance` + `api_latency` + O02） | `$efe-testing` |
 | 接口与性能 | 方案优先 > 逐接口授权 > 3s 兜底；原始样本与逐接口报告 | `$efe-api-performance` |
 | 交付闸门 | S0–S8、D1–D15、质量门、O01–O10、上游回馈 | `$efe-delivery` |
-| 审核与 RSI | 8 条清单+视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、人类优化建议 | `$efe-review-rsi` |
+| 审核与验收把关 | 8 条清单+独立视觉复审、UI 对照/布局实测、流程验证审核、功能可用性、风险评估、缺陷单/裁决、UI 质量清单、注释与约束审计 | `$efe-review` |
+| RSI 与学习循环 | 信任曲线（Stage 0–5，不自动升权）、自循环四环、reflect/ruminate/meditate/correct、`lessons-ledger.tsv` 唯一台账、O08/O09 建议、规则表/原则维护 | `$efe-rsi` |
+| 环境补齐 | 读 preflight 缺口表、说明安装内容/包管理器/影响范围并取得用户确认后安装、复检版本/状态并记录证据；失败/拒绝保留 `BLOCKED_TOOL`/降级，不静默安装 | `$efe-env-setup` |
 | 上游回馈 | O10 脱敏 RSI 回馈包、私有内容/越界拒绝、`no_upstream_change`、待人工与授权公开 PR（direct/fork） | `$efe-feedback` |
 | 自动分工调度（`/swarm`） | 门禁通过+人工确认+worker-plan 就绪后生成 swarm-dispatch 与 swarm-workers/<lane>.md（worker brief/独占文件/禁止修改/验收命令/证据/报告/波次/停止条件/审批边界/并行上限）；harness-neutral：Capy 原生 / 通用 agent harness / 人工串行（非 Capy 不依赖 Capy 工具），排队/重试、证据汇总；不自动合并/发布 | `$efe-swarm` |
 | PC 并行 | 独立 worktree/端口/缓存/浏览器会话，共享文件单写端，汇合交叉回归 | `$efe-pc-parallel` |
@@ -141,11 +143,12 @@ python3 tools/efe_feedback.py --root <项目根> --json
 
 - **自动完成 ≠ 自动审批**：不得伪造 `pass`，不得自动合并/发布/改生产/写库/绕过人类签认；最终输出必须分列已通过、失败、未测、模拟、待人工。
 - **技术方案门禁**：不替代人类技术决策；人类方案不重写；只有需求时自动生成的是“AI 草案，需人类审核”，未通过 solution-review 门禁或未 `human_approved` 前不生成 worker-plan、不开始实现。
-- **工具缺失 ≠ 业务失败**：缺失必需/按栈需要工具时明确 `BLOCKED_TOOL`/降级说明并建议安装或回退，不判 PASS/FAIL、不伪造通过。
+- **工具缺失 ≠ 业务失败**：缺失必需/按栈需要工具时明确 `BLOCKED_TOOL`/降级说明并建议安装或回退，不判 PASS/FAIL、不伪造通过；补装必须经 `$efe-env-setup` 先向用户说明并取得确认，安装后重新运行 preflight 与相关 profile 复检，未确认不得静默安装或改全局环境。
 - **worker 调度**：`worker-plan` 自动生成；默认不自动创建线程/不消耗平台额度，Capy 原生创建 worker 需具备 Capy crew/thread 权限且用户明确确认；非 Capy 使用 `swarm-workers/<lane>.md` 通用 harness 或人工串行；一个文件一个 owner、实现与审核分离。
 - **swarm 调度**：`$efe-swarm` 仅在 solution-review 通过且 `human_approved=true`、worker-plan 已生成/结构合法时输出 `swarm-dispatch.md/json` 与 `swarm-workers/<lane>.md`；缺任一停在 `pending_human`/`BLOCKED`、不生成 worker brief；离线只读、不调用平台 API、不自动启动外部 CLI/agent、不创建线程/不消耗额度；Capy 原生创建 worker 需用户明确确认与 Captain 权限；非 Capy 通用 harness / 人工串行不依赖 Capy 工具、如实标注串行、不伪造 worker；测试/审核独立于实现、一个文件一个 owner；不自动合并/发布/写生产。
 - **自动接续边界**：激活检测与 hooks/常驻规则只提供状态、阶段与路由指引，是软约束，不能替代门禁脚本、CI 与人工审批；非 EFE 项目/闲聊不注入；Capy hooks fail-open、只读固定产物、不联网、不执行目标项目代码、不读敏感内容；插件版本更新后配对设备需重新批准 hooks；非 Capy 仅覆盖真实读取规则文件并安装技能的 harness，不夸大自动能力；不自动合并/发布/写生产/伪造 PASS。
 - **新增工作流边界**：`$efe-verify`/`$efe-how`/`$efe-adversarial`/`$efe-playbooks` 与 `docs/10-engineering-principles.md` 只提供流程与判断依据，不替代 `fence_gate.py`/`fence_profiles.py`/profile 检查、8 条清单、独立审核与人工审批；Bombadil/Hegel 等外部工具为可选能力（缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖、不全局安装）；任何 playbook/overnight 都不自动合并、不自动发布、不夜间自动部署；外部来源与许可见 `THIRD_PARTY_NOTICES.md`。
+- **审核 / RSI / 环境补齐边界**：`$efe-review` 只做审核/验收执行、视觉复审、UI 质量清单与注释审计，不承担 RSI 学习与信任评估；`$efe-rsi` 只做自循环、学习、信任曲线与 `lessons-ledger.tsv` 固化，不执行代码/视觉审核；`$efe-env-setup` 安装或修改环境前必须先说明将安装什么/包管理器/影响范围并取得用户确认，未确认不得静默安装或改全局环境，安装后必须重新运行 `tools/efe_preflight.py` 与相关 profile 复检，失败/拒绝/受限保留 `BLOCKED_TOOL`/降级说明，不伪造 PASS；不改变现有门禁/退出码/人工审批边界。
 - 退出码 `0` 只表示材料/所跑检查通过，可进入人工审核；`production_acceptance` 固定 `not_determined`。
 - 本 skill 是流程指引，**不能自动强制门禁**；门禁由脚本退出码、CI 与人工审批执行。
 - 必须人工审批：技术方案/草案确认（human_approved）、凭据/TLS、全局变量、范围/基线变更、真实外部对接/设备、临床/财务/发布签认、不可逆动作、合并/发布、信任阶段升级。

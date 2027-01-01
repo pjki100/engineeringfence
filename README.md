@@ -25,7 +25,7 @@
 
 | 方式 | 操作 |
 | --- | --- |
-| **Capy 插件（推荐）** | 打开 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>，或在 Settings → MCP & plugins → Add your own → GitHub repository 粘贴仓库 URL；安装后输入 `$efe`。v1.6.0 起插件带原生 hooks（`sessionStart`/`userPrompt`/`beforeCompact`），**配对设备需在 Settings → Devices → Plugin hooks 重新批准**；云机器自动运行 |
+| **Capy 插件（推荐）** | 打开 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>，或在 Settings → MCP & plugins → Add your own → GitHub repository 粘贴仓库 URL；安装后输入 `$efe`。v1.7.0 起插件带原生 hooks（`sessionStart`/`userPrompt`/`beforeCompact`），**配对设备需在 Settings → Devices → Plugin hooks 重新批准**；云机器自动运行 |
 | **分支预览（插件开发分支）** | <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence/tree/feat/capy-plugin> |
 | **skills.sh CLI** | `npx skills add pjki100/engineeringfence`（Claude Code / Codex / Cursor / Pi / OpenCode / Antigravity 等） |
 
@@ -46,13 +46,15 @@
 | **G. 理解代码 / 架构批判 / 影响半径** | `$efe-how` | 简单问题单代理解释；复杂问题 2–4 个只读角度并行（无权限串行并如实标注）后综合；批判模式先解释再多视角 critic + rubric，按 Act on/Consider/Noted/Dismissed 裁决；blast radius 找出安全所依赖的事实并用真实代码运行证明（未证明写 `unproven`）；只读，不改代码。 |
 | **H. 属性/随机探索与对抗审查** | `$efe-adversarial` | 不变量/属性（accept/reject、roundtrip、等价路径、文档语义定值）、风险面枚举、随机/组合 UI 探索、失败 trace 复现/收缩/台账分诊、fresh agent 不看测试的独立对抗审查；Bombadil/Hegel 等为可选工具（缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖）；不得弱化失败或加宽容度 hack。 |
 | **I. 按任务类型走 EFE 流程** | `$efe-playbooks` | feature / bug-fix / investigation / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight / session pickup / pause safely / authoring-a-skill / no-comments / figure-it-out，映射现有门禁、命令与 worker 分工；overnight 只到 verified + CI 绿 + 待人工，不自动合并/发布/夜间自动部署。 |
-| **J. 学习循环与 UI 质量** | `$efe-review-rsi`（`references/learning-loop.md`、`references/ui-quality-checklist.md`） | reflect/ruminate/meditate/correct 与 `lessons-ledger.tsv`/信任曲线/O08/O10 衔接（不另起台账）；PC/小程序/视觉复审按实用 UI/交互质量清单检查（同心圆角、tabular-nums、命中区 ≥40×40、reduced-motion、transition 指定属性等）。 |
+| **J. 审核与验收把关** | `$efe-review`（`references/ui-quality-checklist.md`） | 8 条审核清单 + 独立视觉复审、UI 对照/布局实测、流程验证审核、功能可用性/风险评估、缺陷单与裁决、UI/交互质量清单、注释与约束审计；不承担 RSI 学习与信任评估。 |
+| **K. RSI 自循环与学习** | `$efe-rsi`（`references/learning-loop.md`） | reflect/ruminate/meditate/correct 与 `lessons-ledger.tsv` 唯一台账、信任曲线（Stage 0–5，不自动升权）、O08 RSI 建议/O09 人类优化建议、规则表/工程原则维护；与 `$efe-feedback`（O10 脱敏上游回馈）和 `$efe-delivery` 分工；不执行代码/视觉审核。 |
+| **L. 环境补齐（缺工具时）** | `$efe-env-setup` | 读取 `efe-output/preflight.md/json` 列出缺失/不可用/待人工确认工具、必要性与影响；**先向用户说明将安装什么、用什么包管理器/版本管理器、影响范围并取得确认**（明确授权“帮我装好”可视为同意；未确认不得静默安装或改全局环境）；优先官方/受信任包管理器与用户级/项目级安装；覆盖 Node/nvm/corepack/pnpm/yarn、Python/uv/pip、Java/Maven、Docker、浏览器；安装后重跑 `tools/efe_preflight.py` 与相关 profile 复检并记录证据；失败/拒绝/受限保留 `BLOCKED_TOOL`/降级说明，不伪造 PASS。 |
 
 **需要你确认的四件事**
 
 1. **方案确认**：人类技术方案或 AI 草案须 `human_approved=true`（`solution-approval.json` / `efe-input.json` 或 `--human-approved`）后才生成 worker-plan、进入开发；确认方式见 §3.1 与 `docs/07-how-to-use.md`。
 2. **Worker 派发确认**：`swarm-dispatch` 为 `ready` 后，开始派发仍需你**明确确认**（方案已确认 ≠ 已授权开线程）；Capy 原生仅在 Captain 具备 crew/thread 权限且你确认后，按波次/批次用 `tools.thread.create` 创建 worker、用 `tools.message.agent` 派发 brief；非 Capy 使用 `swarm-workers/<lane>.md` 通用 agent harness 或人工串行（如实标注串行），不依赖 Capy 工具；不自动开线程/不消耗额度/不自动启动外部 CLI/agent，不伪造 worker 或执行结果。
-3. **缺工具处理**：preflight 发现缺必需/按栈需要工具时，由你决定安装、替代或降级回退；工具缺失不判业务失败，但记 `BLOCKED_TOOL`，不伪造 PASS。
+3. **缺工具处理**：preflight 发现缺必需/按栈需要工具时，由你决定安装、替代或降级回退；需要补齐时加载 `$efe-env-setup`，先说明将安装什么/包管理器/影响范围并取得你的确认后再安装，安装后重新运行 preflight 与相关 profile 复检；**未确认不得静默安装或改全局环境**；工具缺失不判业务失败，但记 `BLOCKED_TOOL`，不伪造 PASS。
 4. **合并/发布审批**：PR 合并、发布、生产写入、凭据/TLS、真实外部对接/设备与信任升级必须由人类审批；swarm 不自动合并/发布/写生产/写库，工具不自动改 main。
 
 **`efe-output/` 主要产物**：`preflight.md/json`、`solution-review.md/json`、按需 `technical-solution.draft.md`、门禁通过后 `worker-plan.md/json`、`swarm-dispatch.md/json`（worker 调度清单；默认不自动开线程）、`swarm-workers/<lane>.md`（就绪后每个 worker 的自包含 brief；`--no-worker-briefs` 可跳过）、`efe-summary.md`、`efe-results.json`、`profiles/<name>.json`、`delivery-outputs.draft.json`、`QUALITY_GATE_REPORT.draft.md`、`QUALITY_GATE_DECISION.draft.json`（恒 `pass=false`）、`pending-human.md`；O10 回馈在 `efe-output/feedback/`（`feedback.md`、`feedback.json`、可选 patch 与 `pending-human.md`）。通过门禁并生成 `worker-plan.md/json` 后，运行 `$efe-swarm` 生成 `swarm-dispatch.md/json` 与 `swarm-workers/<lane>.md`，按波次/批次与执行模式（Capy 原生 / 通用 harness / 人工串行）派发（见场景 E）；默认只产出调度清单与 brief，不自动创建 worker 线程、不消耗额度、不自动启动外部 CLI/agent。
@@ -69,7 +71,7 @@
 - `userPrompt`：按自然语言场景追加路由（继续/前端/修 bug/排查/重构/测试/验收/审查/PR/小程序/后端/性能等）；显式 `$efe`/`$skill`、闲聊与未命中场景不重复注入。
 - `beforeCompact`：保留阶段/下一步摘要供压缩后继续。
 - 只读固定产物（只取枚举/布尔/计数），不联网、不执行目标项目代码、不读凭据/敏感内容、不回显绝对路径或用户输入；输出长度受控。代码变更通过落盘产物（worker 报告、验证 skill/feature map、证据、门禁结果）体现，下一轮 `sessionStart` 自动更新阶段。
-- **配对设备升级到 v1.6.0 后需重新批准 hooks**（审批绑定整包摘要）；未批准时 `.capy/rules/efe-guard.md` 与 `AGENTS.md`/`CLAUDE.md` 规则可作为回退。
+- **配对设备升级到 v1.7.0 后需重新批准 hooks**（审批绑定整包摘要）；未批准时 `.capy/rules/efe-guard.md` 与 `AGENTS.md`/`CLAUDE.md` 规则可作为回退。
 
 **非 Capy（可移植常驻规则）**：`tools/efe_activate.py` 幂等安装带 `<!-- efe-guard:start/end -->` 标记的规则（保留用户内容、不覆盖已有无标记文件），默认目标 `all`：
 
@@ -87,7 +89,7 @@ python3 tools/efe_activate.py --root <项目根> --install-rules --targets capy,
 | Codex / 通用 | 根 `AGENTS.md` 标记块 | `AGENTS.md` | 需安装技能；规则不强制门禁 |
 | 手动/其他 | 复制 [`templates/efe-guard.md`](./templates/efe-guard.md) 标记块 | 任意常驻规则文件 | 手工维护；不夸大为自动 hook |
 
-**自动可做 vs 必须停下等人类**：可逆、离线、可复核的动作（读取/核对产物、preflight、方案审核/AI 草案、worker-plan、swarm 清单/brief 生成、静态检查、修可逆静态问题、写草稿/证据、更新台账/规则、生成脱敏回馈包）可直接推进；**方案确认 `human_approved=true`、创建 worker/并行派发、凭据/TLS/真实外部系统/不可逆动作、合并/发布/生产写入、公开 PR 提交授权、信任升级**必须停下等人类确认；不伪造 PASS/证据，不自动合并、不自动发布、不自动写生产。技能 description 已加入自然语言触发词与“已激活项目无需再次 `$efe`”说明（全部 ≤1024 字符）；非 Capy 的实际自动能力取决于 harness 是否读取规则文件并加载已安装技能，不夸大。
+**自动可做 vs 必须停下等人类**：可逆、离线、可复核的动作（读取/核对产物、preflight、方案审核/AI 草案、worker-plan、swarm 清单/brief 生成、静态检查、修可逆静态问题、写草稿/证据、更新台账/规则、生成脱敏回馈包）可直接推进；**方案确认 `human_approved=true`、创建 worker/并行派发、凭据/TLS/真实外部系统/不可逆动作、合并/发布/生产写入、公开 PR 提交授权、信任升级**必须停下等人类确认；不伪造 PASS/证据，不自动合并、不自动发布、不自动写生产。技能 description 已加入自然语言触发词与“已激活项目无需再次 `$efe`”说明（17 个技能，全部 ≤1024 字符）；非 Capy 的实际自动能力取决于 harness 是否读取规则文件并加载已安装技能，不夸大。
 
 
 ## 3. 3 分钟上手
@@ -243,7 +245,9 @@ flowchart LR
 | 代码理解与架构批判 | `$efe-how`；`skills/efe-how/references/{critique-rubric,prompts}.md` | 解释（Overview/Key Concepts/How It Works/Where Things Live/Gotchas）、批判裁决（Act on/Consider/Noted/Dismissed）、blast radius（安全事实 + 运行证明或 `unproven`） | 只读；简单单代理/复杂 2–4 只读角度并行（无权限串行并注明）；每条结论带真实 file:line；不编造 caller/API |
 | 对抗与属性验证（可选工具） | `$efe-adversarial`；`references/{pbt-review-checklist,bombadil-optional}.md` | 风险面覆盖清单、属性测试/探索结果、trace/复现/收缩证据、独立对抗审查报告 | Bombadil/Hegel 可选、不随附二进制、不全局安装；缺失记 `BLOCKED_TOOL`/未运行；不弱化失败属性、不加宽容度 hack；不替代真实驱动与人工验收 |
 | 场景 playbooks | `$efe-playbooks`；`references/playbooks.md` | 任务型步骤与验收/反例；决策日志、基线→对比、失败→通过、等价性证明等证据 | 映射现有门禁/命令/worker 分工；**不自动合并、不自动发布、不夜间自动部署**；人工审批不可绕过 |
-| 学习循环与 UI 质量 | `$efe-review-rsi`（`references/learning-loop.md`、`references/ui-quality-checklist.md`）；`docs/10-engineering-principles.md` | Reflect/Ruminate/Meditate Summary、规则表（规则→强制）、原则引用、UI/交互缺陷单 | 复用 `lessons-ledger.tsv`/信任曲线/O08/O10，不另起台账；判断类原则保留并附反例；不替代 8 条清单、像素门禁与人工签认 |
+| 审核与验收把关 | `$efe-review`（`references/ui-quality-checklist.md`）；`docs/03-three-gates.md` §4 | 8 条清单/独立视觉复审、UI 对照/布局实测、流程/可用性/风险审核、缺陷单与裁决、UI 质量清单、注释与约束审计 | 不承担 RSI 学习与信任评估；不替代人类验收、像素门禁与签认；独立审核者从零审核 |
+| RSI 自循环与学习 | `$efe-rsi`（`references/learning-loop.md`）；`docs/02-trust-curve.md`、`docs/04-self-loop.md`、`docs/10-engineering-principles.md` | 信任曲线（Stage 0–5，不自动升权）、reflect/ruminate/meditate/correct、`lessons-ledger.tsv` 唯一台账、O08/O09 建议、规则表/原则维护 | 不执行代码/视觉审核；不另起台账；信任升级/公开 PR/合并发布需人类审批；与 `$efe-feedback`/`$efe-delivery` 分工 |
+| 环境补齐 | `$efe-env-setup` | preflight 缺口表、用户确认记录、安装命令/版本证据、复检前后 preflight/profile 输出、剩余 `BLOCKED_TOOL`/降级说明 | **安装前必须向用户说明将安装什么/包管理器/影响范围并取得确认**（明确“帮我装好”可视为同意）；未确认不得静默安装或改全局环境；不打印凭据、不执行目标项目未知脚本、不盲目装可选工具；失败不伪造 PASS |
 | 浏览器/桌面取证 | Ego Lite、computer use、Orca CLI、OpenSkyDrive（macOS 实验性） | 截图/断言/布局 JSON/日志 | 工具失败记 `BLOCKED_TOOL`；截图脱敏；同页动作串行；Ego 仅浏览器工具，Space ≠ 登录隔离 |
 | 自动化与人机通道 | automation / incoming webhook / 飞书 / 应用内消息 / 模型路由 | 巡检记录、脱敏摘要、决策留痕 | 不得绕过门闸自动合并；只传脱敏摘要；模型路由不改变红线 |
 | CI | `.github/workflows/fence-ci.yml` | 统一测试 + 8 profile 自测 + `all-profiles` 正式验收正例 | 只用公开合成示例；不联网业务/私有数据、不部署、不付费 |
@@ -265,7 +269,9 @@ flowchart LR
 | PC 并行 | `$efe-pc-parallel` | 独立 worktree/端口/缓存/浏览器会话、共享文件单写端、汇合交叉回归与 UI 同状态对比；UI/交互质量清单与 visual parity |
 | 小程序并行 | `$efe-miniapp-parallel` | 并行隔离/汇合交叉回归、uni-app 静态门禁、合成 PoC 复跑；小程序 UI 质量（触摸目标/安全区/胶囊避让/reduced-motion）与 visual parity |
 | 工具/执行层 | `$efe-tools` | computer use、Ego Lite、Orca CLI、OpenSkyDrive、automation/incoming webhook、飞书、模型路由、可选 Bombadil/Hegel 与只读子代理/线程路由及 `BLOCKED_TOOL` 约束 |
-| 审核与 RSI | `$efe-review-rsi` | 8 条清单 + 视觉复审、UI 对照、流程/可用性/风险、信任曲线、RSI、学习循环（reflect/ruminate/meditate/correct）、UI/交互质量清单、注释与约束审计、人类优化建议 |
+| 审核与验收把关 | `$efe-review` | 8 条清单 + 独立视觉复审、UI 对照/布局实测、流程验证审核、功能可用性/风险评估、缺陷单与裁决、UI/交互质量清单、注释与约束审计（no-comments）；不承担 RSI 学习/信任评估 |
+| RSI 自循环与学习 | `$efe-rsi` | 信任曲线（Stage 0–5，不自动升权）、RSI 自循环四环、reflect/ruminate/meditate/correct、`lessons-ledger.tsv` 唯一台账、O08 RSI 建议/O09 人类优化建议、规则表/工程原则维护；与 `$efe-feedback`/`$efe-delivery` 分工 |
+| 环境补齐 | `$efe-env-setup` | 读取 `efe-output/preflight.md/json` 列出缺口与推荐安装方式；先向用户说明安装内容/包管理器/影响范围并取得确认后再安装；覆盖 Windows/macOS/Linux 常见 Node/Python/Java/Maven/Docker/浏览器；用户级/项目级优先、不静默安装/不改全局环境/不打印凭据；安装后重跑 `tools/efe_preflight.py` 与相关 profile 复检并记录证据；失败/拒绝保留 `BLOCKED_TOOL`/降级，不伪造 PASS |
 | 上游回馈 | `$efe-feedback` | O10 脱敏 RSI 回馈包、私有内容/越界拒绝、`no_upstream_change`、待人工与授权公开 PR（direct/fork）；与学习循环衔接 |
 
 ## 7. 参考来源
@@ -273,11 +279,11 @@ flowchart LR
 | 来源 | 采用内容 | 边界 |
 | --- | --- | --- |
 | [pstack](https://github.com/backnotprop/pstack)（[cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack)，作者 Lauren Tan / Poteto；MIT） | 工程原则与 skills 风格（`show-me-your-work`、`correct`、`no-prose`、`blast-radius`、`create-verification-skill` / `maintain-verification-skill`、`interrogate`、`figure-it-out`、`no-comments`、`swarm` 等）与任务 playbooks（feature/bug-fix/investigation/refactor/perf/visual-parity/multi-phase-plan/opening-a-pr/shipping/autonomous/session-pickup/pause-safely/authoring-a-skill）；本仓库插件/技能布局参考其根 `plugin.json` + `skills/<name>/SKILL.md` | 中文改写并映射 EFE 门禁/红线；不照搬 pstack 原文、Cursor 专属工具/模型 slug、自动合并或夜间自动发布；不安装也可用（已整合为 `$efe-verify`/`$efe-how`/`$efe-adversarial`/`$efe-playbooks` 与 `docs/10`） |
-| [brainmaxxing](https://github.com/poteto/brainmaxxing)（Lauren Tan；MIT） | 持久记忆与学习循环（reflect / ruminate / meditate）、高信号/高频/高影响质量门槛、纠正→结构强制路由、工程原则 | 融入 `$efe-review-rsi` 学习循环与 `docs/04-self-loop.md` §1.1（复用 `lessons-ledger.tsv`/信任曲线/O08/O10，不另起台账）；不采用 Obsidian vault/hooks 作为强制依赖 |
+| [brainmaxxing](https://github.com/poteto/brainmaxxing)（Lauren Tan；MIT） | 持久记忆与学习循环（reflect / ruminate / meditate）、高信号/高频/高影响质量门槛、纠正→结构强制路由、工程原则 | 融入 `$efe-rsi` 学习循环与 `docs/04-self-loop.md` §1.1（复用 `lessons-ledger.tsv`/信任曲线/O08/O10，不另起台账）；不采用 Obsidian vault/hooks 作为强制依赖 |
 | [how](https://github.com/poteto/how)（Lauren Tan；MIT） | 代码解释（简单单代理/复杂 2–4 并行探索）与多视角架构批判 rubric | 中文改写为 `$efe-how`；适配 Capy 子代理/线程；只读，不替代审核与验收 |
 | [verification-skill-example](https://github.com/poteto/verification-skill-example)（**无 LICENSE 文件**） | 项目本地验证 skill + 行为级 feature map（四问、sweep 顺序、proof bar、随代码维护）的结构与做法 | **只学结构与做法，未复制原文、示例应用名/虚构内容或脚本**；独立改写为 `$efe-verify` 与 `templates/verify-*.md` |
 | [bombadil](https://github.com/antithesishq/bombadil)（Antithesis；MIT）与 hegel / hegel-review | Web/终端 UI 属性测试与随机探索（属性/动作生成器、trace 复现/收缩/检查）、PBT 审查清单与独立对抗审查 | 改写为 `$efe-adversarial` 与 `references/`；**可选能力**，不随附二进制、不设强制依赖、不全局安装；缺失记 `BLOCKED_TOOL`/未运行 |
-| [noodle](https://github.com/poteto/noodle)（Lauren Tan；MIT） | 多 agent 编排/角色分工/失败时间盒、plan/execute/quality/refine/review/adversarial-review/testing/debugging、skill authoring、UI/交互打磨原则 | 融入 `$efe-swarm`、`$efe-playbooks`、`$efe-review-rsi/references/ui-quality-checklist.md` 与 PC/小程序技能；不引入 Noodle 运行时、自动合并或绕过人工确认 |
+| [noodle](https://github.com/poteto/noodle)（Lauren Tan；MIT） | 多 agent 编排/角色分工/失败时间盒、plan/execute/quality/refine/review/adversarial-review/testing/debugging、skill authoring、UI/交互打磨原则 | 融入 `$efe-swarm`、`$efe-playbooks`、`$efe-review/references/ui-quality-checklist.md` 与 PC/小程序技能；不引入 Noodle 运行时、自动合并或绕过人工确认 |
 | [Lauren Tan / Poteto 信任曲线](https://blog.hyperindex.org/poteto-2000-prs-a-month-trust-agents/) 与 [信任阶梯图解](http://haolijie.yryc.wang/LaurenTan_TrustLevelToAgent_WithGrokBot.html) | 信任曲线、三根支柱、Stage 0–5 信任阶梯、约束分层、skill eval、纠正固化、园丁 | 信任升级需人类确认，不自动放权 |
 | WorkBuddy 三个行为级技能 | `preflight-no-false-start`（S0–S8）、`delivery-no-pseudoblock`（D1–D12）、`delivery-quality-gate`（G1–G12）；G 已并入 **D1–D15**（只跑一遍） | 原文收录在 [`skills/workbuddy/`](./skills/workbuddy/README.md)，**版权归原作者，不在本仓库 MIT 范围**；本方案只做通用化整合 |
 | Boris Cherny《This is how I use Claude Code today》（X 长帖 2135821781680509089） | 目标式验收、verify 负例、显式非目标、量化巡检、独立复现（映射见 `docs/01` §7） | 不照搬放权/自动合并等做法 |
@@ -291,7 +297,7 @@ flowchart LR
 
 ```text
 .
-├── plugin.json                   # Agent Plugins 清单（name: efe，v1.6.0；extensions["ai.capy"].hooks 指向 hooks/efe-auto-trigger.js）
+├── plugin.json                   # Agent Plugins 清单（name: efe，v1.7.0；extensions["ai.capy"].hooks 指向 hooks/efe-auto-trigger.js）
 ├── THIRD_PARTY_NOTICES.md        # 外部来源、MIT 版权归属与改编边界
 ├── scaffold/README.md            # 本地原包校验与离线初始化
 ├── fence-diagram.html            # 6 页签交互图示（与 docs/assets/fence-diagram/*.png 同版本）
@@ -317,7 +323,7 @@ flowchart LR
 │   ├── efe_run.py                # $efe 默认流水线辅助脚本（preflight → solution-review → worker-plan → profiles；不执行项目命令）
 │   └── efe_feedback.py           # O10 脱敏上游回馈包（默认停在待人工，不自动发 PR）
 ├── profiles/                     # backend / pc / miniapp / performance / api_latency / delivery / ui_compare / flow_verify
-├── skills/                       # efe 及 14 个 efe-* 技能（含 verify/how/adversarial/playbooks 与 references）+ 第三方 workbuddy（不在 MIT）
+├── skills/                       # efe 及 16 个 efe-* 技能（共 17 个；含 review/rsi/env-setup 与 references）+ 第三方 workbuddy（不在 MIT）
 ├── templates/                    # 验收合同、质量门、O01–O10、manifest、台账、feedback-input、verify-skill/verify-feature/verify-features-index、efe-guard 常驻规则模板等
 ├── examples/
 │   ├── all-profiles/             # 8 profile 合成正例（复制到工具仓外运行）
@@ -330,7 +336,7 @@ flowchart LR
 
 [`.github/workflows/fence-ci.yml`](./.github/workflows/fence-ci.yml)：`pull_request`、`push`（`main`）与 `workflow_dispatch` 触发；`permissions: contents: read`；Python 3.12；`concurrency` 取消同分支旧运行。执行：
 
-1. 统一测试：`python -m unittest discover -s tests -v`（覆盖 `fence_gate` / `fence_profiles` / `efe_run` / `efe_preflight` / `efe_solution_review` / `efe_plan` / `efe_swarm` / `efe_feedback`：swarm 严格门禁/调度契约/离线边界、harness-neutral 执行模式与选择、`swarm-workers/<lane>.md` 自包含 brief、`--harness`/`--no-worker-briefs`/`--no-write`、无 Capy 不伪造与旧输出兼容，脱敏回馈包、拒绝场景、`no_upstream_change`、`--dry-run` 与模拟 `gh` 的 direct/fork 提交，不真实发 PR；以及 `test_efe_skill_docs.py` 检查技能 frontmatter/命名/关键契约、相对链接、plugin.json 版本与关键词、`THIRD_PARTY_NOTICES.md` 来源归属与模板四问；`test_efe_auto_trigger.py` 覆盖激活检测、生命周期阶段检测/不漏触发/不误触发、Capy hook 静态契约与执行、prompt 路由、标记/规则幂等、技能 description ≤1024 字符/触发词与文档一致性）
+1. 统一测试：`python -m unittest discover -s tests -v`（覆盖 `fence_gate` / `fence_profiles` / `efe_run` / `efe_preflight` / `efe_solution_review` / `efe_plan` / `efe_swarm` / `efe_feedback`：swarm 严格门禁/调度契约/离线边界、harness-neutral 执行模式与选择、`swarm-workers/<lane>.md` 自包含 brief、`--harness`/`--no-worker-briefs`/`--no-write`、无 Capy 不伪造与旧输出兼容，脱敏回馈包、拒绝场景、`no_upstream_change`、`--dry-run` 与模拟 `gh` 的 direct/fork 提交，不真实发 PR；以及 `test_efe_skill_docs.py` 检查 17 个技能 frontmatter/命名/关键契约、review/rsi 职责分离、旧合并技能名无残留、env-setup 先确认再安装/复检/失败不伪造契约、相对链接、plugin.json v1.7.0 版本与关键词、`THIRD_PARTY_NOTICES.md` 来源归属与模板四问；`test_efe_auto_trigger.py` 覆盖激活检测、生命周期阶段检测/不漏触发/不误触发、Capy hook 静态契约与执行、prompt 路由（审核/RSI/环境补齐拆分）、标记/规则幂等、技能 description ≤1024 字符/触发词与文档一致性）
 2. 八个 profile 各自测试：`profiles/{backend,pc,miniapp,performance,api_latency,delivery,ui_compare,flow_verify}` 的 `test_check.py`
 3. `examples/all-profiles` 正式验收正例（复制到工具仓外运行 `--require-acceptance`）
 
@@ -341,7 +347,7 @@ flowchart LR
 - **skills 不能自动强制门禁**：门禁由脚本退出码、CI 与人工审批共同执行；退出码 0 只表示材料/检查通过，不等于业务验收、合并批准或生产放行。
 - **静态检查 ≠ 完整验收**：backend / pc / miniapp / ui_compare / flow_verify 均为离线证据/静态门禁；真实接口测试、性能压测/发流量、浏览器回归、真机/微信开发者工具验收需独立执行环境。
 - **`$efe` 自动流水线边界**：自动完成 ≠ 自动审批；不伪造 pass，不自动合并/发布/改生产/写库；遇失败/缺测/缺证/凭据/真实外部系统/不可逆动作停在 `BLOCKED` 并输出原因；`quality-gate` 草稿恒 `pass=false`。
-- **工具前置检查边界**：`efe_preflight.py` 只检测当前环境可见命令/标准路径/本地包，不执行目标项目代码、不联网、不安装、不打印凭据；缺失必需/按栈需要工具记 `BLOCKED_TOOL`/降级说明并提醒安装或回退，不把工具缺失当业务失败，不伪造 PASS；`computer use`/`automation` 标需平台/人工确认，OpenSkyDrive 标 macOS 实验性。
+- **工具前置检查边界**：`efe_preflight.py` 只检测当前环境可见命令/标准路径/本地包，不执行目标项目代码、不联网、不安装、不打印凭据；缺失必需/按栈需要工具记 `BLOCKED_TOOL`/降级说明并提醒安装或回退，不把工具缺失当业务失败，不伪造 PASS；`computer use`/`automation` 标需平台/人工确认，OpenSkyDrive 标 macOS 实验性；缺失工具时按 `$efe-env-setup` 先向用户说明并取得确认后安装、复检，不静默安装或改全局环境。
 - **技术方案门禁边界**：`efe_solution_review.py` 不替代人类技术决策；人类方案不重写；只有需求时自动生成的 `technical-solution.draft.md` 是“AI 草案，需人类审核”，未通过门禁或未 `human_approved=true` 不生成 worker-plan、不开始实现。
 - **worker 调度边界**：`efe_plan.py` 自动生成多 worker 分工调度方案（lanes/所有权/波次/证据/审批/风险/并行上限），默认不自动创建线程/不消耗平台额度；Capy 原生创建 worker 需具备 crew/thread 权限且用户明确确认；非 Capy 使用 `swarm-workers/<lane>.md` 通用 harness 或人工串行；一个文件一个 owner、实现与审核分离。
 - **swarm 调度边界**：`$efe-swarm` / `tools/efe_swarm.py` 只读取已通过门禁且人工确认的 `solution-review.json` 与 `worker-plan.json`，产出 `swarm-dispatch.md/json` 与 `swarm-workers/<lane>.md`；缺任一条件停在 `pending_human`/`BLOCKED`、不生成 worker brief、不写出 brief 文件；离线只读、不调用平台 API、不自动启动外部 CLI/agent、不创建线程/不消耗额度；Capy 原生创建 worker 需用户明确确认与 Captain 权限；非 Capy（Cursor/Claude Code/Codex/其他 harness）使用单个 brief 文件，无并行能力时按 `dispatch_batches`/`run_order` 人工串行并如实标注，不依赖 Capy 工具、无 Capy 权限绝不声称已创建线程/worker；测试/审核独立于实现、一个文件一个 owner；不自动合并/发布/写生产。
@@ -350,7 +356,7 @@ flowchart LR
 - **验证 skill / feature map 边界**：`$efe-verify` 生成/维护项目本地 `verify-<app>` 与行为级 feature map；必须实跑并保留证据，清理不删证据；不修改产品代码让验证变绿；产品回归只报告；维护通道只提交已证明修正（clean/changed/blocked）；不替代 `flow_verify`/`ui_compare` 门禁、8 条清单、视觉复审与人工验收。
 - **理解/批判/对抗边界**：`$efe-how` 只读，不替代真实运行证据；`$efe-adversarial` 的 Bombadil/Hegel 等工具为可选能力（不随附二进制、不全局安装、缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖）；不得弱化/删除失败属性或加宽容度 hack；独立对抗审查者不得是实现者本人。
 - **playbooks / overnight 边界**：`$efe-playbooks` 与 figure-it-out 只映射流程与纪律，不新增绕过人工审批的自动合并、自动发布、夜间自动部署或生产写入；overnight/autonomous 只推进到 verified + CI 绿 + 待人工审批；合并/发布仍需人类批准。
-- **学习循环边界**：reflect/ruminate/meditate/correct 融入现有 RSI/`lessons-ledger.tsv`/信任曲线/O08/O10，不另起重复台账；原则见 `docs/10-engineering-principles.md`，规则表“规则 → 由什么强制”须随纠正维护；判断类原则保留并附反例。
+- **审核 / RSI / 环境补齐边界**：`$efe-review` 只做审核/验收执行、视觉复审、UI 质量清单与注释审计，`$efe-rsi` 只做自循环、学习循环、信任曲线与 `lessons-ledger.tsv` 唯一台账（不另起重复台账，不执行代码/视觉审核），两者与 `$efe-feedback`（O10 脱敏上游回馈）/`$efe-delivery` 分工；`$efe-env-setup` 安装或修改环境前必须向用户说明将安装什么/包管理器/版本管理器/影响范围并取得确认（明确授权“帮我装好”可视为同意；未确认不得静默安装或改全局环境），优先官方/受信任包管理器与用户级/项目级安装，避免未经批准的 sudo/admin/curl|sh/未知脚本，不打印凭据、不执行目标项目未知脚本，安装后重跑 `tools/efe_preflight.py` 与相关 profile 复检并记录证据，失败/拒绝/受限保留 `BLOCKED_TOOL`/降级说明，不伪造 PASS，不改变现有门禁/退出码/人工审批边界；原则见 `docs/10-engineering-principles.md`，规则表“规则 → 由什么强制”须随纠正维护。
 - **第三方范围**：`skills/workbuddy/` 原文不在 MIT 范围；PoC 依赖的第三方许可见 `THIRD_PARTY_NOTICES.md`。本轮整合的 MIT 来源（pstack、brainmaxxing、how、noodle、bombadil/hegel）版权归属与许可文本见根 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)；`verification-skill-example` 无 LICENSE，只学结构与做法、未复制原文；外部仓库未提交进本仓库，Bombadil/Hegel/Noodle 运行时未分发。
 - **自动接续边界**：激活标记 + 真实产物阶段检测 + Capy hooks/常驻规则只提供上下文与路由指引（软约束），不能替代门禁脚本/CI/人工审批；非 EFE 项目与闲聊不注入；Capy hooks fail-open、只读固定产物、不联网、不执行目标项目代码、不读敏感内容；配对设备升级插件版本后需重新批准 hooks；非 Capy 仅覆盖真实读取规则文件并已安装技能的 harness，不夸大自动能力；不自动合并/发布/写生产/伪造 PASS。
 - **待人工**：合并/发布审批、真实外部对接/设备签认、凭据/TLS、全局变量与范围变更、信任阶段升级、人类验收。
