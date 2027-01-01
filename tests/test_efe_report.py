@@ -202,14 +202,14 @@ class BuildReportTests(ReportTestBase):
         self.assertIn("登录页正常显示表单", text)
         self.assertIn("data:image/png;base64,", text)
 
-    def test_manifest_sections_support_external_tool_report(self):
+    def test_manifest_sections_support_custom_report(self):
         target = self.root / "ext"
         (target / "shots").mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / "examples" / "all-profiles" / "ui-compare" / "actual" / "home.png", target / "shots" / "home.png")
         write_json(target / "report-manifest.json", {
             "schema_version": 1,
-            "title": "外部 UI 工具报告（适配后的人类可读版）",
-            "source": "ui-compass-like-tool",
+            "title": "UI 对比汇总报告（report-manifest 适配）",
+            "source": "ui-compare-summary",
             "notes": ["本清单为通用输入规范示例，不代表真实集成。"],
             "sections": [
                 {
@@ -232,7 +232,7 @@ class BuildReportTests(ReportTestBase):
         self.assertEqual(data["embedded_images"], 1)
         self.assertEqual(len(data["missing_evidence"]), 1)
         text = (target / "report.html").read_text(encoding="utf-8")
-        self.assertIn("外部 UI 工具报告", text)
+        self.assertIn("UI 对比汇总报告", text)
         self.assertIn("首页默认态", text)
         self.assertIn("缺失 / 未采集", text)
         check_code, check_out = run_cli("--check-report", str(target / "report.html"), "--json")

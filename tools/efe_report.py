@@ -9,8 +9,8 @@ machine evidence:
 - ui-compare/manifest.json (+ optional ui_compare result JSON) -> side-by-side images
 - flow-verification/plan.json + results.json (or flow-evidence.json) -> flow steps
 - profile result JSONs (efe-output/profiles/*.json) -> gate verdicts
-- report-manifest.json -> generic sections/figures/tables for arbitrary or
-  external tool reports (for example an agent-oriented UI tool report)
+- report-manifest.json -> custom sections/figures/tables beyond built-in
+  evidence (for example a UI compare summary)
 
 Human-facing rules enforced by this tool:
 - screenshots are embedded as base64 data URIs with captions and click-to-zoom;
@@ -1704,7 +1704,7 @@ def render_manifest_sections(builder: ReportBuilder, manifests: List[Dict[str, A
     for manifest in manifests:
         out.append('<section class="card" id="manifest-%s">' % esc(re.sub(r"[^a-zA-Z0-9_-]+", "-", Path(manifest["path"]).stem)))
         out.append('<div class="section-head"><h2>%s</h2>%s</div>' % (
-            esc(manifest["title"] or "通用报告章节（外部/自定义输入）"),
+            esc(manifest["title"] or "自定义报告章节（report-manifest.json 输入）"),
             badge_html("pending", "输入清单"),
         ))
         lead = []
@@ -1912,7 +1912,7 @@ def build_report(root: Path, args: argparse.Namespace) -> Tuple[str, Dict[str, A
     if manifests:
         html_part, info, _ = render_manifest_sections(builder, manifests)
         section_html.append(html_part)
-        section_meta.append({"id": "manifest", "title": "通用/外部报告章节", **info})
+        section_meta.append({"id": "manifest", "title": "自定义报告章节", **info})
 
     # Overall status and counts
     if delivery_counts is not None and delivery_overall is not None:
@@ -2011,7 +2011,7 @@ def build_report(root: Path, args: argparse.Namespace) -> Tuple[str, Dict[str, A
     if profiles:
         toc_links.append('<a href="#profiles">Profile 门禁结果</a>')
     if manifests:
-        toc_links.append('<a href="#manifest-%s">通用/外部报告章节</a>' % esc(re.sub(r"[^a-zA-Z0-9_-]+", "-", Path(manifests[0]["path"]).stem)))
+        toc_links.append('<a href="#manifest-%s">自定义报告章节</a>' % esc(re.sub(r"[^a-zA-Z0-9_-]+", "-", Path(manifests[0]["path"]).stem)))
     toc_links.append('<a href="#evidence-index">证据索引</a>')
     toc_links.append('<a href="#boundaries">边界与重新生成</a>')
 
@@ -2056,7 +2056,7 @@ def build_report(root: Path, args: argparse.Namespace) -> Tuple[str, Dict[str, A
     if profiles:
         src_rows.append(("Profile 结果", "、".join("<code>%s</code>" % esc(e["path"]) for e in profiles)))
     if manifests:
-        src_rows.append(("通用/外部清单", "、".join("<code>%s</code>" % esc(m["path"]) for m in manifests)))
+        src_rows.append(("自定义报告清单", "、".join("<code>%s</code>" % esc(m["path"]) for m in manifests)))
     if src_rows:
         overview.append(kv_table([(k, v) for k, v in src_rows]))
     if notes:
@@ -2424,7 +2424,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ui-result", default=None, help="ui_compare result JSON path inside --root (optional)")
     p.add_argument("--flow-verification", default=None, help="flow-verification dir or plan JSON inside --root")
     p.add_argument("--profile-results", default=None, help="profile result JSON file or directory inside --root")
-    p.add_argument("--manifest", action="append", default=None, help="generic report-manifest.json path inside --root (repeatable)")
+    p.add_argument("--manifest", action="append", default=None, help="custom report-manifest.json path inside --root (repeatable)")
     p.add_argument("--title", default="", help="override report title")
     p.add_argument("--project", default="", help="override project name")
     p.add_argument("--head", default="", help="override tested head SHA")

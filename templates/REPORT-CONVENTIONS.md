@@ -1,6 +1,6 @@
 # 人类可读报告约定（REPORT-CONVENTIONS）
 
-> 适用：所有“给人看的” EFE 交付物与测试报告——O01–O10 交付输出（`delivery-outputs.md` 及各 O 项报告）、质量门报告（`QUALITY_GATE_REPORT.md`）、UI 对比/视觉复审报告（O03）、流程验证报告（O04）、接口/性能/API-3S 报告（O02）、验证 skill 报告、冒烟/功能验证报告、swarm / 集成 / worker handoff 报告、以及外部工具（如 UI Compass 等 agent 向报告）的适配结果。
+> 适用：所有“给人看的” EFE 交付物与测试报告——O01–O10 交付输出（`delivery-outputs.md` 及各 O 项报告）、质量门报告（`QUALITY_GATE_REPORT.md`）、UI 对比/视觉复审报告（O03 / `ui_compare`）、流程验证报告（O04）、接口/性能/API-3S 报告（O02）、验证 skill 报告、冒烟/功能验证报告、swarm / 集成 / worker handoff 报告，以及内置输入之外的自定义报告（`report-manifest.json`）。
 > 一句话：**给人看的必须显性、可视、自包含、直接能看懂；机器 JSON 原样保留，但人类版本不能只给路径。**
 
 ## 1. 两条并行产物：机器 JSON vs 人类报告
@@ -49,7 +49,7 @@
 | 截图过大/格式不支持 | “无法内嵌”占位 + 原因；可压缩/转存后再生成 |
 | 非图片二进制证据（如 patch.diff 之外的二进制） | 列大小、SHA-256 摘要与可追溯路径，不宣称“已展示内容” |
 | 文本证据（md/txt/log/csv/json） | 以转义文本摘要折叠展示；只给摘要与路径 |
-| 外部工具只给了 agent 向报告/相对路径 | 先转写为 `report-manifest.json`（截图路径 + 图注 + 状态分列 + 表格），再用 `tools/efe_report.py` 生成自包含 HTML；本仓没有具体工具（如 UI Compass）集成，不编造集成 |
+| UI 对比/自定义报告只给了相对路径 | 内置 `ui-compare/manifest.json` 直接渲染并排对比图；其余先转写为 `report-manifest.json`（截图路径 + 图注 + 状态分列 + 表格），再用 `tools/efe_report.py` 生成自包含 HTML |
 
 ## 7. 生成与校验命令
 
@@ -61,7 +61,7 @@ python3 tools/efe_report.py --root <项目根> --out efe-output/human-report.htm
 python3 tools/efe_report.py --check-report efe-output/human-report.html
 python3 tools/efe_report.py --check-report verification/<lane>/<slice>/report.md
 
-# 外部工具/自定义报告用通用清单输入
+# 自定义报告用通用清单输入（内置交付索引、UI 对比、流程验证、profile 结果自动探测）
 python3 tools/efe_report.py --root <项目根> --manifest report-manifest.json --out efe-output/human-report.html
 ```
 
