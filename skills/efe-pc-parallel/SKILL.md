@@ -1,9 +1,11 @@
 ---
 name: efe-pc-parallel
-description: "EFE PC 端并行开发与测试：多个 agent 并行开发 Vue 3 + TypeScript PC 管理端时的隔离与汇合规范——独立 git worktree/分支与文件所有权、独立 dev server 端口与严格端口模式、独立构建缓存/输出、独立浏览器 profile/会话与测试账号或 mock、共享组件与依赖锁文件串行协调；各自运行 pc profile、vue-tsc/ESLint、单测与浏览器截图回归，汇合后重建同一版本跑全量检查、交叉回归与 UI 同状态对比，任一失败整体拒绝；并衔接项目验证 skill/feature map、visual parity playbook 与 UI/交互质量清单。用户要并行开发/测试 PC 前端或排查端口/缓存/登录态串扰时使用。"
+description: "EFE PC 端并行开发与测试：多个 agent 并行开发 Vue 3 + TypeScript PC 管理端时的隔离与汇合规范——独立 git worktree/分支与文件所有权、独立 dev server 端口与严格端口模式、独立构建缓存/输出、独立浏览器 profile/会话与测试账号或 mock、共享组件与依赖锁文件串行协调；各自运行 pc profile、vue-tsc/ESLint、单测与浏览器截图回归，汇合后重建同一版本跑全量检查、交叉回归与 UI 同状态对比，任一失败整体拒绝；并衔接项目验证 skill/feature map、visual parity playbook 与 UI/交互质量清单。用户要并行开发/测试 PC 前端或排查端口/缓存/登录态串扰时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“前端/PC 页面/Vue 并行开发/端口或登录态串扰/UI 对比”时使用。"
 ---
 
 # EFE · PC 端并行开发与测试
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。规则：`profiles/pc/README.md`（§2.3 并行模式）、`docs/08-profile-entry.md`、`docs/05-agent-invocation.md`。PC 并行与小程序并行并列，均为 EFE 的一个专题，不替代后端/性能/交付流程（总入口见 `$efe`）。
 

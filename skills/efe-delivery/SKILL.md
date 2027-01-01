@@ -1,9 +1,11 @@
 ---
 name: efe-delivery
-description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与交付前 D1–D15 自检、验收合同、质量门报告/QUALITY_GATE_DECISION.json、三路审查、8 条清单+视觉复审，以及 O01–O10 通用交付输出（模块、接口测试、UI 对照、流程验证、可用性、风险、信任曲线、RSI、人类优化建议、脱敏上游 patch/PR），并衔接项目本地验证 skill/feature map、代码理解批判、对抗验证与场景 playbooks。用户准备交付/验收、写质量门材料、补 O01–O10 或做上游回馈时使用。"
+description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与交付前 D1–D15 自检、验收合同、质量门报告/QUALITY_GATE_DECISION.json、三路审查、8 条清单+视觉复审，以及 O01–O10 通用交付输出（模块、接口测试、UI 对照、流程验证、可用性、风险、信任曲线、RSI、人类优化建议、脱敏上游 patch/PR），并衔接项目本地验证 skill/feature map、代码理解批判、对抗验证与场景 playbooks。用户准备交付/验收、写质量门材料、补 O01–O10 或做上游回馈时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“验收/交付/质量门/提交前检查/O01–O10/补齐证据/写报告”时使用。"
 ---
 
 # EFE · 交付闸门与 O01–O10 交付输出
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。完整规则：`docs/03-three-gates.md`、`docs/09-delivery-outputs.md`。
 

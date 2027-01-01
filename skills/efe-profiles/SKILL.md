@@ -1,9 +1,11 @@
 ---
 name: efe-profiles
-description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/RuoYi、严格 MVC、单表使用脚手架 MyBatis-Plus 封装、手写/自定义 SQL 在 Mapper XML、新业务表八字段、建表迁移）、PC 前端（Vue 3 + TypeScript）、小程序（uni-app→mp-weixin）、性能预算与结果、API-3S 接口延迟、O01–O10 交付输出、UI 对比（ui_compare）与流程验证（flow_verify）；区分预检与 --require-acceptance 正式验收。用户要跑工程围栏检查、配置 fence-profiles.json、查看某个 profile 规则或排查退出码 0/1/2/3 时使用。"
+description: "EFE 静态与证据 profiles：用统一入口检查后端（Java/RuoYi、严格 MVC、单表使用脚手架 MyBatis-Plus 封装、手写/自定义 SQL 在 Mapper XML、新业务表八字段、建表迁移）、PC 前端（Vue 3 + TypeScript）、小程序（uni-app→mp-weixin）、性能预算与结果、API-3S 接口延迟、O01–O10 交付输出、UI 对比（ui_compare）与流程验证（flow_verify）；区分预检与 --require-acceptance 正式验收。用户要跑工程围栏检查、配置 fence-profiles.json、查看某个 profile 规则或排查退出码 0/1/2/3 时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“跑规范检查/静态检查/fence-profiles/前端/后端/小程序/性能 profile”时使用。"
 ---
 
 # EFE · 八项 profiles 检查
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。所有 `check.py` 只读、离线、仅 Python 3.10+ 标准库；**不执行目标项目命令、不联网、不发流量**。一键运行可用 `$efe`（`python3 tools/efe_run.py --root <项目根>`）。
 

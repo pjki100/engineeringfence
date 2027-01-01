@@ -1,9 +1,11 @@
 ---
 name: efe-how
-description: "EFE 代码理解与架构批判：回答“X 怎么工作”、走读子系统/功能流、判断放置与所有权；简单问题单代理一次解释，复杂问题拆 2–4 个只读探索角度并行取证再综合；批判模式先解释后用多视角 critic 与 rubric（抽象契合 / 数据模型 / 边界纪律 / 演进准备 / 复杂度与价值 / 一致性）找架构问题，按 Act on / Consider / Noted / Dismissed 裁决；附 blast-radius 子流程（找出安全所依赖的一个事实并用真实代码运行证明，未证明写 unproven）。适配 Capy 线程/子代理与模型路由。用户问代码怎么工作、要不要重构、改动会影响什么或要做架构批判时使用。"
+description: "EFE 代码理解与架构批判：回答“X 怎么工作”、走读子系统/功能流、判断放置与所有权；简单问题单代理一次解释，复杂问题拆 2–4 个只读探索角度并行取证再综合；批判模式先解释后用多视角 critic 与 rubric（抽象契合 / 数据模型 / 边界纪律 / 演进准备 / 复杂度与价值 / 一致性）找架构问题，按 Act on / Consider / Noted / Dismissed 裁决；附 blast-radius 子流程（找出安全所依赖的一个事实并用真实代码运行证明，未证明写 unproven）。适配 Capy 线程/子代理与模型路由。用户问代码怎么工作、要不要重构、改动会影响什么或要做架构批判时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“这段代码怎么工作/为什么这样/架构批判/影响面/blast radius”时使用。"
 ---
 
 # EFE · 代码理解与架构批判（`$efe-how`）
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。依据：`docs/03-three-gates.md`（S0/S2）、`docs/05-agent-invocation.md`、`docs/10-engineering-principles.md`；参考 `templates/verify-feature.md`、`templates/acceptance-contract.md`。
 

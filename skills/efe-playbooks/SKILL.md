@@ -1,9 +1,11 @@
 ---
 name: efe-playbooks
-description: "EFE 场景 playbooks：把 pstack/noodle 的任务型工作流映射到 EFE 现有门禁、命令与 worker 分工——feature、bug-fix（复现→二分→根因→失败测试先行→同面验证）、investigation（只读）、refactor（先钉行为契约/等价性证明）、perf（先基线+测量+性能口诀）、visual parity（基线即规格、图像差异为零）、multi-phase plan、opening-a-PR、shipping/PR 跟进、overnight/autonomous（只到 verified+CI 绿+待人工，不自动合并/发布）、session pickup/pause safely、authoring-a-skill 与 no-comments 注释审计。用户要按任务类型选择 EFE 工作流或问“这类任务 EFE 怎么走”时使用。"
+description: "EFE 场景 playbooks：把 pstack/noodle 的任务型工作流映射到 EFE 现有门禁、命令与 worker 分工——feature、bug-fix（复现→二分→根因→失败测试先行→同面验证）、investigation（只读）、refactor（先钉行为契约/等价性证明）、perf（先基线+测量+性能口诀）、visual parity（基线即规格、图像差异为零）、multi-phase plan、opening-a-PR、shipping/PR 跟进、overnight/autonomous（只到 verified+CI 绿+待人工，不自动合并/发布）、session pickup/pause safely、authoring-a-skill 与 no-comments 注释审计。用户要按任务类型选择 EFE 工作流或问“这类任务 EFE 怎么走”时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“继续做前端”“修一下这个 bug”“排查/重构/性能/验收/提交 PR/继续上次进度”时使用。"
 ---
 
 # EFE · 场景 playbooks（`$efe-playbooks`）
+
+> **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
 仓库：https://github.com/pjki100/engineeringfence 。依据：`docs/03-three-gates.md`、`docs/04-self-loop.md`、`docs/05-agent-invocation.md`、`docs/10-engineering-principles.md`、`skills/efe/SKILL.md`；详细步骤见 [`references/playbooks.md`](references/playbooks.md)。
 
