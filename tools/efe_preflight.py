@@ -628,6 +628,7 @@ def summarize(root: Path, stack: List[str], stack_source: str, signals: Dict[str
 
     next_actions: List[str] = []
     if missing_required:
+        next_actions.append("缺失工具时加载 $efe-env-setup：读取 preflight.md/json 列出缺口、必要性与影响，先向用户说明将安装什么/包管理器/版本管理器/影响范围并取得确认后安装，再重新运行 tools/efe_preflight.py 与相关 profile 复检并记录证据；不得静默安装或改全局环境；失败/拒绝/受限保留 BLOCKED_TOOL/降级说明，继续可执行的离线步骤")
         next_actions.append("先安装或回退缺失的必需/按栈需要工具；相关验证步骤明确标 BLOCKED_TOOL/降级说明，不把工具缺失当业务失败，不伪造 PASS")
         for r in missing_required:
             next_actions.append("缺失 %s：%s（建议：%s）" % (r["name"], r["impact_if_missing"], r["suggestion"]))
@@ -709,7 +710,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
     lines.append("- 仅检测当前机器/当前会话可见的命令、标准安装路径与项目本地 node_modules；不验证账号登录、网络连通性或真实业务系统。")
     lines.append("- `computer use`、`automation` 等平台能力无法通过命令行确认，标为需平台/人工确认，不假设可用。")
     lines.append("- OpenSkyDrive 为 macOS 实验性工具；非 macOS 平台标为可选或平台限制，不编造可用。")
-    lines.append("- 缺失工具时优先安装或使用替代工具；无法补齐时在交付/验收材料中明确 `BLOCKED_TOOL` 与未验证范围。")
+    lines.append("- 缺失工具时优先加载 `$efe-env-setup`：先向用户说明将安装什么、用什么包管理器/版本管理器及影响范围并取得确认后再安装，安装后重新运行 `tools/efe_preflight.py` 与相关 profile 复检并记录证据；未确认不得静默安装或改全局环境。")
+    lines.append("- 无法补齐或用户拒绝/受限时保留 `BLOCKED_TOOL` 与未验证范围，继续可执行的离线步骤，不伪造 PASS。")
     lines.append("")
     return "\n".join(lines)
 

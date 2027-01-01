@@ -306,7 +306,7 @@ python3 tools/fence_profiles.py --root . \
 ### 4.2 视觉复审
 
 - 视觉 / UI 交付在内容审核之外增加一轮**独立视觉复审**：由不同模型 / 不同视角的审核者（例如具备视觉能力的模型）对照截图与布局 JSON 检查布局、遮挡、截断、列序、面板位置、脱敏与可读性。
-- 视觉复审同时按 [`skills/efe-review-rsi/references/ui-quality-checklist.md`](../skills/efe-review-rsi/references/ui-quality-checklist.md) 检查实用 UI/交互质量（同心圆角、图标光学居中、阴影、动态数字 `tabular-nums`、命中区 ≥40×40、焦点态、空/加载/错误/禁用态、`transition` 只指定属性、`will-change` 节制、`prefers-reduced-motion`、小程序安全区/胶囊避让等）；发现的问题按缺陷单记录，不替代布局实测与像素门禁。
+- 视觉复审（由 `$efe-review` 承担）同时按 [`skills/efe-review/references/ui-quality-checklist.md`](../skills/efe-review/references/ui-quality-checklist.md) 检查实用 UI/交互质量（同心圆角、图标光学居中、阴影、动态数字 `tabular-nums`、命中区 ≥40×40、焦点态、空/加载/错误/禁用态、`transition` 只指定属性、`will-change` 节制、`prefers-reduced-motion`、小程序安全区/胶囊避让等）；发现的问题按缺陷单记录，不替代布局实测与像素门禁。
 - 视觉复审同样输出缺陷单（卡片 ID、问题、所需证据、级别、负责人），不通过则打回 owner 重做。
 - 视觉复审不能替代 8 条清单；8 条清单也不能替代视觉复审。
 

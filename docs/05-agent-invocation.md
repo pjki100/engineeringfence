@@ -66,7 +66,8 @@ flowchart TD
 - **Capy 原生**：`plugin.json` 的 `extensions["ai.capy"].hooks` 指向 `hooks/efe-auto-trigger.js`（静态字面量声明 `sessionStart`/`userPrompt`/`beforeCompact`，仅 import `@capy/plugin-sdk` + 相对模块 + `node:*`，`timeoutSeconds=10`，fail-open，不 block 用户）。`sessionStart`（含压缩后）按真实 `efe-output` 状态注入当前阶段/下一步/技能/人工门禁；`userPrompt` 按自然语言场景追加路由（显式 `$efe`/`$skill` 与闲聊跳过）；`beforeCompact` 保留阶段摘要。只读固定产物、不回显内容/绝对路径/用户输入、不联网、不执行目标项目代码。配对设备升级插件版本后需在 Settings → Devices → Plugin hooks 重新批准；未批准时规则文件回退。
 - **非 Capy**：`tools/efe_activate.py --install-rules`（`efe_run.py` 默认调用，`--no-rules` 可跳过）幂等写入带 `<!-- efe-guard:start/end -->` 标记的常驻规则，保留用户内容、不覆盖已有无标记文件；`--status --json` 只读输出当前阶段/下一步/缺失证据/人工门禁。Harness 实际机制与限制见 `docs/11` §4：Capy 读 `.capy/rules` + `AGENTS.md`；Cursor 读 `.cursor/rules/*.mdc`（`alwaysApply: true`）；Claude Code 读 `CLAUDE.md`（已有 `AGENTS.md` 时默认 `@AGENTS.md` 导入）；Codex/通用读 `AGENTS.md`。不写 `.claude/settings.json` hooks；技能需安装；规则是软指引。
 - **自动 vs 人工**：可逆离线动作（读取/核对产物、preflight、方案审核/AI 草案、worker-plan、swarm 清单/brief 生成、静态检查、修可逆静态问题、写草稿/证据、更新台账/规则、生成脱敏回馈包）可自动推进；方案确认 `human_approved=true`、创建 worker/并行派发、凭据/TLS/真实外部系统/不可逆动作、合并/发布/生产写入、公开 PR 提交授权、信任升级必须停下等人类确认；不得绕过审批或伪造 PASS/证据/执行结果。
-- **技能 description 与交叉引用**：15 个 `efe*` 技能 description 均 ≤1024 字符，加入自然语言触发词（继续做前端、修 bug、排查、重构、跑测试、验收、审查、提交 PR、小程序、后端接口、性能等）与“已激活项目后续无需再次 `$efe`”说明；各技能正文顶部链接 `docs/11`；`skills/efe/SKILL.md` 含完整矩阵摘要与命令。
+- **缺工具与环境补齐**：preflight 缺必需/按栈需要工具时加载 `$efe-env-setup`，读取 `efe-output/preflight.md/json` 列出缺口/必要性/影响，先向用户说明将安装什么、用什么包管理器/版本管理器及影响范围并取得确认后再安装，安装后重新运行 `tools/efe_preflight.py` 与相关 profile 复检并记录证据；未确认不得静默安装或改全局环境；失败/拒绝/受限保留 `BLOCKED_TOOL`/降级说明并继续离线步骤，不伪造 PASS。
+- **技能 description 与交叉引用**：17 个 `efe*` 技能 description 均 ≤1024 字符，加入自然语言触发词（继续做前端、修 bug、排查、重构、跑测试、验收、审查、RSI/复盘、环境补齐/缺失工具、提交 PR、小程序、后端接口、性能等）与“已激活项目后续无需再次 `$efe`”说明；各技能正文顶部链接 `docs/11`；`skills/efe/SKILL.md` 含完整矩阵摘要与命令；审核与 RSI 已拆分为 `$efe-review`（审核/验收执行）与 `$efe-rsi`（自循环/学习/信任曲线），环境补齐为 `$efe-env-setup`。
 
 
 ## 4. 集成节奏
@@ -140,9 +141,9 @@ flowchart TD
 | `docs/11-auto-trigger-matrix.md` | 文档 | 12 节点生命周期自动触发矩阵、激活信号、Capy hooks 与非 Capy 常驻规则、限制与验证方式 |
 | `templates/efe-guard.md` | 模板 | 常驻规则标记块模板（供手工复制到任意 harness 规则文件；与 `tools/efe_activate.py` 写入内容一致） |
 | `CREW.md` | 规则 | 所有 crew 线程共用规则（每回合读） |
-| `skills/efe` / `skills/efe-*` | skills | EFE 插件 15 个技能：`$efe` 默认流水线；`$efe-verify`（项目验证 skill + 行为级 feature map）、`$efe-how`（代码理解与架构批判 + blast radius）、`$efe-adversarial`（属性/对抗验证，Bombadil/Hegel 可选）、`$efe-playbooks`（场景 playbooks）、`$efe-swarm`、`$efe-profiles`、`$efe-testing`、`$efe-api-performance`、`$efe-delivery`、`$efe-review-rsi`（审核 + 学习循环 + UI 质量清单）、`$efe-feedback`、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-tools` ；description 含自然语言触发词与已激活项目自动接续说明（≤1024 字符），正文顶部链接 `docs/11-auto-trigger-matrix.md` |
+| `skills/efe` / `skills/efe-*` | skills | EFE 插件 17 个技能：`$efe` 默认流水线；`$efe-verify`（项目验证 skill + 行为级 feature map）、`$efe-how`（代码理解与架构批判 + blast radius）、`$efe-adversarial`（属性/对抗验证，Bombadil/Hegel 可选）、`$efe-playbooks`（场景 playbooks）、`$efe-swarm`、`$efe-profiles`、`$efe-testing`、`$efe-api-performance`、`$efe-delivery`、`$efe-review`（审核/验收执行：8 条清单 + 视觉复审 + UI 质量清单 + 注释审计）、`$efe-rsi`（RSI 自循环、学习循环、信任曲线与 lessons-ledger 唯一台账）、`$efe-env-setup`（读取 preflight 缺口，先向用户说明并取得确认后安装工具并复检）、`$efe-feedback`、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-tools`；description 含自然语言触发词与已激活项目自动接续说明（≤1024 字符），正文顶部链接 `docs/11-auto-trigger-matrix.md` |
 | `docs/10-engineering-principles.md` | 文档 | 工程原则与“规则 → 由什么强制”对照表（pstack / brainmaxxing / noodle 改写） |
-| `skills/verification-review` | skill | 对比报告审核流程 + 8 条清单（可并入项目验证 skill / `$efe-review-rsi`） |
+| `skills/verification-review` | skill | 对比报告审核流程 + 8 条清单（可并入项目验证 skill / `$efe-review`） |
 | 门闸文档 01–09 | 文档 | 全局约束、代码规范、UI 交互、功能质量、门闸与验收、并行围栏、审核打回、切片清单、信任曲线、自循环 |
 | `templates/*` | 模板 | 验收合同、门控报告、门控决策 JSON、O01–O10 交付索引（`delivery-outputs.json` / `delivery-outputs.md`）、决策日志、worker 交接、feature map、skill eval rubric、verification CLI 契约、ownership、fence-profiles、lessons-ledger、项目验证 skill 模板（`verify-skill.md` / `verify-feature.md` / `verify-features-index.md`） |
 | `tools/fence_gate.py` | 校验器 | 无依赖 Python 标准库材料门校验（决策/报告/合同/交接/台账/所有权/证据/head/阈值/适用性声明）；只看材料，不执行必跑项；`tests/test_fence_gate.py` 正反例回归 |

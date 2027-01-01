@@ -43,7 +43,7 @@
 | `maintain-verification-skill` | 周期性维护验证 skill 与 feature map：源码并行读取 + 单实例 live sweep + 只提交已证明修正 | 对应 `$efe-verify` 路径 B（clean/changed/blocked）；不编辑产品代码、证据清理后仍存活、unreachable 须有前置条件与尝试路由 | <https://github.com/backnotprop/pstack/blob/main/skills/maintain-verification-skill/SKILL.md> |
 | `interrogate` | 对抗审查：对手尝试击破变更/设计，只有运行证明的发现才保留；不应用修复 | 对应 `$efe-adversarial` 工作流 5（fresh agent 不看测试、只保留有运行证据的发现、drop 风格/未证明项） | <https://github.com/backnotprop/pstack/blob/main/skills/interrogate/SKILL.md> |
 | `figure-it-out` | 无匹配 playbook 时设计可审计工作流：可证伪完成谓词、rigor 级别、验证 harness 先于功能、假设循环、决策轨迹 | 对应 `$efe-playbooks` figure-it-out；VERIFIED / NOT VERIFIED / INCONCLUSIVE（inconclusive 不是 pass） | <https://github.com/backnotprop/pstack/blob/main/skills/figure-it-out/SKILL.md> |
-| `no-comments` | 审计注释/约束：删死代码与过时/绕过注释，能强制的约束先固化再删，不能强制的保留并带原因/到期/批准 | 对应 `$efe-review-rsi` 注释与约束审计、`$efe-playbooks` no-comments、`docs/10` P27 | <https://github.com/backnotprop/pstack/blob/main/skills/no-comments/SKILL.md> |
+| `no-comments` | 审计注释/约束：删死代码与过时/绕过注释，能强制的约束先固化再删，不能强制的保留并带原因/到期/批准 | 对应 `$efe-review` 注释与约束审计、`$efe-playbooks` no-comments、`docs/10` P27 | <https://github.com/backnotprop/pstack/blob/main/skills/no-comments/SKILL.md> |
 | `poteto-mode/playbooks/*` | feature、bug-fix、investigation、refactor、perf-issue、visual-parity、multi-phase-plan、opening-a-pr、shipping、autonomous-run、session-pickup、pause-safely、authoring-a-skill、worktree-cleanup 等任务型步骤 | 对应 `$efe-playbooks` 路由表与 `references/playbooks.md`；全部映射 EFE 门禁/命令/worker 分工；**不采用自动合并、自动发布、夜间自动部署或绕过人工审批** | <https://github.com/cursor/plugins/tree/main/pstack/skills/poteto-mode/playbooks> |
 | `principle-explain-the-number` / `principle-laziness-protocol` / `principle-minimize-reader-load` / `principle-model-the-domain` / `principle-type-system-discipline` / `principle-separate-before-serializing-shared-state` | 数字解释、最小改动、降低读者负担、领域建模、类型纪律、先消除共享再串行 | 对应 `docs/10-engineering-principles.md`（P04/P08/P10/P13/P20/P26）与 perf/refactor/review/parallel 技能 | <https://github.com/cursor/plugins/tree/main/pstack/skills> |
 
@@ -68,7 +68,7 @@
 3. 用 `show-me-your-work` 的 TSV 格式作为 `decision-log.tsv` 的写法参考；用 `correct` 的「先架构、再类型、再 lint、再测试、最后文档」作为纠正固化顺序。
 4. 用 `create-verification-skill` / `maintain-verification-skill` 生成项目本地的验证 skill，再按 [`templates/verification-cli-contract.md`](../templates/verification-cli-contract.md) 固化命令契约；本仓库已把这套流程整合为 `$efe-verify` + [`templates/verify-skill.md`](../templates/verify-skill.md) / [`verify-feature.md`](../templates/verify-feature.md) / [`verify-features-index.md`](../templates/verify-features-index.md)，**不需要先安装 pstack**。
 5. 用 `swarm` 做并行扇出时，必须叠加本方案的串行约束与信任阶梯上限；不要因为工具支持扇出就直接开满；编排纪律已整合进 `$efe-swarm`。
-6. `poteto-mode` 的 playbooks、`interrogate`、`figure-it-out`、`no-comments` 等已按 EFE 术语/门禁/红线改写进 `$efe-playbooks`、`$efe-adversarial`、`$efe-review-rsi` 与 `docs/10-engineering-principles.md`；**不引入 Cursor 专属工具/模型 slug 假设**，也不采用自动合并/夜间自动发布。
+6. `poteto-mode` 的 playbooks、`interrogate`、`figure-it-out`、`no-comments` 等已按 EFE 术语/门禁/红线改写进 `$efe-playbooks`、`$efe-adversarial`、`$efe-review`、`$efe-rsi` 与 `docs/10-engineering-principles.md`；**不引入 Cursor 专属工具/模型 slug 假设**，也不采用自动合并/夜间自动发布。
 7. 不要原样复制 pstack 文本；按你的项目术语、技术栈和红线改写，并保留来源链接与致谢。
 
 ## 2. WorkBuddy 三道闸技能
@@ -251,14 +251,14 @@ WorkBuddy 技能市场提供三个行为级闸门技能。本仓库已收录其�
 
 ## 3. 2026-12-31 整合的外部技能包
 
-> 本节记录本轮学习整合的 5 个来源（pstack 已在 §1 覆盖）。所有来源只读克隆到本地临时目录阅读，**未把外部仓库提交进本仓库**；许可与版权归属见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。核心落点：`$efe-verify`（验证 skill + 行为级 feature map）、`$efe-how`（代码理解与批判）、`$efe-adversarial`（对抗/属性验证）、`$efe-playbooks`（场景 playbooks）、`$efe-review-rsi`（学习循环与 UI 质量清单）、`docs/10-engineering-principles.md`（原则与规则强制）。
+> 本节记录本轮学习整合的 5 个来源（pstack 已在 §1 覆盖）。所有来源只读克隆到本地临时目录阅读，**未把外部仓库提交进本仓库**；许可与版权归属见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。核心落点：`$efe-verify`（验证 skill + 行为级 feature map）、`$efe-how`（代码理解与批判）、`$efe-adversarial`（对抗/属性验证）、`$efe-playbooks`（场景 playbooks）、`$efe-rsi`（学习循环）、`$efe-review`（UI 质量清单）、`docs/10-engineering-principles.md`（原则与规则强制）。
 
 ### 3.1 brainmaxxing
 
 - **仓库**：<https://github.com/poteto/brainmaxxing>（已核实，MIT，Copyright (c) 2026 Lauren Tan）。
 - **是什么**：持久记忆 vault（`brain/` 索引 + 16 条工程原则）与六个技能——学习循环 `reflect`（会话后写记忆）/ `ruminate`（挖掘历史会话）/ `meditate`（审计修剪、提炼原则、审查 skill），结构化工作 `plan` / `review`，以及索引注入/重建 hooks。
 - **学到的核心做法**：① 不是所有东西都值得记：高信号 / 高频 / 高影响三选一；② 先问能否变 lint/脚本/检查/结构强制，能则不写笔记；③ 路由：代码库知识/原则 → 记忆，skill 流程问题 → 直接改 skill，后续工作 → backlog；④ 记忆条目一主题一文件、索引仅链接、定期修剪合并、新原则需独立 + 2+ 证据 + 可执行；⑤ 挖掘历史时按频率/事实准确性/影响积极过滤，引用原话并脱敏。
-- **EFE 落点**：融入 `skills/efe-review-rsi/references/learning-loop.md`、`skills/efe-review-rsi/SKILL.md` 与 `docs/04-self-loop.md` §1.1；**不另起一套台账**（唯一缺陷台账仍是 `lessons-ledger.tsv`，信任曲线/园丁/O08/O10 照旧）；原则融入 `docs/10-engineering-principles.md`。不采用其 Obsidian vault 文件布局或 Claude Code hooks 作为强制依赖。
+- **EFE 落点**：融入 `skills/efe-rsi/references/learning-loop.md`、`skills/efe-rsi/SKILL.md` 与 `docs/04-self-loop.md` §1.1；**不另起一套台账**（唯一缺陷台账仍是 `lessons-ledger.tsv`，信任曲线/园丁/O08/O10 照旧）；原则融入 `docs/10-engineering-principles.md`。不采用其 Obsidian vault 文件布局或 Claude Code hooks 作为强制依赖。
 
 ### 3.2 how
 
@@ -282,7 +282,7 @@ WorkBuddy 技能市场提供三个行为级闸门技能。本仓库已收录其�
 
 - **仓库**：<https://github.com/poteto/noodle>（已核实，MIT，Copyright (c) 2026 Lauren Tan）。
 - **是什么**：多 agent 编排/调度工具与技能套件（plan / execute / quality / refine / review / adversarial-review / testing / debugging / meditate / ruminate / reflect / brain / frontend-design / interaction-design / make-interfaces-feel-better / skill-creator 等）：lead 编排不替实现、teammate 在隔离 worktree 实现、review before merge、跨提供方/对抗审查、失败时间盒、one plan at a time、UI 设计与交互打磨原则。
-- **EFE 落点**：编排与角色分工/失败时间盒/一次一个计划等融入 `$efe-swarm` 与 `$efe-playbooks`；验收/审查/调试流程融入 `$efe-playbooks`、`$efe-review-rsi`；UI 打磨（同心圆角、光学居中、阴影、tabular-nums、标题 balance、命中区 ≥40×40、transition 指定属性、will-change 节制、reduced-motion、动效时长档位、空/加载/错误/禁用态）提炼为 `skills/efe-review-rsi/references/ui-quality-checklist.md`，并接入 `$efe-pc-parallel`、`$efe-miniapp-parallel` 与视觉复审。**不引入 Noodle 运行时/调度器/自动合并**；不采用其“自动安装技能/跳过人工确认”的自主模式。
+- **EFE 落点**：编排与角色分工/失败时间盒/一次一个计划等融入 `$efe-swarm` 与 `$efe-playbooks`；验收/审查/调试流程融入 `$efe-playbooks`、`$efe-review`；UI 打磨（同心圆角、光学居中、阴影、tabular-nums、标题 balance、命中区 ≥40×40、transition 指定属性、will-change 节制、reduced-motion、动效时长档位、空/加载/错误/禁用态）提炼为 `skills/efe-review/references/ui-quality-checklist.md`，并接入 `$efe-pc-parallel`、`$efe-miniapp-parallel` 与视觉复审。**不引入 Noodle 运行时/调度器/自动合并**；不采用其“自动安装技能/跳过人工确认”的自主模式。
 
 ### 3.6 本轮采用 / 改写 / 不采用总表
 
@@ -293,12 +293,12 @@ WorkBuddy 技能市场提供三个行为级闸门技能。本仓库已收录其�
 | pstack `how` + poteto/how 多角度解释与批判 rubric | 采用并改写 | `$efe-how` + references | 适配 Capy 只读子代理/线程；不写死模型 slug |
 | pstack `blast-radius` | 采用 | `$efe-how` blast-radius 子流程 | 安全事实 + 运行证明或 unproven |
 | pstack `interrogate` + noodle adversarial-review + bombadil/hegel 对抗审查 | 采用并改写 | `$efe-adversarial` | fresh agent 不看测试；只保留有运行证据的发现；可选工具 |
-| pstack `correct` / `reflect` + brainmaxxing reflect/ruminate/meditate | 采用并改写 | `$efe-review-rsi` 学习循环 + `docs/04` §1.1 | 复用 `lessons-ledger.tsv`/信任曲线/O08/O10；不另起台账 |
-| pstack `no-comments` | 采用并改写 | `$efe-review-rsi` 注释与约束审计 + `$efe-playbooks` no-comments | 能结构化的先固化再删注释；不删安全抑制无等价保障 |
+| pstack `correct` / `reflect` + brainmaxxing reflect/ruminate/meditate | 采用并改写 | `$efe-rsi` 学习循环 + `docs/04` §1.1 | 复用 `lessons-ledger.tsv`/信任曲线/O08/O10；不另起台账 |
+| pstack `no-comments` | 采用并改写 | `$efe-review` 注释与约束审计 + `$efe-playbooks` no-comments | 能结构化的先固化再删注释；不删安全抑制无等价保障 |
 | pstack / brainmaxxing 工程原则（约 20+ 条） | 采用并本地化 | `docs/10-engineering-principles.md` | 中文改写并映射 EFE 门禁；保留 MIT 归属 |
 | bombadil UI 属性测试与 trace 流程 | 采用并改写 | `$efe-adversarial` + `references/bombadil-optional.md` | 可选工具，不设强制依赖、不随附二进制 |
 | hegel / hegel-review 属性测试与审查清单 | 采用并改写 | `$efe-adversarial/references/pbt-review-checklist.md` | 12 项审查 + EFE 补充检查 |
-| noodle 编排/角色/验收/审查/调试/UI 打磨 | 采用并改写 | `$efe-swarm`、`$efe-playbooks`、`$efe-review-rsi/references/ui-quality-checklist.md`、`$efe-pc-parallel`、`$efe-miniapp-parallel` | 不引入 Noodle 运行时、自动合并或绕过人工确认 |
+| noodle 编排/角色/验收/审查/调试/UI 打磨 | 采用并改写 | `$efe-swarm`、`$efe-playbooks`、`$efe-review/references/ui-quality-checklist.md`、`$efe-pc-parallel`、`$efe-miniapp-parallel` | 不引入 Noodle 运行时、自动合并或绕过人工确认 |
 | Cursor 专属工具/模型 slug、自动合并/自动发布/夜间自动部署、自动安装全局工具/浏览器、外部仓库源码/二进制 | 不采用 | — | 与 EFE 平台中立、离线/静态门禁、人工审批红线冲突 |
 
 ### 3.7 本轮来源核实清单

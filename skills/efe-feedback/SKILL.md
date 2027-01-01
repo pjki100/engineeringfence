@@ -7,14 +7,14 @@ description: "EFE RSI 上游回馈：把接入项目发现的通用围栏改进�
 
 > **已激活项目自动接续**：项目存在 `efe-output/efe-active.json` 或 EFE 产物时，用户后续请求无需再次输入 `$efe`；按 [docs/11-auto-trigger-matrix.md](../../docs/11-auto-trigger-matrix.md) 与当前 `efe-output/` 阶段直接接续本技能，保留门禁/证据/人工审批。
 
-仓库：https://github.com/pjki100/engineeringfence 。规则：`docs/09-delivery-outputs.md` §4、`profiles/delivery/README.md` §3.1、`skills/efe-review-rsi/SKILL.md`。
+仓库：https://github.com/pjki100/engineeringfence 。规则：`docs/09-delivery-outputs.md` §4、`profiles/delivery/README.md` §3.1、`skills/efe-rsi/SKILL.md`。
 
 ## 适用场景
 
 - 接入项目从缺陷/纠正/CI 失败/审核发现中提炼出**通用**围栏改进（规则、模板、检查器、技能、回归用例），要脱敏回馈上游 `pjki100/engineeringfence`。
 - 需要生成 O10 脱敏回馈包、本地 patch、待人工清单，或判断“无改动可回馈”。
 - 不适用：把项目私有实现、私有报告、原始业务数据或内部代号带进公开仓；代替人类确认/授权/合并；伪造 patch 或 PR。
-- **与学习循环衔接**：`$efe-review-rsi` 的 reflect / correct 把重复纠正固化为通用规则/模板/检查器（`lessons-ledger.tsv` 落 ①/② 或有验证证据）；其中可复用的通用改进再脱敏为 `feedback-input.json` / 台账条目走本 skill（O10）。私有项目细节、会话原文与原始证据绝不进入公开包；无通用改动输出 `no_upstream_change`。
+- **与学习循环衔接**：`$efe-rsi` 的 reflect / correct 把重复纠正固化为通用规则/模板/检查器（`lessons-ledger.tsv` 落 ①/② 或有验证证据）；其中可复用的通用改进再脱敏为 `feedback-input.json` / 台账条目走本 skill（O10）。`$efe-review` 负责审核/验收执行，本 skill 只负责 O10 脱敏回馈，不执行代码/视觉审核。私有项目细节、会话原文与原始证据绝不进入公开包；无通用改动输出 `no_upstream_change`。
 
 ## 输入约定
 

@@ -78,7 +78,7 @@ O01–O10 中的 O07 要求交付时给出**基于实证**的模型信任曲线�
 - **小而原子化的 PR**：一个 PR 只做一件事，便于回滚、定位和作为上下文；不交超大 PR。
 - **Feature Map**：物化的记忆——有哪些功能、用户怎么到达、快捷键、DOM / 控件选择器、对应源码 / 证据 / 用例；由自动化 / 园丁维护。
 - **验证 CLI**：可复现地运行应用、收集证据、断言、生成报告；不让每个 agent 临时写不同脚本。
-- **学习循环（reflect / ruminate / meditate / correct）**：每次纠正/每波收尾做 reflect，先问能否结构化（lint/类型/脚本/检查/测试/模板），否则路由到 `lessons-ledger.tsv`、对应 skill、规则表/原则或 backlog；周期性 ruminate 挖掘历史模式、meditate 修剪合并与审查 skill；同类错误 ≥2 次用 correct 修到最高层并证明检查在旧错误上变红。详见 [`docs/04-self-loop.md`](./04-self-loop.md) §1.1、[`docs/10-engineering-principles.md`](./10-engineering-principles.md) 与 [`skills/efe-review-rsi/references/learning-loop.md`](../skills/efe-review-rsi/references/learning-loop.md)；不另起重复台账。
+- **学习循环（reflect / ruminate / meditate / correct）**：每次纠正/每波收尾做 reflect，先问能否结构化（lint/类型/脚本/检查/测试/模板），否则路由到 `lessons-ledger.tsv`、对应 skill、规则表/原则或 backlog；周期性 ruminate 挖掘历史模式、meditate 修剪合并与审查 skill；同类错误 ≥2 次用 correct 修到最高层并证明检查在旧错误上变红。详见 [`docs/04-self-loop.md`](./04-self-loop.md) §1.1、[`docs/10-engineering-principles.md`](./10-engineering-principles.md) 与 [`skills/efe-rsi/references/learning-loop.md`](../skills/efe-rsi/references/learning-loop.md)（由 `$efe-rsi` 执行）；不另起重复台账。
 - **规则表**：维护“规则 → 由什么强制 → 落点”；规则在而检查不在 = 待结构化候选，不是已完成固化。
 
 ## 7. 反模式

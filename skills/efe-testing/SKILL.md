@@ -39,11 +39,11 @@ python3 tools/fence_profiles.py --root . --manifest fence-profiles.json \
 
 - **`$efe-verify`**：生成/维护项目本地 `verify-<app>`（Launch / Doctor / Drive / Evidence / Cleanup / Helpers）与按功能分文件的行为级 feature map（固定四问：存在什么 / 用户如何到达 / 如何驱动 / 哪里容易骗人；`features/README.md` 给 sweep 顺序）；像用户一样驱动真实运行构建并保留证据（清理不删证据），对接 `flow_verify` 的 `flow-verification/plan.json`+`results.json`（O04）与 `ui_compare` 的 `ui-compare/manifest.json`（O03），并支撑 O05 可用性评估。模板：`templates/verify-skill.md`、`templates/verify-feature.md`、`templates/verify-features-index.md`。
 - **`$efe-adversarial`**：可选属性/随机探索与独立对抗审查（不变量、accept/reject、失败 trace 复现/收缩/台账分诊；Bombadil/Hegel 等为可选工具，缺失记 `BLOCKED_TOOL`/未运行，不设强制依赖）；发现进入 O04/O06/审核证据，不替代真实驱动与人工验收。
-- **分工**：`$efe-verify` 负责“怎么真实驱动与取证”；`$efe-testing` 负责“证据格式/一致性与门禁”；`$efe-review-rsi` 负责“8 条清单 + 独立视觉复审 + 业务含义”；`$efe-delivery` 负责“O01–O10 交付输出与质量门”。任何一层通过都不等于业务验收/合并批准。
+- **分工**：`$efe-verify` 负责“怎么真实驱动与取证”；`$efe-testing` 负责“证据格式/一致性与门禁”；`$efe-review` 负责“8 条清单 + 独立视觉复审 + 业务含义”；`$efe-delivery` 负责“O01–O10 交付输出与质量门”。任何一层通过都不等于业务验收/合并批准。
 
 ## 三类测试的边界
 
-- **ui_compare**：只做像素对比与门禁；不启动浏览器、不生成截图；图片一致 ≠ 业务流程/交互/权限通过。截图取证由 Ego Lite / computer use / Orca CLI 或项目验证 skill（`$efe-verify`）完成（同状态、正常业务流、脱敏；工具失败记 `BLOCKED_TOOL`，同页动作串行）。O03 仍需人工核对布局、列序、面板位置、文案与流程，并按 `$efe-review-rsi` 的 UI/交互质量清单复核。
+- **ui_compare**：只做像素对比与门禁；不启动浏览器、不生成截图；图片一致 ≠ 业务流程/交互/权限通过。截图取证由 Ego Lite / computer use / Orca CLI 或项目验证 skill（`$efe-verify`）完成（同状态、正常业务流、脱敏；工具失败记 `BLOCKED_TOOL`，同页动作串行）。O03 仍需人工核对布局、列序、面板位置、文案与流程，并按 `$efe-review` 的 UI/交互质量清单复核。
 - **flow_verify**：只校验计划/结果/证据与声明一致性；不执行目标项目代码/浏览器/API。真实流程由 Ego / Playwright / computer use / API 脚本执行；流程覆盖与证据业务含义仍需人工审核。
 - **performance / api_latency**：`performance` 只读预算与结果，不发流量；`api_latency` 按「适用生效性能方案 > 人类逐接口授权 > 单次端到端 ≤3000ms 兜底」，单次超限不可被均值/P95/重跑抵消，超时/HTTP 非 2xx/业务失败/漏测/待核实/例外分列；逐接口中文报告；真实压测/接口测试由项目工具与人工完成。
 

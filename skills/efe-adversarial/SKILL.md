@@ -14,7 +14,7 @@ description: "EFE 对抗与属性验证：用不变量/属性（accept/reject �
 ## 适用场景 / 不适用
 
 - 适用：解析器/编解码器、算术与边界逻辑、构造/配置参数、状态机与有状态 API、优化/不安全路径、有断言或文档化前置条件的接口、有复杂度承诺的操作；Web/终端 UI 的随机探索与不变量检查；对抗审查（challenge / stress test / find blind spots）。
-- 适用：在 `$efe-testing`、`$efe-verify`、`$efe-review-rsi` 中作为属性测试、失败调查与独立对抗审查的补充。
+- 适用：在 `$efe-testing`、`$efe-verify`、`$efe-review` 中作为属性测试、失败调查与独立对抗审查的补充。
 - 不适用：替代真实用户流程验证（O04）、像素/布局对照（O03）、性能/API-3S 门禁、8 条清单与人工验收；在无授权环境联网真实业务或写生产库。
 
 ## 红线
@@ -70,7 +70,7 @@ description: "EFE 对抗与属性验证：用不变量/属性（accept/reject �
 - 定严重性可以讨论，存在性不行：当属性陈述精确契约（相等、顺序、哈希律、trait/协议契约、精确 roundtrip、端点/恒等元），差一个 ulp/一纳秒也是 finding；浮点精度只解释机制，不改变结论。
 - 放宽 oracle 前先查证据：文档原话、同操作的兄弟实现、下游消费者、changelog；一条路径与所有兄弟不一致就是 finding，即使文档沉默。失败后加宽容度或排除值类属于弱化，只有已登记 finding 支撑才合法。
 - 最终报告来自**重新跑完整套件**，不凭记忆；早先失败若不在新报告里必须引用台账记录。
-- 复发缺陷进入 `lessons-ledger.tsv`（`$efe-review-rsi` 固化落点）；需要流程证据时把属性场景与结果映射到 `flow-verification/`（O04），风险写入 O06。
+- 复发缺陷进入 `lessons-ledger.tsv`（`$efe-rsi` 固化落点）；需要流程证据时把属性场景与结果映射到 `flow-verification/`（O04），风险写入 O06。
 
 ## 工作流 5：独立对抗审查（fresh agent）
 
@@ -94,7 +94,7 @@ description: "EFE 对抗与属性验证：用不变量/属性（accept/reject �
 | 运行属性/随机探索 | 本地/CI 有界运行；保留 trace、seed、命令、版本 | 证据目录；`templates/verification-cli-contract.md` |
 | 流程证据（O04） | 属性/探索发现的关键流程与失败/修复后结果写入流程验证计划/结果/证据/hash | `python3 profiles/flow_verify/check.py --root <项目根> --json` |
 | UI 证据（O03） | 探索中发现的 UI 违反用同状态真实截图与布局实测固化；像素门禁 | `python3 profiles/ui_compare/check.py --root <项目根> --json` |
-| 风险与审核 | 失败/限制/未覆盖风险写入 O06 与审核报告；独立对抗审查作为审核输入 | `$efe-review-rsi`、`$efe-delivery`、`tools/fence_gate.py` |
+| 风险与审核 | 失败/限制/未覆盖风险写入 O06 与审核报告；独立对抗审查作为审核输入 | `$efe-review`、`$efe-delivery`、`tools/fence_gate.py` |
 | 固化 | 复发缺陷记 `lessons-ledger.tsv`；能自动检查的落 ①/② | `docs/04-self-loop.md`、`$efe-feedback`（O10） |
 | 统一入口 | 正式验收显式 `--require-acceptance`；仍须人工审核 | `python3 tools/fence_profiles.py --root . --manifest fence-profiles.json --require-acceptance --json` |
 

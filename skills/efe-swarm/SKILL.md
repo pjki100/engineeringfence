@@ -178,4 +178,4 @@ python3 tools/efe_swarm.py --root <项目根> --out efe-output --no-worker-brief
 - 一个文件一个 owner；实现与测试/审核分离；测试 worker 独立于实现 worker；实现者不得审核自己的实现。
 - 不自动合并、不自动发布、不自动改生产/写库；不处理未授权凭据、真实外部系统/设备；不伪造 PASS；失败/缺测/模拟/待人工分列；工具失败记 `BLOCKED_TOOL`。
 - 本 skill 是流程指引，**不能自动强制门禁**；门禁由 `tools/efe_swarm.py` 退出码、门禁脚本、CI 与人工审批执行。
-- 相关技能：`$efe`（默认流水线）、`$efe-playbooks`（任务型工作流）、`$efe-how`（理解/批判/blast radius）、`$efe-verify`（项目验证 skill + feature map）、`$efe-adversarial`（属性/对抗审查，可选工具）、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-testing`、`$efe-delivery`、`$efe-review-rsi`、`$efe-tools`、`$efe-feedback`；原则见 `docs/10-engineering-principles.md`。
+- 相关技能：`$efe`（默认流水线）、`$efe-playbooks`（任务型工作流）、`$efe-how`（理解/批判/blast radius）、`$efe-verify`（项目验证 skill + feature map）、`$efe-adversarial`（属性/对抗审查，可选工具）、`$efe-pc-parallel`、`$efe-miniapp-parallel`、`$efe-testing`、`$efe-delivery`、`$efe-review`、`$efe-rsi`、`$efe-tools`、`$efe-feedback`；原则见 `docs/10-engineering-principles.md`。

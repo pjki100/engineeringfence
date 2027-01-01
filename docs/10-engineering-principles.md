@@ -2,7 +2,7 @@
 
 > 本文把 pstack / brainmaxxing / noodle 的工程原则（MIT，见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)）与 EFE 现有门禁、约束分层、RSI 体系对齐，形成 worker 可引用的**判断依据**。原则不是自动门禁：能结构化的必须落到 ①代码库结构 / ②CI 硬约束（见 [`docs/01-constraint-layers.md`](./01-constraint-layers.md) 与 [`docs/04-self-loop.md`](./04-self-loop.md)）；不能自动强制的判断类内容才留在原则/规则层，并必须写清触发场景与反例。
 >
-> 使用方式：在 S0/S6 自检、方案评审、代码/架构审查、`$efe-playbooks` 各 playbook、`$efe-review-rsi` 的批判与固化中引用本文编号（如 `P07`）；不要只背口号，说明它改变了哪个具体决定。
+> 使用方式：在 S0/S6 自检、方案评审、代码/架构审查、`$efe-playbooks` 各 playbook、`$efe-review` 的批判与 `$efe-rsi` 的固化中引用本文编号（如 `P07`）；不要只背口号，说明它改变了哪个具体决定。
 
 ## 1. 规则 → 强制对照表
 
@@ -22,7 +22,7 @@
 | 证据匹配/布局/时效/编号/判定/覆盖/脱敏 | 材料门校验 + 8 条清单 + 独立视觉复审 | `tools/fence_gate.py`；`docs/03-three-gates.md` §4 |
 | 不伪造 PASS、不自动合并/发布/写生产、人工审批 | 门禁脚本 + 平台权限 + 人工审批 | `docs/03-three-gates.md`；`skills/efe*/SKILL.md` |
 | 项目验证 skill 的 Launch/Doctor/Drive/Evidence/Cleanup 与行为级 feature map | 项目验证 skill 实跑 + `$efe-verify` 维护 + 人工审核 | `templates/verify-*.md`；`$efe-verify` |
-| 规则表维护与复发升级 | 园丁巡检 + 机制评审 + `lessons-ledger.tsv` | `docs/04-self-loop.md`；`$efe-review-rsi` |
+| 规则表维护与复发升级 | 园丁巡检 + 机制评审 + `lessons-ledger.tsv` | `docs/04-self-loop.md`；`$efe-rsi` |
 
 > 判断：一条规则如果写进了文档却没有任何检查、测试、模板或人工门禁会因违反它而失败，它就是待结构化的候选，不是已完成固化。
 
@@ -33,7 +33,7 @@
 - **P03 Subtract Before You Add（先删后加）**：加东西、重构或重写前先移除死代码、单调用包装、冗余校验、孤儿引用；在更简单的基础上再建。**EFE 落点**：refactor playbook、no-comments、`$efe-how`。**来源**：pstack / brainmaxxing。
 - **P04 Laziness Protocol（最小改动）**：同一决定不要散落多处；放在单一真相源后传简单标志；最少行数解决问题，不为了“优雅”加样板/间接层。**EFE 落点**：D1/D2、feature/bug-fix/refactor、review。**来源**：pstack。
 - **P05 Outcome-Oriented Execution（以目标收敛）**：计划好的重写/迁移明确阶段边界，向目标架构收敛；不保留一次性的兼容状态或双轨路径。**EFE 落点**：refactor、multi-phase-plan、`docs/03` 质量门。**来源**：pstack / brainmaxxing。
-- **P06 Experience First（体验优先）**：产品/UX/功能范围取舍以用户真实任务能否完成为先，而不是实现方便；但受 EFE 规范、可访问性、性能预算与人工审批约束。**EFE 落点**：O05 可用性、`$efe-review-rsi`、UI quality checklist。**来源**：pstack / brainmaxxing。
+- **P06 Experience First（体验优先）**：产品/UX/功能范围取舍以用户真实任务能否完成为先，而不是实现方便；但受 EFE 规范、可访问性、性能预算与人工审批约束。**EFE 落点**：O05 可用性、`$efe-review`、UI quality checklist。**来源**：pstack / brainmaxxing。
 - **P07 Exhaust the Design Space（穷尽设计空间）**：无先例的新交互或架构决策，先用 2–3 个可丢弃原型/探针并排比较再定；不要第一个想法就写生产代码。**EFE 落点**：prototype/multi-phase-plan、`$efe-how` 批判、O06。**来源**：pstack / brainmaxxing。
 - **P08 Model the Domain（领域建模）**：有状态逻辑/分支多/形状假设重复时，用状态机、类型模型、表/registry、reducer、正确的集合结构表达领域，代替散落布尔与 if/else；简单局部代码不要硬套抽象。**EFE 落点**：feature/refactor、`$efe-how` 数据模型镜头。**来源**：pstack。
 - **P09 Boundary Discipline（边界纪律）**：校验、错误处理、框架适配集中在系统边界（CLI、配置、网络、外部 API）；内部信任类型；业务逻辑保持纯函数。**EFE 落点**：后端/PC 规范、`$efe-how` 边界镜头、`$efe-adversarial`。**来源**：pstack / brainmaxxing。
@@ -58,10 +58,10 @@
 - **P22 Guard the Context Window（守住上下文窗口）**：大输出、长文件、截图、扇出规划路由给子代理，主线程只留摘要；不读不用的内容；常用模板留在触手可及处。**EFE 落点**：`$efe-how` 探索、`$efe-verify` 维护、`$efe-swarm`、日志解析。**来源**：pstack / brainmaxxing。
 - **P23 Cost-Aware Delegation（成本意识委派）**：委派前估预算（轮次/工具调用/写动作/并发槽）；前端加载上下文避免重复发现；硬上限范围（一个函数/类型 + 测试为一单元）；及时提交通过的工作。**EFE 落点**：S5、`$efe-swarm` 并行上限、信任阶梯。**来源**：pstack / brainmaxxing。
 - **P24 Never Block on the Human（不无谓阻塞人类）**：可逆工作直接做并说明选择；只有不可逆、凭据/TLS、全局变量、临床/设备、范围/基线变更、合并/发布才问人类；与 EFE 人工红线冲突时以红线为准。**EFE 落点**：D4/D6/D15、`$efe-playbooks`、`$efe-swarm`。**来源**：pstack / brainmaxxing。
-- **P25 Encode Lessons in Structure（把教训编码进结构）**：同一指令写第二次或收到重复纠正时，优先做成 lint、类型、元数据标记、运行时检查、脚本、测试或模板，而不是更多文字；不能结构化的判断类内容才写进规则/原则并附反例。**EFE 落点**：`docs/01`、`docs/04`、`$efe-review-rsi` 学习循环、`lessons-ledger.tsv`。**来源**：pstack / brainmaxxing。
+- **P25 Encode Lessons in Structure（把教训编码进结构）**：同一指令写第二次或收到重复纠正时，优先做成 lint、类型、元数据标记、运行时检查、脚本、测试或模板，而不是更多文字；不能结构化的判断类内容才写进规则/原则并附反例。**EFE 落点**：`docs/01`、`docs/04`、`$efe-rsi` 学习循环、`lessons-ledger.tsv`。**来源**：pstack / brainmaxxing。
 - **P26 Minimize Reader Load（降低读者负担）**：减少从问题到答案之间要追踪的层数与要装在脑子里的隐藏/可变状态；折叠只转发的单调用包装；缩小可变作用域；推导而非同步；在边界命名一次不变量。**EFE 落点**：`$efe-how` 批判、refactor、review。**来源**：pstack。
-- **P27 No Comments as Workaround（注释不是绕过手段）**：注释解释“为什么”而非“做什么”；死代码/过时注释/为绕过辩护的注释删掉；真实约束优先用架构/类型/测试/CI 强制，无法强制的保留并写原因、到期、批准人；不得删除安全/正确性抑制而无等价保障。**EFE 落点**：`$efe-playbooks` no-comments、review、`$efe-review-rsi`。**来源**：pstack（no-comments 理念）+ EFE 注释审计。
-- **P28 High-Signal Memory（高信号记忆）**：只记高信号/高频/高影响且 6 个月后仍成立、会改变未来行为的内容；一次性事件与易漂移细节丢弃；定期审计修剪、合并重叠、提炼独立且多证据的原则。**EFE 落点**：`$efe-review-rsi` 学习循环（reflect/ruminate/meditate）、园丁巡检。**来源**：brainmaxxing / noodle。
+- **P27 No Comments as Workaround（注释不是绕过手段）**：注释解释“为什么”而非“做什么”；死代码/过时注释/为绕过辩护的注释删掉；真实约束优先用架构/类型/测试/CI 强制，无法强制的保留并写原因、到期、批准人；不得删除安全/正确性抑制而无等价保障。**EFE 落点**：`$efe-playbooks` no-comments、`$efe-review`、`$efe-rsi`。**来源**：pstack（no-comments 理念）+ EFE 注释审计。
+- **P28 High-Signal Memory（高信号记忆）**：只记高信号/高频/高影响且 6 个月后仍成立、会改变未来行为的内容；一次性事件与易漂移细节丢弃；定期审计修剪、合并重叠、提炼独立且多证据的原则。**EFE 落点**：`$efe-rsi` 学习循环（reflect/ruminate/meditate）、园丁巡检。**来源**：brainmaxxing / noodle。
 
 ## 5. 原则如何进入 EFE 门禁
 
@@ -69,7 +69,7 @@
 2. **方案审核 / worker-plan / swarm**：`docs/10` 作为方案完整性/架构边界/风险审查依据；不替代 solution-review 门禁与 `human_approved`。
 3. **实现/调试/重构/性能**：对应 `$efe-playbooks`；原则改变实现选择（如先删后加、先钉契约、先基线后处理）。
 4. **验证/对抗**：`$efe-verify`、`$efe-adversarial` 把 P15/P18/P19/P20/P21 变成可执行证据；属性测试与对抗审查发现只保留有运行证据的。
-5. **审核/RSI**：`$efe-review-rsi` 用原则做批判与固化路由；重复纠正走 `correct` 最高层修复并写 `lessons-ledger.tsv`；通用改进脱敏后走 `$efe-feedback`（O10）。
+5. **审核/RSI**：`$efe-review` 用原则做批判，`$efe-rsi` 做固化路由；重复纠正走 `correct` 最高层修复并写 `lessons-ledger.tsv`；通用改进脱敏后走 `$efe-feedback`（O10）。
 6. **规则表**：每次纠正若规则已在但无强制，视为重复缺陷，当次修到最高层；无法结构化的判断类原则保留在本文/项目副本，并附反例与验收。
 
 ## 6. 反模式

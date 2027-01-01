@@ -14,7 +14,7 @@ description: "EFE 代码理解与架构批判：回答“X 怎么工作”、走
 ## 适用场景 / 不适用
 
 - 适用：“X 怎么工作？”、功能流/运行时走读、子系统/服务结构总览、放置/所有权/分层问题（“该放哪层 / 哪个包拥有它”）、架构批判、变更影响半径（blast radius）。
-- 适用：在 `$efe` 的 S0/S2 上下文读取、investigation playbook、refactor/bug-fix 前置、`$efe-review-rsi` 的风险/可用性/架构审查中作为取证入口。
+- 适用：在 `$efe` 的 S0/S2 上下文读取、investigation playbook、refactor/bug-fix 前置、`$efe-review` 的风险/可用性/架构审查中作为取证入口。
 - 不适用：直接改代码（转 feature / bug-fix / refactor）；行级代码审查与风格 nit（转 `$efe-adversarial` / 审核）；用解释或批判替代真实运行证据与人工验收。
 
 ## 路由：先判断问题类型与复杂度
@@ -103,7 +103,7 @@ description: "EFE 代码理解与架构批判：回答“X 怎么工作”、走
 | `$efe` S0/S2 上下文读取 | 解释受影响子系统、数据流与边界；产出可贴进 S0/S2 的文件:行号证据 | `docs/03-three-gates.md` §1；验收合同 |
 | investigation playbook | 只读调查并输出解释或带权衡表的建议 | `$efe-playbooks`；不产生 PR |
 | refactor / bug-fix 前置 | 先解释现状与契约，再钉行为契约/定位根因 | `$efe-playbooks`；`$efe-adversarial` |
-| 架构批判 / 设计评审 | 解释 + 多视角批判 + Act on/Consider/Noted/Dismissed | `$efe-review-rsi` 风险/可用性；O06；不替代 8 条清单 |
+| 架构批判 / 设计评审 | 解释 + 多视角批判 + Act on/Consider/Noted/Dismissed | `$efe-review` 风险/可用性；O06；不替代 8 条清单 |
 | 变更影响半径 | 安全事实 + 运行证明 / unproven | 合并前复现；人工审批；`docs/10-engineering-principles.md` |
 
 - 只读结论是证据输入，不是验收通过；不要修改代码、测试、证据或门控文件。

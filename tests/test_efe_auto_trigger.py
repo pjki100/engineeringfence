@@ -726,8 +726,14 @@ class TestLifecycleStages(unittest.TestCase):
         def stage_of(name):
             return efe_activate.detect_stage(self.fixtures[name])
 
+        s = stage_of("preflight_pending")
+        self.assertIn("$efe-env-setup", s["skills"])
         s = stage_of("preflight_blocked")
         self.assertIn("BLOCKED_TOOL", s["next_action"] + " ".join(s["notes"]))
+        self.assertIn("$efe-env-setup", s["skills"])
+        self.assertIn("$efe-env-setup", s["next_action"])
+        self.assertIn("取得确认", s["next_action"])
+        self.assertIn("不静默安装", s["next_action"])
         self.assertFalse(s["human_gate"])
         s = stage_of("preflight_degraded_note")
         self.assertEqual(s["preflight_status"], "degraded")
@@ -780,19 +786,32 @@ class TestLifecycleStages(unittest.TestCase):
 
         s = stage_of("quality_gate_pending")
         self.assertIn("$efe-delivery", s["skills"])
+        self.assertIn("$efe-review", s["skills"])
         self.assertIn("--require-acceptance", s["next_action"])
         s = stage_of("quality_gate_failed")
         self.assertFalse(s["human_gate"])
         self.assertIn("不伪造 pass", s["next_action"])
+        self.assertIn("$efe-review", s["skills"])
         s = stage_of("independent_review_pending")
-        self.assertIn("$efe-review-rsi", s["skills"])
+        self.assertIn("$efe-review", s["skills"])
+        self.assertNotIn("$efe-rsi", s["skills"])
         self.assertIn("8 条清单", s["next_action"])
         s = stage_of("rsi_learning_loop_pending")
+        self.assertIn("$efe-rsi", s["skills"])
+        self.assertNotIn("$efe-review", s["skills"])
         self.assertIn("lessons-ledger.tsv", s["next_action"])
+        self.assertIn("不自动升权", s["next_action"])
         s = stage_of("awaiting_human_acceptance")
         self.assertTrue(s["human_gate"])
         self.assertIn("合并", s["next_action"])
         self.assertIn("不自动合并", s["next_action"])
+        self.assertIn("$efe-review", s["skills"])
+        self.assertIn("$efe-rsi", s["skills"])
+        s = stage_of("delivery_outputs_pending")
+        self.assertIn("$efe-review", s["skills"])
+        self.assertIn("$efe-rsi", s["skills"])
+        s = stage_of("verification_evidence_pending")
+        self.assertIn("$efe-review", s["skills"])
         s = stage_of("awaiting_human_acceptance_pr_open")
         self.assertTrue(any("open ≠ merged" in n for n in s["notes"]))
 
@@ -1092,6 +1111,8 @@ console.log(JSON.stringify({
             "ui_test": "做 UI 对比和流程验证",
             "accept": "验收一下",
             "review": "审查交付物",
+            "rsi": "复盘一下学习循环",
+            "env_setup": "缺失工具，做环境补齐",
             "pr": "提交 PR",
             "miniapp": "小程序页面怎么改",
             "backend": "后端接口加字段",
@@ -1141,8 +1162,16 @@ console.log(JSON.stringify({
             self.assertIn("$efe-verify", r["ui_test"]["skills"])
             self.assertEqual(r["accept"]["scenarios"][0]["id"], "delivery")
             self.assertIn("$efe-delivery", r["accept"]["skills"])
+            self.assertIn("$efe-review", r["accept"]["skills"])
             self.assertEqual(r["review"]["scenarios"][0]["id"], "review")
-            self.assertIn("$efe-review-rsi", r["review"]["skills"])
+            self.assertIn("$efe-review", r["review"]["skills"])
+            self.assertNotIn("$efe-rsi", r["review"]["skills"])
+            self.assertEqual(r["rsi"]["scenarios"][0]["id"], "rsi")
+            self.assertIn("$efe-rsi", r["rsi"]["skills"])
+            self.assertIn("$efe-feedback", r["rsi"]["skills"])
+            self.assertNotIn("$efe-review", r["rsi"]["skills"])
+            self.assertEqual(r["env_setup"]["scenarios"][0]["id"], "env-setup")
+            self.assertIn("$efe-env-setup", r["env_setup"]["skills"])
             self.assertEqual(r["pr"]["scenarios"][0]["id"], "pr")
             self.assertIn("$efe-playbooks", r["pr"]["skills"])
             self.assertEqual([s["id"] for s in r["miniapp"]["scenarios"]], ["miniapp"])
@@ -1183,7 +1212,7 @@ class TestSkillDescriptionsAndDocs(unittest.TestCase):
     def test_skill_descriptions_length_triggers_and_frontmatter(self):
         skills = sorted(p for p in (REPO_ROOT / "skills").iterdir()
                         if p.is_dir() and re.fullmatch(r"efe(-[a-z0-9-]+)?", p.name))
-        self.assertEqual(len(skills), 15)
+        self.assertEqual(len(skills), 17)
         for d in skills:
             text = (d / "SKILL.md").read_text(encoding="utf-8")
             self.assertTrue(text.startswith("---\n"), d.name)
@@ -1210,10 +1239,19 @@ class TestSkillDescriptionsAndDocs(unittest.TestCase):
         efe_desc = json.loads(re.search(r"^description:\s*(.+)$", (REPO_ROOT / "skills" / "efe" / "SKILL.md").read_text(encoding="utf-8"), re.M).group(1))
         for needle in ("继续做前端", "修一下这个 bug", "跑测试", "验收", "审查", "提交 PR", "重构", "无需再次输入 $efe", "自动接续"):
             self.assertIn(needle, efe_desc, needle)
-        for skill in ("efe-playbooks", "efe-verify", "efe-testing", "efe-delivery", "efe-review-rsi", "efe-swarm"):
+        for skill in ("efe-playbooks", "efe-verify", "efe-testing", "efe-delivery", "efe-review", "efe-rsi", "efe-env-setup", "efe-swarm"):
             desc = json.loads(re.search(r"^description:\s*(.+)$", (REPO_ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8"), re.M).group(1))
             for needle in ("已激活 EFE", "无需再次 $efe"):
                 self.assertIn(needle, desc, "%s missing %s" % (skill, needle))
+        for skill, triggers in {
+            "efe-review": ("审核", "复审", "视觉", "验收"),
+            "efe-rsi": ("RSI", "复盘", "学习循环", "纠正固化", "信任曲线"),
+            "efe-env-setup": ("环境补齐", "缺失工具", "安装", "确认", "preflight"),
+        }.items():
+            desc = json.loads(re.search(r"^description:\s*(.+)$", (REPO_ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8"), re.M).group(1))
+            self.assertLessEqual(len(desc), 1024, skill)
+            for trigger in triggers:
+                self.assertIn(trigger, desc, "%s missing trigger %s" % (skill, trigger))
 
     def test_efe_skill_body_and_plugin_metadata(self):
         efe = (REPO_ROOT / "skills" / "efe" / "SKILL.md").read_text(encoding="utf-8")
@@ -1222,23 +1260,27 @@ class TestSkillDescriptionsAndDocs(unittest.TestCase):
             "sessionStart", "userPrompt", "beforeCompact", "docs/11-auto-trigger-matrix.md",
             "human_approved=true", "不自动合并", "BLOCKED_TOOL", "Cursor", "Claude Code", "Codex",
             "AGENTS.md", "CLAUDE.md", "人工审批", "lessons-ledger.tsv",
+            "$efe-review", "$efe-rsi", "$efe-env-setup", "不静默安装", "v1.7.0",
         ):
             self.assertIn(needle, efe, needle)
         plugin = json.loads((REPO_ROOT / "plugin.json").read_text(encoding="utf-8"))
         parts = [int(x) for x in plugin["version"].split(".")]
-        self.assertGreaterEqual(tuple(parts), (1, 6, 0))
+        self.assertGreaterEqual(tuple(parts), (1, 7, 0))
         self.assertEqual(plugin["extensions"]["ai.capy"]["hooks"], "./hooks/efe-auto-trigger.js")
         self.assertEqual(plugin["extensions"]["ai.capy"]["displayName"], "EFE · Engineering Fence")
         desc = plugin["description"]
         for needle in (
-            "v1.6.0", "efe-active.json", "hooks/efe-auto-trigger.js", "sessionStart", "userPrompt",
+            "v1.6.0", "v1.7.0", "efe-active.json", "hooks/efe-auto-trigger.js", "sessionStart", "userPrompt",
             "beforeCompact", "tools/efe_activate.py", "--install-rules", ".capy/rules/efe-guard.md",
             ".cursor/rules/efe-guard.mdc", "AGENTS.md", "CLAUDE.md", "never auto-merges",
-            "human_approved=true", "no secrets",
+            "human_approved=true", "no secrets", "$efe-review", "$efe-rsi", "$efe-env-setup",
+            "never silently installs or changes global environments", "no auto privilege escalation",
+            "17 efe* skills",
         ):
             self.assertIn(needle, desc, needle)
         for kw in ("auto-trigger", "auto-continuation", "lifecycle-hooks", "session-start", "user-prompt",
-                   "activation-marker", "portable-rules", "cursor-rules", "agents-md", "claude-md", "lifecycle-matrix"):
+                   "activation-marker", "portable-rules", "cursor-rules", "agents-md", "claude-md", "lifecycle-matrix",
+                   "review-gate", "rsi", "env-setup", "environment-setup", "tool-install", "human-confirmation", "trust-curve"):
             self.assertIn(kw, plugin["keywords"], kw)
 
     def test_docs_consistency_and_harness_coverage(self):
@@ -1255,6 +1297,7 @@ class TestSkillDescriptionsAndDocs(unittest.TestCase):
                 ".capy/rules/efe-guard.md", ".cursor/rules/efe-guard.mdc", "AGENTS.md", "CLAUDE.md",
                 "sessionStart", "userPrompt", "beforeCompact", "Cursor", "Claude Code", "Codex",
                 "human_approved", "人工", "不自动合并", "不自动发布", "11-auto-trigger-matrix.md",
+                "$efe-review", "$efe-rsi", "$efe-env-setup",
             ):
                 self.assertIn(needle, text, "%s missing %s" % (path, needle))
         for needle in (
@@ -1263,6 +1306,7 @@ class TestSkillDescriptionsAndDocs(unittest.TestCase):
             "RSI", "上游回馈", "人类验收", "不自动合并", "不自动发布", "不自动写生产", "伪造 PASS",
             "配对设备", "重新批准", "fail-open", "不 block", "AGENTS.md", "CLAUDE.md",
             "Cursor", "Claude Code", "Codex", "不夸大",
+            "$efe-review", "$efe-rsi", "$efe-env-setup", "17 个", "v1.7.0", "不静默安装",
         ):
             self.assertIn(needle, d11, needle)
         self.assertIn("docs/11-auto-trigger-matrix.md", readme)
@@ -1271,11 +1315,21 @@ class TestSkillDescriptionsAndDocs(unittest.TestCase):
         self.assertIn("11-auto-trigger-matrix.md", d08)
         self.assertIn("不改变 profile 语义", d08)
         self.assertIn("Q28", d07)
+        for path, text in (("docs/07", d07), ("docs/08", d08)):
+            for needle in ("$efe-env-setup", "先向用户说明", "确认", "复检", "不静默安装"):
+                self.assertIn(needle, text, "%s missing %s" % (path, needle))
+        d09 = (REPO_ROOT / "docs" / "09-delivery-outputs.md").read_text(encoding="utf-8")
+        for needle in ("$efe-review", "$efe-rsi", "$efe-env-setup", "不静默安装"):
+            self.assertIn(needle, d09, needle)
         template = (REPO_ROOT / "templates" / "efe-guard.md").read_text(encoding="utf-8")
         self.assertIn("<!-- efe-guard:start -->", template)
         self.assertIn("<!-- efe-guard:end -->", template)
         self.assertIn("human_approved=true", template)
         self.assertIn("不自动合并", template)
+        self.assertIn("$efe-env-setup", template)
+        self.assertIn("$efe-review", template)
+        self.assertIn("$efe-rsi", template)
+        self.assertIn("不静默安装", template)
         self.assertNotIn("http://", template)
         self.assertNotIn("https://", template)
 

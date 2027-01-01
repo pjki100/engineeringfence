@@ -1,6 +1,6 @@
 ---
 name: efe-delivery
-description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与交付前 D1–D15 自检、验收合同、质量门报告/QUALITY_GATE_DECISION.json、三路审查、8 条清单+视觉复审，以及 O01–O10 通用交付输出（模块、接口测试、UI 对照、流程验证、可用性、风险、信任曲线、RSI、人类优化建议、脱敏上游 patch/PR），并衔接项目本地验证 skill/feature map、代码理解批判、对抗验证与场景 playbooks。用户准备交付/验收、写质量门材料、补 O01–O10 或做上游回馈时使用。项目已激活 EFE 时后续无需再次 $efe；用户说“验收/交付/质量门/提交前检查/O01–O10/补齐证据/写报告”时使用。"
+description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与交付前 D1–D15 自检、验收合同、质量门报告/QUALITY_GATE_DECISION.json、三路审查、8 条清单+视觉复审，以及 O01–O10 通用交付输出（模块、接口测试、UI 对照、流程验证、可用性、风险、信任曲线、RSI、人类优化建议、脱敏上游 patch/PR），并衔接项目本地验证 skill/feature map、代码理解批判、对抗验证与场景 playbooks。用户准备交付/验收、写质量门材料、补 O01–O10 或做上游回馈时使用；审核执行见 $efe-review、RSI 学习见 $efe-rsi、环境补齐见 $efe-env-setup。项目已激活 EFE 时后续无需再次 $efe；用户说“验收/交付/质量门/提交前检查/O01–O10/补齐证据/写报告”时使用。"
 ---
 
 # EFE · 交付闸门与 O01–O10 交付输出
@@ -36,14 +36,14 @@ description: "EFE 交付前闸门与交付输出：执行开工前 S0–S8 与�
 | O09 | 需要人类优化的建议（原因/建议/待确认决定；不虚构人类意见） |
 | O10 | 脱敏优化 patch + 上游公开 PR（最小反例/回归→改规则/模板/检查器→复验→patch+PR→审核状态/版本/吸收） |
 
-- **证据来源衔接**：O03/O04/O05 的真实驱动与取证由项目本地验证 skill + 行为级 feature map 提供（`$efe-verify`，`templates/verify-*.md`），再由 `ui_compare`/`flow_verify` 做证据门禁；O06 风险可参考 `$efe-how` 的 blast-radius（安全事实 + 运行证明/unproven）与 `$efe-adversarial` 的属性/对抗发现；O08 建议由 `$efe-review-rsi` 学习循环（reflect/ruminate/meditate/correct）产生并按 `proposed/landed/verified` 分列。以上均为证据输入，不替代 8 条清单、独立审核与人工验收。
+- **证据来源衔接**：O03/O04/O05 的真实驱动与取证由项目本地验证 skill + 行为级 feature map 提供（`$efe-verify`，`templates/verify-*.md`），再由 `ui_compare`/`flow_verify` 做证据门禁；O06 风险可参考 `$efe-how` 的 blast-radius（安全事实 + 运行证明/unproven）与 `$efe-adversarial` 的属性/对抗发现；O08 建议由 `$efe-rsi` 学习循环（reflect/ruminate/meditate/correct）产生并按 `proposed/landed/verified` 分列；审核执行与视觉复审由 `$efe-review` 承担，O10 脱敏上游回馈由 `$efe-feedback` 承担。以上均为证据输入，不替代 8 条清单、独立审核与人工验收。
 - **playbook 对应**：feature / bug-fix / refactor / perf / visual parity / multi-phase-plan / opening-a-PR / shipping / overnight 等任务按 `$efe-playbooks` 执行，仍受本 skill 的三道闸与 O01–O10 契约约束；`overnight` 只到 verified + CI 绿 + 待人工，不自动合并/发布/夜间自动部署。
 - `delivery-outputs.json` 状态只能是 `pass / fail / blocked / not_run / simulated / not_applicable`；未测、模拟、不适用、失败与通过**分列**，不得宣称验收通过。
 - 顶层 `review_status=approved` 才可 pass；`reviewer != owner`；`report_stage=stage` 是阶段报告（`actual_conclusion=stage_only`），不是验收通过。
 - O10 未授权公开只制本地 patch 并如实标待提交；PR 发出可记 `open`（已提≠已合并）；私有实现/报告/原始数据/内部路径/凭据绝不进公开 PR。
 - O10 可用 `$efe-feedback` / `tools/efe_feedback.py` 生成脱敏回馈包（`feedback.md`、`feedback.json`、可选 patch 摘要与待人工清单，含 `o10_patch`）；默认停在待人工，只有人类确认并授权才调用已登录 `gh` 发公开 PR（无权限走 fork），不自动合并/改 main；无改动输出 `no_upstream_change` + rationale。
 - 模板：`templates/delivery-outputs.json`、`templates/delivery-outputs.md`、`templates/quality-gate-report.md`、`templates/quality-gate-decision.json`、`templates/acceptance-contract.md`、`templates/lessons-ledger.tsv`、`templates/ownership.tsv`、`templates/verify-skill.md`、`templates/verify-feature.md`、`templates/verify-features-index.md`。
-- 原则依据：`docs/10-engineering-principles.md`（Prove It Works / Encode Lessons in Structure / Sequence Verifiable Units 等）；批判与影响半径见 `$efe-how`；独立对抗审查见 `$efe-adversarial`；学习循环见 `skills/efe-review-rsi/references/learning-loop.md`。
+- 原则依据：`docs/10-engineering-principles.md`（Prove It Works / Encode Lessons in Structure / Sequence Verifiable Units 等）；批判与影响半径见 `$efe-how`；独立对抗审查见 `$efe-adversarial`；学习循环见 `skills/efe-rsi/references/learning-loop.md`。
 
 ## 必须运行脚本与人工审批
 
