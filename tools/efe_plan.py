@@ -33,9 +33,9 @@ TOOL_NAME = "efe_plan"
 TOOL_VERSION = "1.0.0"
 
 if __package__:
-    from .efe_layout import PROFILE_ORDER, baseline_modules, candidate_dirs, detect_stack
+    from .efe_layout import PROFILE_ORDER, baseline_modules, candidate_dirs, detect_stack, resolve_output_dir
 else:
-    from efe_layout import PROFILE_ORDER, baseline_modules, candidate_dirs, detect_stack
+    from efe_layout import PROFILE_ORDER, baseline_modules, candidate_dirs, detect_stack, resolve_output_dir
 SHARED_MANIFESTS = ("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "pom.xml", "build.gradle", "build.gradle.kts")
 ROOT_SHARED_PATTERNS = (
     "fence-profiles.json", "delivery-outputs.json", "delivery/**",
@@ -896,6 +896,10 @@ def run(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         out_rel = normalize_out_arg(args.out)
+        try:
+            resolve_output_dir(root, out_rel)
+        except ValueError as exc:
+            raise PlanError("E_OUT", str(exc)) from exc
         plan = build_plan(root, out_rel, args.stack, args.input, args.trust_stage)
         if not args.no_write:
             write_outputs(root, out_rel, plan, plan["markdown"])

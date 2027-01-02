@@ -58,6 +58,7 @@ DEFAULT_MAX_TOTAL_BYTES = 40_000_000
 MAX_TEXT_READ = 65_536
 MAX_TEXT_PREVIEW = 4_000
 MAX_JSON_READ = 2_000_000
+MAX_REPORT_BYTES = 64 * 1024 * 1024
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 TEXT_EXTS = {
@@ -260,6 +261,14 @@ def read_json(path: Path, label: str, max_bytes: int = MAX_JSON_READ) -> Any:
         return json.loads(text)
     except Exception as exc:
         raise ReportError("E_JSON", "%s JSON 解析失败: %s" % (label, exc))
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1_048_576), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def scan_sensitive(text: str) -> List[str]:
@@ -626,7 +635,14 @@ class ReportBuilder:
             self.register_evidence(rel, "text", "text", "已展示转义文本摘要（%d 字节）" % size)
             return self._text_html(rel, preview, caption)
 
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        try:
+            digest = sha256_file(path)
+        except OSError:
+            reason = "无法读取"
+            self.media_cache[rel] = ("missing", reason)
+            self.register_evidence(rel, "binary", "missing", reason)
+            self.record_missing(rel, reason, caption)
+            return self.placeholder_html(rel, caption, reason)
         self.media_cache[rel] = ("binary", digest)
         self.register_evidence(rel, "binary", "binary", "二进制证据（非图片，未内嵌，%d 字节）" % size)
         return self._binary_html(rel, size, digest, caption)
@@ -2235,7 +2251,7 @@ def token_backed_by_embedded(token: str, embedded_sources: Sequence[str]) -> boo
     return False
 
 
-def check_html_report(text: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+def check_html_report(text: str, report_path: Optional[Path] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     parser = ReportHTMLParser()
     parser.feed(text)
     parser.close()
@@ -2259,6 +2275,8 @@ def check_html_report(text: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
             continue
         if img.get("source"):
             embedded_sources.append(img["source"])
+    base = report_path.parent if report_path is not None else None
+    checked_links = 0
     for link in parser.links:
         href = link["href"].strip()
         if not href or href.startswith(("#", "data:", "http://", "https://", "mailto:")):
@@ -2270,6 +2288,33 @@ def check_html_report(text: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
                     "line": link["line"],
                     "message": "链接指向图片路径但未以 data URI 内嵌渲染：%s" % href[:120],
                 })
+            continue
+        if base is None:
+            continue
+        target = normalize_token_path(href.split("#", 1)[0].split("?", 1)[0])
+        if not target:
+            continue
+        if href.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", href) or href.startswith("//") or ".." in target.split("/"):
+            issues.append({
+                "code": "E_LINK_PATH_ESCAPE",
+                "line": link["line"],
+                "message": "相对链接使用绝对路径或越出报告目录：%s" % href[:120],
+            })
+            continue
+        checked_links += 1
+        candidate = (base / target).resolve(strict=False)
+        if not is_within(candidate, base):
+            issues.append({
+                "code": "E_LINK_PATH_ESCAPE",
+                "line": link["line"],
+                "message": "相对链接越出报告目录：%s" % href[:120],
+            })
+        elif not candidate.exists():
+            issues.append({
+                "code": "E_LINK_MISSING",
+                "line": link["line"],
+                "message": "相对链接目标不存在（坏链）：%s" % href[:120],
+            })
     for tok in parser.text_tokens:
         if not token_backed_by_embedded(tok["token"], embedded_sources):
             issues.append({
@@ -2288,6 +2333,7 @@ def check_html_report(text: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         "format": "html",
         "embedded_images": len(embedded_sources),
         "checked_image_refs": len(parser.images),
+        "checked_links": checked_links,
         "missing_placeholders": len(parser.missing_texts),
     }
     return issues, meta
@@ -2381,6 +2427,17 @@ def run_check_report(path_arg: str) -> Tuple[int, Dict[str, Any]]:
         result["fatal_error"] = {"code": "E_NOT_FOUND", "message": "报告文件不存在: %s" % path_arg}
         return EXIT_ERROR, result
     try:
+        size = path.stat().st_size
+    except OSError as exc:
+        result["fatal_error"] = {"code": "E_IO", "message": "无法读取报告: %s" % exc.__class__.__name__}
+        return EXIT_ERROR, result
+    if size > MAX_REPORT_BYTES:
+        result["fatal_error"] = {
+            "code": "E_TOO_LARGE",
+            "message": "报告文件过大（%d 字节，上限 %d 字节）" % (size, MAX_REPORT_BYTES),
+        }
+        return EXIT_ERROR, result
+    try:
         raw = path.read_bytes()
     except OSError as exc:
         result["fatal_error"] = {"code": "E_IO", "message": "无法读取报告: %s" % exc.__class__.__name__}
@@ -2393,7 +2450,7 @@ def run_check_report(path_arg: str) -> Tuple[int, Dict[str, Any]]:
     stripped = text.lstrip().lower()
     if ext in (".html", ".htm") or stripped.startswith("<!doctype html") or stripped.startswith("<html"):
         fmt = "html"
-        issues, meta = check_html_report(text)
+        issues, meta = check_html_report(text, path)
     elif ext in (".md", ".markdown") or not stripped.startswith("<"):
         fmt = "markdown"
         issues, meta = check_markdown_report(text, path)

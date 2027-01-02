@@ -337,7 +337,7 @@ def collect_items(runner_data: Dict[str, Any], selected: List[str], signals: Dic
     for prof in runner_data.get("profiles") or []:
         name = prof.get("profile")
         status = prof.get("status")
-        if status != "pass":
+        if status not in ("pass", "not_applicable"):
             blocked.append({
                 "source": "profile",
                 "profile": name,
@@ -837,7 +837,15 @@ def run(argv: Optional[List[str]] = None) -> int:
 
         if not solution_summary.get("can_proceed_to_plan"):
             pipeline_status = "blocked_pending_human"
-        elif plan_summary.get("generated") and not plan_error:
+        elif not plan_summary.get("generated") or plan_error:
+            pipeline_status = "blocked_pending_human"
+        elif plan_summary.get("status") == "needs_input":
+            pipeline_status = "blocked_needs_input"
+        elif (
+            plan_summary.get("status") == "ready"
+            and plan_summary.get("lanes_count", 0) > 0
+            and selected
+        ):
             pipeline_status = "ready_for_development"
         else:
             pipeline_status = "blocked_pending_human"

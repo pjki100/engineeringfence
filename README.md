@@ -6,7 +6,7 @@ EFE 是给 AI agent 用的工程围栏：用**硬门禁**（能让 CI 变红的�
 
 | 方式 | 操作 |
 | --- | --- |
-| **Capy 插件（推荐）** | 打开 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>，或 Settings → MCP & plugins → Add your own → GitHub repository 粘贴仓库 URL；安装后输入 `$efe`。v1.7.0 起插件带原生 hooks，**配对设备需在 Settings → Devices → Plugin hooks 重新批准**，云机器自动运行 |
+| **Capy 插件（推荐）** | 打开 <https://capy.ai/settings/mcp?github=https://github.com/pjki100/engineeringfence>，或 Settings → MCP & plugins → Add your own → GitHub repository 粘贴仓库 URL；安装后输入 `$efe`。v1.6.0 起插件带原生 hooks（v1.7.0 更新技能路由），**配对设备需在 Settings → Devices → Plugin hooks 重新批准**，云机器自动运行 |
 | **skills.sh CLI** | `npx skills add pjki100/engineeringfence`（Claude Code / Codex / Cursor 等） |
 
 > 技能是流程指引，不能自动强制门禁；真正拦截靠脚本退出码、CI 与人工审批（见文末边界）。
@@ -107,7 +107,7 @@ EFE 是给 AI agent 用的工程围栏：用**硬门禁**（能让 CI 变红的�
 ## 自动触发与人工门禁
 
 - **首次 `$efe` 后自动激活**：写入 `efe-output/efe-active.json` 并安装常驻规则（`tools/efe_activate.py --install-rules`）；之后对话无需重复输入 `$efe`，按真实产物自动接续当前阶段。`--status` 可随时查看阶段与下一步。
-- **Capy 原生 hooks**：`sessionStart`（含压缩后）、`userPrompt`、`beforeCompact` 读取固定产物，注入当前阶段、下一步与人工门禁；fail-open、不 block 用户、不联网、不执行目标项目代码。v1.7.0 起配对设备升级后需重新批准 hooks。
+- **Capy 原生 hooks**：`sessionStart`（含压缩后）、`userPrompt`、`beforeCompact` 读取固定产物，注入当前阶段、下一步与人工门禁；fail-open、不 block 用户、不联网、不执行目标项目代码。v1.6.0 引入 hooks，配对设备升级到 v1.7.0 或任何更新版本后需重新批准 hooks。
 - **非 Capy**：`tools/efe_activate.py --install-rules` 幂等写入带标记的常驻规则——`.capy/rules/efe-guard.md`、`.cursor/rules/efe-guard.mdc`、`AGENTS.md`、`CLAUDE.md`，覆盖 Cursor、Claude Code、Codex 与通用 harness；规则是软指引，不夸大自动能力。
 - **自动可做（可逆、离线、可复核）**：preflight、方案审核/AI 草案、worker-plan、swarm 清单与 brief、静态检查、证据与草稿、台账更新、脱敏回馈包。
 - **必须人工确认**：方案 `human_approved=true`、创建 worker/并行派发、缺工具安装、凭据/TLS/真实外部系统、合并/发布/生产写入、公开 PR 授权、信任升级。不自动合并、不自动发布、不自动写生产、不伪造 PASS。

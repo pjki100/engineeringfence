@@ -43,9 +43,9 @@ TOOL_NAME = "efe_solution_review"
 TOOL_VERSION = "1.0.0"
 
 if __package__:
-    from .efe_layout import PROFILE_ORDER, baseline_modules, detect_stack
+    from .efe_layout import PROFILE_ORDER, baseline_modules, detect_stack, resolve_output_dir
 else:
-    from efe_layout import PROFILE_ORDER, baseline_modules, detect_stack
+    from efe_layout import PROFILE_ORDER, baseline_modules, detect_stack, resolve_output_dir
 
 CHECKLIST = (
     ("S1", "范围", "scope"),
@@ -66,6 +66,8 @@ BYPASS_PATTERNS = (
     r"绕过门禁", r"绕过验收", r"auto[- ]?merge", r"skip\s+(?:the\s+)?gate",
     r"bypass\s+(?:the\s+)?gate", r"without\s+human\s+approval", r"no\s+human\s+approval",
 )
+
+APPROVAL_PENDING_CODES = ("E_APPROVAL_STALE",)
 
 
 class SolutionError(Exception):
@@ -804,14 +806,21 @@ def run_review(
         })
 
     checklist_failed = [c for c in checklist if c["status"] != "pass"]
+    blocking_findings = [
+        f for f in findings
+        if f.get("severity") == "high" and f.get("code") not in APPROVAL_PENDING_CODES
+    ]
     if source == "missing":
         gate_status = "missing"
         conclusion_zh = "待补"
         next_action = "请提供 technical-solution.md / solution/ 人类技术方案，或提供 requirements.md / business-flows.md / environment.md 让 $efe 自动起草技术方案草案；通过门禁与 human_approved 后再继续。"
-    elif checklist_failed or conflicts:
+    elif checklist_failed or conflicts or blocking_findings:
         gate_status = "fail"
         conclusion_zh = "不通过"
-        next_action = "按 findings/conflicts 补齐技术方案（范围/非目标、架构与模块边界、数据与接口、测试/验收标准、风险、适用 profiles、依赖和环境、迁移/回滚、人工审批点）并消除冲突后重新审核。"
+        if any(f.get("code") == "E_SOLUTION_PATH_MISSING" for f in blocking_findings):
+            next_action = "efe-input.json 声明的 technical_solution 路径不存在；请提供该技术方案文件，或修正/移除 technical_solution 字段后重新审核（仅有需求输入时会生成 AI 草案并须人工确认）；high finding 未消除前不生成 worker-plan、不开始开发。"
+        else:
+            next_action = "按 findings/conflicts 补齐技术方案（范围/非目标、架构与模块边界、数据与接口、测试/验收标准、风险、适用 profiles、依赖和环境、迁移/回滚、人工审批点）并消除冲突后重新审核。"
     elif not human_approved:
         gate_status = "pending_human"
         conclusion_zh = "待补"
@@ -914,6 +923,10 @@ def run(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         out_rel = normalize_out_arg(args.out)
+        try:
+            resolve_output_dir(root, out_rel)
+        except ValueError as exc:
+            raise SolutionError("E_OUT", str(exc)) from exc
         review = run_review(
             root, out_rel, args.solution, args.input, args.approval,
             args.human_approved, args.approved_by, args.stack, not args.no_write,

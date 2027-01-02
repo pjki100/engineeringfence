@@ -302,6 +302,29 @@ class EfePreflightTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         self.assertIn("--out", proc.stderr)
 
+    def test_out_symlink_escape_rejected(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        try:
+            (self.root / "outdir").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink not supported")
+        proc = run_tool(self.root, "--out", "outdir", "--stack", "none", env=clean_env(self.bin))
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--out", proc.stderr)
+        self.assertFalse((outside / "preflight.json").exists())
+        self.assertFalse((outside / "preflight.md").exists())
+        nested = self.base / "nested-outside"
+        nested.mkdir()
+        try:
+            (self.root / "linkdir").symlink_to(nested, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink not supported")
+        proc = run_tool(self.root, "--out", "linkdir/sub", "--stack", "none", env=clean_env(self.bin))
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--out", proc.stderr)
+        self.assertEqual(list(nested.iterdir()), [])
+
     def test_invalid_stack_rejected(self):
         proc = run_tool(self.root, "--stack", "unknown_profile", env=clean_env(self.bin))
         self.assertEqual(proc.returncode, 2)

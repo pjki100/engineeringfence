@@ -267,6 +267,18 @@ class EfePlanTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         self.assertIn("efe-input.json", proc.stderr)
 
+    def test_out_symlink_escape_rejected(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        try:
+            (self.root / "outdir").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink not supported")
+        proc = run_tool(self.root, "--out", "outdir")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--out", proc.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

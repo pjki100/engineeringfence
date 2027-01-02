@@ -1,6 +1,6 @@
 ---
 name: efe
-description: "Engineering Fence（EFE）总入口与默认全自动流水线：调用 $efe 后先做工具前置检查（输出可用/不可用表格提醒缺失工具；缺必需/按栈工具时加载 $efe-env-setup，说明并取得确认后安装复检，不静默安装），再审核人类技术方案或起草 technical-solution.draft.md 并输出 solution-review 门禁（须通过且 human_approved 确认后继续），自动生成 worker 分工方案（lanes/所有权/波次/验证/审批，不自动开线程/不消耗额度），门禁通过并人工确认后可用 $efe-swarm 生成 swarm-dispatch 与 swarm-workers/<lane>.md（harness-neutral：Capy/通用 harness/人工串行，默认不自动开线程/不消耗额度），识别项目根/技术栈与 profiles、校验 fence-profiles.json、运行静态/行为/API-3S/performance/UI/流程检查，生成 O01–O10、质量门草稿与 efe-output/ 汇总；覆盖后端 Java/RuoYi、PC Vue3+TS、小程序、性能、UI 对比、流程验证、审核（$efe-review）/RSI（$efe-rsi）/环境补齐（$efe-env-setup）、并行与工具层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查或接入工程围栏时使用。项目已激活 EFE（efe-output/efe-active.json 或 EFE 产物）时，用户后续无需再次输入 $efe：按真实状态检测当前阶段与下一步，自动接续 $efe-playbooks/$efe-verify/$efe-testing/$efe-delivery/$efe-review/$efe-rsi/$efe-env-setup/$efe-swarm 等技能与门禁（preflight、方案审核/确认、worker-plan、swarm、验证/feature map、UI/流程/API/性能、O01–O10、质量门、审核/RSI、上游回馈），可逆步骤自动推进，方案确认/创建 worker/合并发布/生产写入等必须停下等人工。用户说“继续做前端”“修一下这个 bug”“跑测试/验收/审查/提交 PR/重构”“接下来做什么”或继续上次 EFE 开发时使用。"
+description: "Engineering Fence（EFE）总入口与默认全自动流水线：调用 $efe 后先做工具前置检查（缺必需/按栈工具时加载 $efe-env-setup，说明并取得确认后安装复检，不静默安装），再审核人类技术方案或起草 technical-solution.draft.md 并输出 solution-review 门禁（须通过且 human_approved 确认后继续），自动生成 worker 分工方案（lanes/所有权/波次/验证/审批，不自动开线程/不消耗额度），通过并确认后可用 $efe-swarm 生成 swarm-dispatch 与 swarm-workers/<lane>.md（harness-neutral：Capy/通用 harness/人工串行），识别项目根/技术栈与 profiles、校验 fence-profiles.json、运行静态/行为/API-3S/performance/UI/流程检查，生成 O01–O10、质量门草稿与 efe-output/ 汇总；覆盖后端 Java/RuoYi、PC Vue3+TS、小程序、性能、UI 对比、流程验证、并行与工具层约束。用户说 EFE、$efe、工程围栏、三道闸、交付前检查或接入工程围栏时使用。项目已激活 EFE（efe-output/efe-active.json 或 EFE 产物）时，用户后续无需再次输入 $efe：按真实状态检测当前阶段与下一步，自动接续 $efe-playbooks/$efe-verify/$efe-testing/$efe-delivery/$efe-review/$efe-rsi/$efe-env-setup/$efe-swarm 等技能与门禁（preflight、方案审核/确认、worker-plan、swarm、验证/feature map、UI/流程/API/性能、O01–O10、质量门、审核/RSI、上游回馈），可逆步骤自动推进，方案确认/创建 worker/合并发布/生产写入等必须停下等人工。用户说“继续做前端”“修一下这个 bug”“跑测试/验收/审查/提交 PR/重构”“接下来做什么”或继续上次 EFE 开发时使用。"
 ---
 
 # EFE · Engineering Fence 总入口（默认全自动流水线）
@@ -51,7 +51,7 @@ python3 tools/efe_activate.py --root <项目根> --status --json        # 只读
 - `plugin.json` 的 `extensions["ai.capy"].hooks` 指向 `hooks/efe-auto-trigger.js`，仅用静态字面量声明 `sessionStart`、`userPrompt`、`beforeCompact`（`timeoutSeconds=10`，默认 fail-open，不 block 用户、不调用外部 API、不执行目标项目代码、不读凭据/敏感内容）。
 - `sessionStart`（含压缩后）按真实 `efe-output` 状态注入**当前阶段 + 下一步 + 阶段技能 + 人工门禁**；`userPrompt` 仅在命中自然语言场景时追加路由（显式 `$efe`/其他 `$skill` 与闲聊不重复注入）；`beforeCompact` 保留阶段摘要供压缩后继续。
 - 只读固定产物文件（标记与 JSON 中仅取枚举/布尔/计数），不把文件内容/绝对路径/用户输入回显进上下文；上下文长度受控（远低于 10,000 字符上限）。
-- **配对设备需重新批准**：插件 hooks 审批绑定整包 SHA-256 摘要；升级到 v1.7.0 后需在 Settings → Devices → Plugin hooks 重新批准，云机器自动运行；未批准时 `.capy/rules/efe-guard.md` / `AGENTS.md` 规则仍可作为回退。
+- **配对设备需重新批准**：插件 hooks 审批绑定整包 SHA-256 摘要；v1.6.0 引入 hooks，升级到 v1.7.0 或任何更新版本后需在 Settings → Devices → Plugin hooks 重新批准，云机器自动运行；未批准时 `.capy/rules/efe-guard.md` / `AGENTS.md` 规则仍可作为回退。
 
 ### 非 Capy 自动接续（可移植常驻规则）
 

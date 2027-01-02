@@ -75,6 +75,7 @@ python3 tools/efe_report.py --check-report verification/<lane>/<slice>/delivery-
 | `E_IMG_NOT_EMBEDDED` | HTML `<img>` 不是 `data:image/...;base64,...`（相对/绝对/外链路径） |
 | `E_IMG_INVALID_DATA` | data URI 无法解码或不是受支持图片 |
 | `E_LINK_IMAGE_NOT_EMBEDDED` | 链接指向图片路径但未渲染 |
+| `E_LINK_MISSING` / `E_LINK_PATH_ESCAPE` | HTML `<a href>` 相对链接目标不存在（坏链），或使用绝对路径/越出报告目录 |
 | `E_BARE_IMAGE_PATH` | 正文出现裸图片路径，但没有对应的内嵌渲染图 |
 | `E_MISSING_PLACEHOLDER_UNCLEAR` | 缺失占位块没有写清“缺失/未采集/无法/未提供” |
 | `E_IMG_MISSING` / `E_IMG_PATH_ESCAPE` / `E_IMG_EXTERNAL` / `E_IMG_NOT_IMAGE` | Markdown 图片文件不存在、绝对路径/越界、外链、非图片 |

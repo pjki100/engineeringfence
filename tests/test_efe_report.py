@@ -286,6 +286,28 @@ class CheckReportTests(ReportTestBase):
         codes = {i["code"] for i in json.loads(out)["issues"]}
         self.assertIn("E_IMG_NOT_EMBEDDED", codes)
 
+    def test_html_relative_link_missing_and_escape_flagged(self):
+        p = self.root / "links.html"
+        write(p, '<!doctype html><html><body>'
+                 '<a href="#overview">内锚点</a>'
+                 '<a href="https://example.invalid/x">外链</a>'
+                 '<a href="docs/missing.md">坏链</a>'
+                 '<a href="../outside.md">越界</a>'
+                 '</body></html>')
+        code, out = run_cli("--check-report", str(p), "--json")
+        self.assertEqual(code, 1)
+        data = json.loads(out)
+        codes = {i["code"] for i in data["issues"]}
+        self.assertIn("E_LINK_MISSING", codes)
+        self.assertIn("E_LINK_PATH_ESCAPE", codes)
+        self.assertEqual(data["checked_links"], 1)
+
+        write(self.root / "docs" / "note.md", "# 证据\n")
+        p2 = self.root / "links-ok.html"
+        write(p2, '<!doctype html><html><body><a href="docs/note.md">证据</a></body></html>')
+        code, _ = run_cli("--check-report", str(p2), "--json")
+        self.assertEqual(code, 0)
+
     def test_html_bare_path_without_embedded_image_flagged(self):
         p = self.root / "bare.html"
         write(p, '<!doctype html><html><body><p>截图：shots/home.png</p></body></html>')

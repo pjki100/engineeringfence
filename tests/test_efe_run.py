@@ -305,6 +305,71 @@ class EfeRunTests(unittest.TestCase):
             for item in data["preflight"]["missing_required"]:
                 self.assertIn(item["name"], summary)
 
+    def test_declared_missing_solution_path_blocks_pipeline(self):
+        target = self.base / "declared-missing"
+        shutil.copytree(REPO_ROOT / "examples" / "all-profiles", target)
+        (target / "requirements.md").write_text(
+            "# 需求\n- 范围：用户管理列表与订单查询\n- 验收标准：静态检查通过，接口单次 <= 3000ms\n",
+            encoding="utf-8",
+        )
+        (target / "efe-input.json").write_text(json.dumps({
+            "technical_solution": "missing-solution.md",
+            "requirements": "requirements.md",
+            "human_approved": True,
+            "approved_by": "synthetic-human",
+        }), encoding="utf-8")
+        proc = run_helper(target, "--out", "efe-output", "--json")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["solution_review"]["gate_status"], "fail")
+        self.assertFalse(data["solution_review"]["can_proceed_to_plan"])
+        self.assertTrue(any(
+            f.get("code") == "E_SOLUTION_PATH_MISSING"
+            for f in data["solution_review"]["findings"]))
+        self.assertFalse(data["worker_plan"]["generated"])
+        self.assertEqual(data["pipeline_status"], "blocked_pending_human")
+        self.assertFalse((target / "efe-output" / "worker-plan.md").exists())
+
+    def test_pipeline_status_not_ready_without_plan_lanes_or_selected_profiles(self):
+        no_plan = self.base / "no-lanes"
+        no_plan.mkdir()
+        (no_plan / "technical-solution.md").write_text(complete_solution(profiles=()), encoding="utf-8")
+        (no_plan / "efe-input.json").write_text(
+            json.dumps({"human_approved": True, "approved_by": "synthetic-human"}), encoding="utf-8")
+        proc = run_helper(no_plan, "--out", "efe-output", "--json")
+        data = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertTrue(data["worker_plan"]["generated"])
+        self.assertEqual(data["worker_plan"]["status"], "needs_input")
+        self.assertEqual(data["worker_plan"]["lanes_count"], 0)
+        self.assertEqual(data["selected"], [])
+        self.assertEqual(data["pipeline_status"], "blocked_needs_input")
+
+        no_profiles = self.base / "no-profiles"
+        no_profiles.mkdir()
+        (no_profiles / "technical-solution.md").write_text(complete_solution(profiles=("delivery",)), encoding="utf-8")
+        (no_profiles / "efe-input.json").write_text(
+            json.dumps({"human_approved": True, "approved_by": "synthetic-human"}), encoding="utf-8")
+        proc = run_helper(no_profiles, "--out", "efe-output", "--json")
+        data = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertEqual(data["selected"], [])
+        self.assertGreater(data["worker_plan"]["lanes_count"], 0)
+        self.assertEqual(data["pipeline_status"], "blocked_pending_human")
+
+    def test_not_applicable_profile_is_not_counted_as_blocked(self):
+        target = self.base / "na-profile"
+        target.mkdir()
+        (target / "fence-profiles.json").write_text(
+            json.dumps({"schema_version": 1, "profiles": ["delivery"]}), encoding="utf-8")
+        proc = run_helper(target, "--out", "efe-output", "--json")
+        self.assertIn(proc.returncode, (1, 3), proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "not_applicable")
+        self.assertEqual([p["profile"] for p in data["profiles"]], ["delivery"])
+        self.assertEqual(data["profiles"][0]["status"], "not_applicable")
+        self.assertEqual(data["blocked"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
