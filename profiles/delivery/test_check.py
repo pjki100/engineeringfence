@@ -473,6 +473,8 @@ class OutputTests(unittest.TestCase):
             "not_a_patch": lambda d, r: write_text(r, "patch.diff", "not a patch\n"),
             "missing_minimal_repro": lambda d, r: d["outputs"][9]["details"]["patch"].update({"minimal_repro": "evidence/missing.md"}),
             "missing_regression_case": lambda d, r: d["outputs"][9]["details"]["patch"].update({"regression_case": "evidence/missing.md"}),
+            "title_only_minimal_repro": lambda d, r: write_text(r, "evidence/minimal-repro.md", "# 最小反例\n"),
+            "title_only_regression_case": lambda d, r: write_text(r, "evidence/regression-case.md", "# 回归用例\n"),
             "sanitization_false": lambda d, r: d["outputs"][9]["details"]["patch"]["sanitization"].update({"checked": False}),
             "local_patch_is_pr": lambda d, r: d["outputs"][9]["details"]["patch"].update({"local_patch_is_not_pr": False}),
             "pr_submitted_false_open": lambda d, r: d["outputs"][9]["details"]["patch"].update({"pr_submitted": False}),

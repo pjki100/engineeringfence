@@ -34,9 +34,9 @@ TOOL_NAME = "efe_preflight"
 TOOL_VERSION = "1.0.0"
 
 if __package__:
-    from .efe_layout import PROFILE_ORDER, candidate_dirs, detect_stack
+    from .efe_layout import PROFILE_ORDER, candidate_dirs, detect_stack, resolve_output_dir
 else:
-    from efe_layout import PROFILE_ORDER, candidate_dirs, detect_stack
+    from efe_layout import PROFILE_ORDER, candidate_dirs, detect_stack, resolve_output_dir
 
 STATUS_AVAILABLE = "可用"
 STATUS_UNAVAILABLE = "不可用"
@@ -779,6 +779,10 @@ def run(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         out_rel = normalize_out_arg(args.out)
+        try:
+            resolve_output_dir(root, out_rel)
+        except ValueError as exc:
+            raise PreflightError("E_OUT", str(exc)) from exc
         if args.stack is not None:
             stack = parse_stack_arg(args.stack)
             stack_source = "cli"

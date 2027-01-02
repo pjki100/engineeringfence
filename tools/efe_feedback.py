@@ -967,6 +967,27 @@ def validate_branch(value: str) -> str:
     return branch
 
 
+RE_PLACEHOLDER_LINE = re.compile(
+    r"^(?:<[^>]*>|\{[^}]*\}|todo\b.*|tbd\b.*|待补.*|待补充.*|待确认.*|占位.*|placeholder\b.*|n/?a|none|\.{3,}|…+)$",
+    re.I,
+)
+
+
+def has_substantive_repro_content(text: str) -> bool:
+    """Require real repro/regression content beyond a heading, quote or placeholder line."""
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if not s or s.startswith(("#", ">", "```", "<!--")):
+            continue
+        s = re.sub(r"^(?:[-*+]|\d+[.)])\s*", "", s).strip()
+        if len(s) < 4:
+            continue
+        if RE_PLACEHOLDER_LINE.match(s):
+            continue
+        return True
+    return False
+
+
 def read_repro_field(
     root: Path,
     data: Dict[str, Any],
@@ -989,8 +1010,14 @@ def read_repro_field(
                 missing.append(f"{key}（{exc.message}）")
             return "", ""
         scan_content(content, key, findings, check_raw_table=True)
+        if not has_substantive_repro_content(content):
+            missing.append(f"{key}（内容为空或仅标题，需有实质复现/回归内容）")
+            return "", ""
         return content.strip(), "file"
     scan_content(raw, key, findings, check_raw_table=True)
+    if not has_substantive_repro_content(raw):
+        missing.append(f"{key}（内容为空或仅标题，需有实质复现/回归内容）")
+        return "", ""
     return raw, "inline"
 
 

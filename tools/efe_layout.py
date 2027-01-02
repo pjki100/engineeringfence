@@ -1,5 +1,7 @@
 """Shared, offline layout detection for preflight, review, planning and execution."""
 import json
+import os
+import stat
 from pathlib import Path
 
 
@@ -8,6 +10,31 @@ PROFILE_ORDER = (
     "api_latency", "delivery", "ui_compare", "flow_verify",
 )
 SKIP_DIRS = {"node_modules", "dist", "build", "efe-output", "verification", "results", "workers", "__pycache__"}
+
+
+def resolve_output_dir(root: Path, out_rel: str) -> Path:
+    """Return root/out_rel after rejecting symlinks, files and escapes."""
+    rel = str(out_rel or "").strip().replace("\\", "/")
+    parts = [p for p in rel.split("/") if p not in ("", ".")]
+    if not parts or ".." in parts or [p for p in parts if ":" in p]:
+        raise ValueError("--out 必须是 --root 内的相对子目录")
+    root_r = root.resolve(strict=False)
+    current = root
+    for part in parts:
+        current = current / part
+        try:
+            st = os.lstat(str(current))
+        except OSError:
+            continue
+        if stat.S_ISLNK(st.st_mode):
+            raise ValueError("--out 输出目录包含符号链接，拒绝写入: %s" % rel)
+        if not stat.S_ISDIR(st.st_mode):
+            raise ValueError("--out 输出路径中间项不是目录: %s" % rel)
+    try:
+        current.resolve(strict=False).relative_to(root_r)
+    except ValueError:
+        raise ValueError("--out 输出目录越出 --root: %s" % rel)
+    return current
 
 
 def candidate_dirs(root: Path) -> list[Path]:

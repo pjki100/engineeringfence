@@ -167,6 +167,44 @@ class EfeSolutionReviewTests(unittest.TestCase):
         self.assertTrue(data["can_proceed_to_plan"])
         self.assertEqual(data["approval_source"], "efe-input.json")
 
+    def test_declared_missing_solution_path_blocks_gate_even_when_human_approved(self):
+        make_pc_project(self.root)
+        (self.root / "requirements.md").write_text(
+            "# 需求\n- 范围：用户管理列表与订单查询\n- 验收标准：静态检查通过，接口单次 <= 3000ms\n- 风险：外部系统需模拟\n",
+            encoding="utf-8",
+        )
+        (self.root / "efe-input.json").write_text(json.dumps({
+            "technical_solution": "missing-solution.md",
+            "requirements": "requirements.md",
+            "human_approved": True,
+            "approved_by": "synthetic-human",
+        }), encoding="utf-8")
+        proc = run_tool(self.root, "--out", "efe-output", "--json")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["source"], "draft")
+        self.assertTrue(data["draft_generated"])
+        self.assertTrue(all(c["status"] == "pass" for c in data["checklist"]))
+        self.assertTrue(any(
+            f["code"] == "E_SOLUTION_PATH_MISSING" and f["severity"] == "high" for f in data["findings"]))
+        self.assertEqual(data["gate_status"], "fail")
+        self.assertEqual(data["conclusion_zh"], "不通过")
+        self.assertFalse(data["can_proceed_to_plan"])
+        self.assertIn("technical_solution", data["next_action"])
+        self.assertTrue((self.root / "efe-output" / "technical-solution.draft.md").is_file())
+
+    def test_out_symlink_escape_rejected(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        try:
+            (self.root / "outdir").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink not supported")
+        proc = run_tool(self.root, "--out", "outdir")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--out", proc.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+
     def test_missing_sections_fail(self):
         make_pc_project(self.root)
         for omit, item_id in (("非目标", "S2"), ("测试与验收标准", "S5"), ("风险", "S6")):

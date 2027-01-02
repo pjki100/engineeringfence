@@ -1,6 +1,6 @@
 # 11 EFE 生命周期自动触发矩阵与后续自动接续
 
-> 文件：`docs/11-auto-trigger-matrix.md`。用户第一次用 `$efe` 开始开发后，后续对话可能只说“继续做前端”“修一下这个 bug”“跑测试/验收/审查/提交 PR/重构”，不再输入 `efe` 指令。本文定义 EFE 如何根据**激活信号 + 真实产物状态**自动推进到当前生命周期节点并加载正确技能，同时区分“可自动执行的可逆步骤”与“必须停下等人类确认的真正门禁”。配套实现：`tools/efe_activate.py`（激活/规则/阶段检测）、`hooks/efe-auto-trigger.js` + `hooks/efe-auto-trigger-core.js`（Capy 原生 hooks）、`plugin.json`（v1.7.0 `extensions["ai.capy"].hooks`）。
+> 文件：`docs/11-auto-trigger-matrix.md`。用户第一次用 `$efe` 开始开发后，后续对话可能只说“继续做前端”“修一下这个 bug”“跑测试/验收/审查/提交 PR/重构”，不再输入 `efe` 指令。本文定义 EFE 如何根据**激活信号 + 真实产物状态**自动推进到当前生命周期节点并加载正确技能，同时区分“可自动执行的可逆步骤”与“必须停下等人类确认的真正门禁”。配套实现：`tools/efe_activate.py`（激活/规则/阶段检测）、`hooks/efe-auto-trigger.js` + `hooks/efe-auto-trigger-core.js`（Capy 原生 hooks）、`plugin.json`（v1.6.0 引入 `extensions["ai.capy"].hooks`，v1.7.0 更新技能路由）。
 
 ## 1. 激活信号（只在 EFE 项目生效）
 
@@ -65,7 +65,7 @@ python3 tools/efe_activate.py --root <项目根> --status --json
 - **失败开放（fail-open）**：不设置 `onFailure: "block"`；handler 与 core 均 try/catch，出错/超时/无权限时返回空，不 block 用户消息；从不返回 `block`。
 - **行为**：
   - `sessionStart`（每次 run 开始及压缩后 `source=compact`）：检测激活与真实阶段，注入简短上下文：当前阶段、下一步、阶段建议技能、人工门禁提醒、preflight 等提醒；≤1200 字符。
-  - `userPrompt`：先做激活与显式请求/闲聊过滤（显式 `$efe`/`/efe`/`$skill`/`/skill` 跳过，避免重复；问候/感谢/ok 等跳过；未命中自然语言场景时跳过，由 `sessionStart` 提供状态）。命中时返回“本轮场景 → 优先加载技能 + 当前阶段/下一步/门禁/缺失证据”，≤1100 字符；不 block。
+  - `userPrompt`：先做激活与显式请求/闲聊过滤（显式 `$efe`/`/efe`/`$skill` 跳过；`/skill` 仅在消息开头作为命令时跳过，正文中的 `/api/users`、`/login` 等路径不算显式技能；问候/感谢/ok 等跳过；未命中自然语言场景时跳过，由 `sessionStart` 提供状态）。命中时返回“本轮场景 → 优先加载技能 + 当前阶段/下一步/门禁/缺失证据”，≤1100 字符；不 block。
   - `beforeCompact`：返回 ≤600 字符的阶段/下一步保留摘要，使压缩摘要保留 EFE 接续上下文；压缩后 `sessionStart` 会再次注入最新阶段。
 - **只读安全**：只检查固定相对路径（标记、`efe-output/` 产物、manifest、delivery、质量门决策、feedback、worker 报告、验证/测试证据等）的 stat 与小型 JSON 中的枚举/布尔/计数；拒绝符号链接路径；不回显文件内容、绝对路径、用户输入、环境变量或凭据；不调用外部 API；不执行目标项目命令。
 - **插件版本与配对设备**：v1.6.0 新增 hooks，v1.7.0 更新技能拆分与环境补齐路由；云端机器自动运行；**配对设备需在 Settings → Devices → Plugin hooks 重新批准**（审批绑定整包 SHA-256 摘要，任何文件变更都需重新批准）。未批准或未安装 hooks 时，Capy 仍读取 `.capy/rules/efe-guard.md`（`alwaysApply: true`）与 `AGENTS.md`/`CLAUDE.md` 标记块作为回退。
@@ -120,7 +120,7 @@ python3 tools/efe_activate.py --root <项目根> --status --json
 
 - `tests/test_efe_auto_trigger.py`：
   - **阶段覆盖**：为矩阵 1–12 每个节点构造真实产物夹具，断言 `tools/efe_activate.py --status --json` 与 `hooks/efe-auto-trigger-core.js` 返回相同阶段、技能、人工门禁与缺失证据；并断言每个节点上下文包含对应下一步关键词与技能。
-  - **不误触发**：普通非 EFE 项目、空项目、仅标记 `active=false`、畸形/外来标记、符号链接、无权限/不存在目录 → 未激活/不抛错/不注入；显式 `$efe`/`$efe-playbooks`/`$skill`、闲聊“你好/谢谢/ok”、无场景普通消息 → `userPrompt` 不注入；未命中场景但已激活时 `sessionStart` 仍提供阶段。
+  - **不误触发**：普通非 EFE 项目、空项目、仅标记 `active=false`、畸形/外来标记、符号链接、无权限/不存在目录 → 未激活/不抛错/不注入；显式 `$efe`/`$efe-playbooks`/`$skill` 及消息开头的 `/skill`、闲聊“你好/谢谢/ok”、无场景普通消息 → `userPrompt` 不注入；正文含 `/api/users`、`/login` 等路径的普通请求仍正常路由；未命中场景但已激活时 `sessionStart` 仍提供阶段。
   - **不漏触发**：激活项目仅凭现有产物（无标记）也被识别；阶段随产物推进（方案确认→worker-plan→swarm→报告→验证→证据→交付→质量门→审核→RSI→回馈→人类验收）；压缩后 `sessionStart`/`beforeCompact` 仍带阶段。
   - **安全与边界**：上下文不含绝对路径/用户输入/标记内容/凭据；长度受控；hook 入口静态字面量校验（事件、id、timeout、无 spread、无 `onFailure: block`、无 `block` 返回、导入仅允许 SDK/相对/node:*）；实际执行入口 stub 验证 handler 不抛错、不 block、只返回 `{context}` 或 `undefined`。
   - **激活/规则工具**：标记幂等（二次运行字节与 mtime 不变）、冲突不覆盖、路径/符号链接/工具仓拒绝、`--status` 只读、规则安装幂等、保留用户内容、部分标记冲突、`all/agents/claude/capy/cursor` 行为、frontmatter `alwaysApply: true`、模板一致性、`efe_run.py` 写入标记且不改变既有退出码/门禁语义。

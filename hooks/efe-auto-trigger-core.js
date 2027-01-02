@@ -954,7 +954,8 @@ export function detectStage(repoDir) {
 // Prompt routing (natural-language triggers; no user text is echoed back).
 // ---------------------------------------------------------------------------
 const EXPLICIT_EFE_RE = /\$efe(-[a-z0-9-]+)?\b|(^|[\s，。；：、])\/efe(-[a-z0-9-]+)?\b/i;
-const EXPLICIT_SKILL_RE = /(^|\s)[$/][a-z][a-z0-9-]*\b/i;
+const EXPLICIT_SKILL_RE = /(^|\s)\$[a-z][a-z0-9-]*\b/i;
+const EXPLICIT_SLASH_SKILL_RE = /^\s*\/[a-z][a-z0-9-]*(?:\s|$)/i;
 const TRIVIAL_CHAT_RE = /^(你好|您好|嗨|hi|hello|hey|谢谢|感谢|thanks|thank you|ok|okay|好的|好|嗯|收到|明白|在吗|在不在|ping)[\s!！。.,，?？~～]*$/i;
 const CONTINUE_RE = /继续|接着|下一步|往下做|继续做|接续|pickup/i;
 
@@ -1088,7 +1089,7 @@ export function routePrompt(text) {
   const empty = { skip: true, reason: "empty", scenarios: [], skills: [], continue_hint: false };
   if (!normalized) return empty;
   if (EXPLICIT_EFE_RE.test(normalized)) return { skip: true, reason: "explicit_efe", scenarios: [], skills: [], continue_hint: false };
-  if (EXPLICIT_SKILL_RE.test(normalized)) return { skip: true, reason: "explicit_skill", scenarios: [], skills: [], continue_hint: false };
+  if (EXPLICIT_SKILL_RE.test(normalized) || EXPLICIT_SLASH_SKILL_RE.test(normalized)) return { skip: true, reason: "explicit_skill", scenarios: [], skills: [], continue_hint: false };
   if (TRIVIAL_CHAT_RE.test(normalized)) return { skip: true, reason: "trivial_chat", scenarios: [], skills: [], continue_hint: false };
   const continueHint = CONTINUE_RE.test(normalized);
   const scenarios = [];

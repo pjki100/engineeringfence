@@ -237,6 +237,37 @@ class EfeFeedbackTests(unittest.TestCase):
         module.check_o10(root, {"patch": pkg["o10_patch"]}, errors, "stage")
         self.assertEqual(errors, [], errors)
 
+    def test_empty_or_title_only_repro_blocked(self):
+        cases = (
+            ("empty-file", "", ""),
+            ("title-only", "# 复现\n", "# 回归用例\n"),
+            ("placeholder-only", "# 复现\n\nTODO\n", "# 回归\n\n待补充\n"),
+        )
+        for name, repro_text, regression_text in cases:
+            with self.subTest(name=name):
+                data = dict(GENERIC_INPUT, minimal_repro="repro.md", regression_case="regression.md")
+                root = make_project(self.base, name=name, data=data)
+                (root / "repro.md").write_text(repro_text, encoding="utf-8")
+                (root / "regression.md").write_text(regression_text, encoding="utf-8")
+                proc = run_tool(root, "--json")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                summary = json.loads(proc.stdout)
+                self.assertEqual(summary["status"], "blocked")
+                missing = " ".join(summary["missing"])
+                self.assertIn("minimal_repro", missing)
+                self.assertIn("regression_case", missing)
+                self._assert_no_submittable(root)
+
+        substantive = dict(GENERIC_INPUT, minimal_repro="repro.md", regression_case="regression.md")
+        root = make_project(self.base, name="substantive-files", data=substantive)
+        (root / "repro.md").write_text(
+            "# 复现\n\n用空证据清单调用通用检查器，检查器错误返回 pass。\n", encoding="utf-8")
+        (root / "regression.md").write_text(
+            "# 回归用例\n\n新增负例：pass 声明配空证据，检查器必须拒绝。\n", encoding="utf-8")
+        proc = run_tool(root, "--json")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(json.loads(proc.stdout)["status"], "sanitized_pending_human")
+
     def test_missing_input_and_missing_fields_blocked(self):
         empty = self.base / "empty"
         empty.mkdir()

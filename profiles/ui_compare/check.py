@@ -207,23 +207,32 @@ def decode_png_bytes(raw: bytes) -> ImageData:
         raise PNGError("不支持的 PNG 压缩/过滤方法")
     if interlace != 0:
         raise PNGError("不支持的 PNG 隔行（Adam7）；请使用非隔行 PNG")
-    try:
-        decompressed = zlib.decompress(b"".join(idat_parts))
-    except zlib.error as exc:
-        raise PNGError(f"PNG IDAT 解压失败：{exc}") from exc
     bpp = SUPPORTED_COLOR_TYPES[color_type]
     stride = width * bpp
     expected = height * (stride + 1)
+    try:
+        decompressor = zlib.decompressobj()
+        decompressed = decompressor.decompress(b"".join(idat_parts), expected + 1)
+    except zlib.error as exc:
+        raise PNGError(f"PNG IDAT 解压失败：{exc}") from exc
     if len(decompressed) != expected:
-        raise PNGError(
-            f"PNG 解压后数据长度不符：期望 {expected} 字节，实际 {len(decompressed)} 字节"
-        )
+        actual = f">{expected}" if len(decompressed) > expected else str(len(decompressed))
+        raise PNGError(f"PNG 解压后数据长度不符：期望 {expected} 字节，实际 {actual} 字节")
     pixels = _unfilter(decompressed, width, height, bpp)
     rgba = _to_rgba(pixels, width, height, color_type)
     return ImageData(width, height, color_type, rgba)
 
 
+MAX_PNG_FILE_BYTES = 64 * 1024 * 1024
+
+
 def decode_png_file(path: Path) -> ImageData:
+    try:
+        size = path.stat().st_size
+    except OSError as exc:
+        raise PNGError(f"无法读取图片：{exc}") from exc
+    if size > MAX_PNG_FILE_BYTES:
+        raise PNGError(f"图片文件过大（{size} 字节，上限 {MAX_PNG_FILE_BYTES} 字节）")
     try:
         raw = path.read_bytes()
     except OSError as exc:

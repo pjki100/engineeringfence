@@ -56,6 +56,11 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 TOOL_NAME = "efe_swarm"
 TOOL_VERSION = "1.1.0"
 
+if __package__:
+    from .efe_layout import resolve_output_dir
+else:
+    from efe_layout import resolve_output_dir
+
 WORKER_BRIEFS_DIRNAME = "swarm-workers"
 WORKER_BRIEF_MARKER_PREFIX = "<!-- efe-swarm-worker-brief:"
 WORKER_BRIEF_MARKER_VERSION = "v1"
@@ -2433,6 +2438,10 @@ def run(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         out_rel = normalize_out_arg(args.out)
+        try:
+            resolve_output_dir(root, out_rel)
+        except ValueError as exc:
+            raise SwarmError("E_OUT", str(exc)) from exc
         review_rel = normalize_rel_path(args.review, "--review") if args.review else (Path(out_rel) / "solution-review.json").as_posix()
         plan_rel = normalize_rel_path(args.plan, "--plan") if args.plan else (Path(out_rel) / "worker-plan.json").as_posix()
         harness = normalize_harness_arg(args.harness)

@@ -771,6 +771,16 @@ class EfeSwarmTests(unittest.TestCase):
         proc = run_tool(missing, "--out", "efe-output")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("--root", proc.stderr)
+        outside = self.base / "outside"
+        outside.mkdir()
+        try:
+            (self.root / "outlink").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink not supported")
+        proc = run_tool(self.root, "--out", "outlink")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--out", proc.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
 
         shutil.copyfile(out / "solution-review.json", self.root / "custom-review.json")
         shutil.copyfile(out / "worker-plan.json", self.root / "custom-plan.json")

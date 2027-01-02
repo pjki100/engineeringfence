@@ -1129,6 +1129,8 @@ console.log(JSON.stringify({
             "explicit_slash": "/efe 继续",
             "explicit_skill": "用 $gh-stack 拆 PR",
             "slash_skill": "/plan 一下",
+            "path_api": "修一下 /api/users 这个接口",
+            "path_login": "帮我看看 /login 页面为什么白屏",
             "chat_hi": "你好",
             "chat_thanks": "谢谢",
             "chat_ok": "OK",
@@ -1197,6 +1199,12 @@ console.log(JSON.stringify({
             for key in ("explicit_skill", "slash_skill"):
                 self.assertTrue(r[key]["skip"], key)
                 self.assertEqual(r[key]["reason"], "explicit_skill", key)
+            for key in ("path_api", "path_login"):
+                self.assertFalse(r[key]["skip"], key)
+                self.assertNotEqual(r[key]["reason"], "explicit_skill", key)
+                self.assertTrue(r[key]["scenarios"], key)
+            self.assertIn("backend", [s["id"] for s in r["path_api"]["scenarios"]])
+            self.assertIn("frontend", [s["id"] for s in r["path_login"]["scenarios"]])
             for key in ("chat_hi", "chat_thanks", "chat_ok"):
                 self.assertTrue(r[key]["skip"], key)
                 self.assertEqual(r[key]["reason"], "trivial_chat", key)

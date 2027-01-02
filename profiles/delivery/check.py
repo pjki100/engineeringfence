@@ -229,6 +229,31 @@ def file_is_placeholder(path: Path) -> bool:
     return False
 
 
+RE_PLACEHOLDER_LINE = re.compile(
+    r"^(?:<[^>]*>|\{[^}]*\}|todo\b.*|tbd\b.*|待补.*|待补充.*|待确认.*|占位.*|placeholder\b.*|n/?a|none|\.{3,}|…+)$",
+    re.I,
+)
+
+
+def file_has_substantive_markdown(path: Path) -> bool:
+    """Require real content beyond headings, quotes or placeholder lines."""
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return False
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith(("#", ">", "```", "<!--")):
+            continue
+        s = re.sub(r"^(?:[-*+]|\d+[.)])\s*", "", s).strip()
+        if len(s) < 4:
+            continue
+        if RE_PLACEHOLDER_LINE.match(s):
+            continue
+        return True
+    return False
+
+
 def check_evidence_paths(
     root: Path,
     values: Any,
@@ -791,6 +816,8 @@ def check_o10(root: Path, details: Dict[str, Any], errors: List[str], report_sta
                 errors.append(f"O10.details.patch.{key} 不存在或不是文件: {rel}")
             elif file_is_placeholder(p):
                 errors.append(f"O10.details.patch.{key} 为空或占位: {rel}")
+            elif not file_has_substantive_markdown(p):
+                errors.append(f"O10.details.patch.{key} 仅有标题或无实质复现/回归内容: {rel}")
     upstream_access = patch.get("upstream_access")
     if upstream_access not in {"direct", "fork", "not_authorized"}:
         errors.append("O10.details.patch.upstream_access 必须为 direct/fork/not_authorized")
